@@ -1,5 +1,7 @@
 # 新会话交接：财物暂管之后
 
+最新候选为 preview.9，优先读 `CUSTODY-FIX-preview.9.md`。preview.8 两次测试失败均为 `target_parts_mismatch`，实际都完成回滚归还。精简证据保存为 `tests/fixtures/custody-preview8-counter-drift.txt`：flash 内部配件只有 uniqueCounter 改变。preview.9 只对内部配件采用原版类型＋seed 有效身份，主物品和数量仍严格检查，另修提示去重和配件诊断截断。财物功能尚未实机闭环，用户要求本会话收尾后再换会话。
+
 工作区：`D:\WorkSpaces\Code\REDMod\Arrest and Jail`。游戏：`D:\SteamLibrary\steamapps\common\Cyberpunk 2077`。分支：`feat/inventory-custody`。当前源码修复候选：`0.6.0-preview.8`。先读取本文件、`AGENTS.md`、`CUSTODY-FIX-preview.8.md`、`CUSTODY-preview.7.md` 和 `ROADMAP.md`。
 
 preview.7 用户测试失败：5 项转入保管箱后第 5 项目标指纹不同，取消收监并归还 4 项，剩余 1 项又被来源指纹阻断。preview.8 修复归还阻断并加入旧账本恢复及自动诊断，不能把实际属性差异原因当作已证实。用户明确要求本会话把财物功能做完再换会话；先完成物品测试／修复，不开始下一大功能。

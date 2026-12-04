@@ -32,6 +32,13 @@ public class AAJCustodyEntry extends IScriptable {
   public persistent let returnedFingerprint: CName;
   public persistent let attributeWarning: Bool;
   public persistent let structureWarning: Bool;
+  public persistent let statsRecorded: Bool;
+  public persistent let originalStats: CName;
+  public persistent let sourceStats: CName;
+  public persistent let vaultStats: CName;
+  public persistent let returnedStats: CName;
+  public persistent let vaultParts: array<ref<AAJCustodyPart>>;
+  public persistent let returnedParts: array<ref<AAJCustodyPart>>;
 }
 
 public class AAJCustodySystem extends ScriptableSystem {
@@ -92,6 +99,10 @@ public class AAJCustodySystem extends ScriptableSystem {
       let e = this.entries[i];
       ArrayPush(result, s"item=\(e.item) name=\(e.itemName) quantity=\(e.quantity) state=\(e.state) slot=\(e.slot) beforePlayer=\(e.playerBefore) beforeVault=\(e.vaultBefore) observedPlayer=\(e.observedPlayer) observedVault=\(e.observedVault) partsRecorded=\(e.partsRecorded) attributeWarning=\(e.attributeWarning) structureWarning=\(e.structureWarning)");
       ArrayPush(result, s"  original=\(e.fingerprint)\n  depositSource=\(e.sourceFingerprint)\n  vaultDestination=\(e.targetFingerprint)\n  returnSource=\(e.returnSourceFingerprint)\n  returned=\(e.returnedFingerprint)");
+      ArrayPush(result, s"  statsRecorded=\(e.statsRecorded) originalStats=\(e.originalStats) sourceStats=\(e.sourceStats) vaultStats=\(e.vaultStats) returnedStats=\(e.returnedStats)");
+      this.AppendPartsAudit(result, "originalPart", e.parts);
+      this.AppendPartsAudit(result, "vaultPart", e.vaultParts);
+      this.AppendPartsAudit(result, "returnedPart", e.returnedParts);
       i += 1;
     }
     i = 0;
@@ -157,6 +168,37 @@ public class AAJCustodySystem extends ScriptableSystem {
     return StringToName(result);
   }
 
+  private final func StatsFingerprint(data: wref<gameItemData>) -> CName {
+    if !IsDefined(data) { return n"missing"; }
+    // A bounded stats-only signature; internal part counters are not attributes.
+    return StringToName(s"\(data.GetBareStatValueByType(gamedataStatType.Quality))|\(data.GetBareStatValueByType(gamedataStatType.ItemLevel))|\(data.GetBareStatValueByType(gamedataStatType.WasItemUpgraded))|\(data.GetBareStatValueByType(gamedataStatType.IsItemPlus))");
+  }
+
+  private final func AppendPartsAudit(out result: array<String>, label: String, parts: array<ref<AAJCustodyPart>>) -> Void {
+    let i = 0;
+    while i < ArraySize(parts) {
+      // One line per part: CName's length limit must not truncate weapon audits.
+      ArrayPush(result, s"  \(label)[\(i)] slot=\(parts[i].slot) item=\(parts[i].item)");
+      i += 1;
+    }
+  }
+
+  private final func SnapshotParts(data: wref<gameItemData>) -> array<ref<AAJCustodyPart>> {
+    let result: array<ref<AAJCustodyPart>>;
+    let parts: array<InnerItemData>;
+    if !IsDefined(data) { return result; }
+    data.GetItemParts(parts);
+    let i = 0;
+    while i < ArraySize(parts) {
+      let part = new AAJCustodyPart();
+      part.item = InnerItemData.GetItemID(parts[i]);
+      part.slot = InnerItemData.GetSlotID(parts[i]);
+      ArrayPush(result, part);
+      i += 1;
+    }
+    return result;
+  }
+
   private final func RecordParts(e: ref<AAJCustodyEntry>, data: wref<gameItemData>) -> Void {
     let parts: array<InnerItemData>;
     data.GetItemParts(parts);
@@ -184,7 +226,10 @@ public class AAJCustodySystem extends ScriptableSystem {
       let j = 0;
       let found = false;
       while j < ArraySize(parts) {
-        if !matched[j] && e.parts[i].item == InnerItemData.GetItemID(parts[j])
+        // Native inventory transfer can reassign nested uniqueCounter values.
+        // Use vanilla's effective identity (record + seed) ONLY for nested parts.
+        // The parent ItemID, quantity, slot and part multiplicity remain strict.
+        if !matched[j] && RPGManager.IsItemEffectivelyIdentical(e.parts[i].item, InnerItemData.GetItemID(parts[j]))
           && e.parts[i].slot == InnerItemData.GetSlotID(parts[j]) {
           matched[j] = true;
           found = true;
@@ -251,6 +296,8 @@ public class AAJCustodySystem extends ScriptableSystem {
           entry.playerBefore = entry.quantity;
           entry.vaultBefore = 0;
           entry.fingerprint = this.Fingerprint(items[i]);
+          entry.originalStats = this.StatsFingerprint(items[i]);
+          entry.statsRecorded = true;
           entry.itemName = items[i].GetName();
           this.RecordParts(entry, items[i]);
           entry.slot = equipment.GetSlotIndex(entry.item);
@@ -323,7 +370,9 @@ public class AAJCustodySystem extends ScriptableSystem {
       let sourceFingerprint = this.Fingerprint(data);
       if returning { e.returnSourceFingerprint = sourceFingerprint; }
       else { e.sourceFingerprint = sourceFingerprint; }
-      if NotEquals(sourceFingerprint, e.fingerprint) { e.attributeWarning = true; }
+      let stats = this.StatsFingerprint(data);
+      if !returning { e.sourceStats = stats; }
+      if e.statsRecorded && NotEquals(stats, e.originalStats) { e.attributeWarning = true; }
       if !this.SameParts(e, data) {
         e.structureWarning = true;
         if !returning { return this.Fail("source_parts_mismatch"); }
@@ -343,7 +392,15 @@ public class AAJCustodySystem extends ScriptableSystem {
     let targetFingerprint = this.Fingerprint(data);
     if returning { e.returnedFingerprint = targetFingerprint; }
     else { e.targetFingerprint = targetFingerprint; }
-    if NotEquals(targetFingerprint, e.fingerprint) { e.attributeWarning = true; }
+    let stats = this.StatsFingerprint(data);
+    if returning {
+      e.returnedStats = stats;
+      e.returnedParts = this.SnapshotParts(data);
+    } else {
+      e.vaultStats = stats;
+      e.vaultParts = this.SnapshotParts(data);
+    }
+    if e.statsRecorded && NotEquals(stats, e.originalStats) { e.attributeWarning = true; }
     // Owner-dependent stats and part enumeration order are diagnostics, not proof
     // of lost identity. Never deny return of a positively identified owned item.
     if !this.SameParts(e, data) {
@@ -390,7 +447,9 @@ public class AAJCustodySystem extends ScriptableSystem {
       if e.state == 3 { return this.Move(player, vault, e, true); }
       if e.state == 4 {
         e.returnedFingerprint = this.Fingerprint(ts.GetItemData(player, e.item));
-        if NotEquals(e.returnedFingerprint, e.fingerprint) { e.attributeWarning = true; }
+        e.returnedStats = this.StatsFingerprint(ts.GetItemData(player, e.item));
+        e.returnedParts = this.SnapshotParts(ts.GetItemData(player, e.item));
+        if e.statsRecorded && NotEquals(e.returnedStats, e.originalStats) { e.attributeWarning = true; }
         if !this.SameParts(e, ts.GetItemData(player, e.item)) { e.structureWarning = true; }
       }
       i += 1;

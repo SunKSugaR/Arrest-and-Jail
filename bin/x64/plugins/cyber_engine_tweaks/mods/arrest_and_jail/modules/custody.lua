@@ -62,7 +62,9 @@ function Custody:update(state)
     end
 end
 function Custody:notice(message)
-    if message and message~=self.lastNotice then self.lastNotice=message;self.api:notify(message) end
+    -- A different gameplay notice may have replaced our last message between
+    -- transactions. Always show the current return outcome in that case.
+    if message and (message~=self.lastNotice or self.api.message~=message) then self.lastNotice=message;self.api:notify(message) end
 end
 function Custody:retry()
     local state=self.api:readState()

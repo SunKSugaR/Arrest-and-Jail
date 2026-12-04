@@ -89,4 +89,11 @@ do
     failWrite=false;c:export();assert(files['custody-debug.txt']:find('manual_export',1,true))
 end
 io=originalIO
+do
+    local c,a=fixture()
+    c:notice('returned');local n=a.notices
+    c:notice('returned');assert(a.notices==n)
+    a:notify('second booking failed')
+    c:notice('returned');assert(a.message=='returned' and a.notices==n+2)
+end
 print('Custody: bounded batching, explicit retry, preview.7 return recovery, diagnostic snapshots/deduplication/I/O isolation and save isolation passed; native transfers require gameplay testing')

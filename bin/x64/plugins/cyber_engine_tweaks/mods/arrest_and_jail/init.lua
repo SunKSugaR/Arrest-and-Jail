@@ -62,7 +62,7 @@ registerForEvent('onInit',function()
         if api.loading then reset() end
     end)
     Observe('QuestTrackerGameController','OnInitialize',function() api.loading=false end)
-    print('[Arrest and Jail] v0.6.0-preview.8 loaded. Custody identity checks, legacy return recovery and automatic audit.')
+    print('[Arrest and Jail] v0.6.0-preview.9 loaded. Custody nested-part identity and complete part diagnostics.')
 end)
 
 registerHotkey('arrest_jail_surrender','Arrest and Jail: Surrender (1-2 stars)',function()
@@ -140,7 +140,7 @@ registerForEvent('onDraw',function()
     safe(function()
         local player=Game.GetPlayer()
         if not player or not player:IsAttached() then return end
-local expanded=ImGui.Begin('Arrest and Jail | 0.6.0-preview.8')
+local expanded=ImGui.Begin('Arrest and Jail | 0.6.0-preview.9')
         safe(function()
             if not expanded then return end
             local state=api:readState()

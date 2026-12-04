@@ -25,7 +25,7 @@ function Trace:append(row)
     end
     local file,err=io.open('arrest-debug.json','w')
     if not file then error(err) end
-    local ok,writeErr=file:write(json.encode({schema=3,version='0.6.0-preview.8',events=self.history,checkpoints=self.checkpoints}))
+    local ok,writeErr=file:write(json.encode({schema=3,version='0.6.0-preview.9',events=self.history,checkpoints=self.checkpoints}))
     local closed,closeErr=file:close();assert(ok,writeErr);assert(closed,closeErr)
     self.last=signature
 end

@@ -1,0 +1,7 @@
+Observed preview.8 transfer/return; the only recorded part difference is uniqueCounter.
+item=gameItemID[ id:25|680974840, rngSeed:2, uniqueCounter:0, flags:0 ] name=flash quantity=1 state=4 slot=-1 beforePlayer=0 beforeVault=1 observedPlayer=1 observedVault=0 partsRecorded=true attributeWarning=true structureWarning=true
+  original=gameItemID[ id:25|680974840, rngSeed:2, uniqueCounter:0, flags:0 ]|0.000000|0.000000|0.000000|0.000000|27|3682066606:gameItemID[ id:18|406936106, rngSeed:2108850059, uniqueCounter:3, flags:0 ]
+  depositSource=gameItemID[ id:25|680974840, rngSeed:2, uniqueCounter:0, flags:0 ]|0.000000|0.000000|0.000000|0.000000|27|3682066606:gameItemID[ id:18|406936106, rngSeed:2108850059, uniqueCounter:3, flags:0 ]
+  vaultDestination=gameItemID[ id:25|680974840, rngSeed:2, uniqueCounter:0, flags:0 ]|0.000000|0.000000|0.000000|0.000000|27|3682066606:gameItemID[ id:18|406936106, rngSeed:2108850059, uniqueCounter:15567, flags:0 ]
+  returnSource=gameItemID[ id:25|680974840, rngSeed:2, uniqueCounter:0, flags:0 ]|0.000000|0.000000|0.000000|0.000000|27|3682066606:gameItemID[ id:18|406936106, rngSeed:2108850059, uniqueCounter:15567, flags:0 ]
+  returned=gameItemID[ id:25|680974840, rngSeed:2, uniqueCounter:0, flags:0 ]|0.000000|0.000000|0.000000|0.000000|27|3682066606:gameItemID[ id:18|406936106, rngSeed:2108850059, uniqueCounter:15568, flags:0 ]
