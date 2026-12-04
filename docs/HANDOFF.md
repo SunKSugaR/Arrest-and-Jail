@@ -2,6 +2,8 @@
 
 工作区：`D:\WorkSpaces\Code\REDMod\Arrest and Jail`。游戏：`D:\SteamLibrary\steamapps\common\Cyberpunk 2077`。分支：`feat/inventory-custody`。版本：`0.6.0-preview.7`。先读取本文件、`AGENTS.md`、`CUSTODY-preview.7.md` 和 `ROADMAP.md`。
 
+2026-12-04 已在用户正常退出游戏后自动部署 preview.7，22 个运行文件哈希校验通过；回执 `.aaj-deployment.json` 为 installed。旧版备份：`backups/deploy-20261204-210702-673821`。实现提交 `44e925e`，标签 `v0.6.0-preview.7`；部署不代表实机财物测试通过。试验选项保持默认关闭，用户需在游戏模组设置开启。
+
 ## 当前实现
 
 - preview.6 用户反馈总体流程可用；日志有主动投降和倒地逮捕两次完整收监／释放，解除追捕重试生效，牢房自行就绪。
