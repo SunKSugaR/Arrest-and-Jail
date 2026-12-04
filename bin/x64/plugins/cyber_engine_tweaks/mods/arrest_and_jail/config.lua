@@ -14,7 +14,7 @@ return {
     offenderProfiles = require('modules/profiles').defaults,
     cellRadius = 8,
     transferTimeout = 12,
-    policeTimeout = 5,
+    policeTimeout = 12, -- Observe acknowledgement; at most five clear requests, one second apart.
     pollInterval = 0.25,
     interactionDistance = 1.25,
 }

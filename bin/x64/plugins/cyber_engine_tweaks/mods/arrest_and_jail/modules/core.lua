@@ -28,6 +28,12 @@ end
 
 function Core:message(text) self.api:notify(text) end
 
+function Core:requestPoliceClear(p)
+    p.clearRequests=(p.clearRequests or 0)+1
+    p.clearRetry=0
+    self.api:clearWanted()
+end
+
 function Core:surrender(automatic)
     if self.api.nativeSleep and self.api.nativeSleep:active() then return self:message('请先结束或中止睡眠。') end
     if self.pending or self.api:readState().phase ~= 0 then
@@ -61,7 +67,7 @@ function Core:surrender(automatic)
     end
     self.knockdownAccepted = automatic == true
     if self.api.onArrestAccepted then self.api:onArrestAccepted() end
-    self.api:clearWanted()
+    self:requestPoliceClear(self.pending)
     self:message(automatic and '倒地逮捕已受理，等待警方解除追捕及起身后转移。' or '已请求投降，正在等待警方解除追捕……')
 end
 
@@ -104,7 +110,7 @@ function Core:directJail()
         self.pending.kind = 'booking'
         self.api:teleport(jail)
     else
-        self.api:clearWanted()
+        self:requestPoliceClear(self.pending)
     end
     self:message('测试入狱已开始：一星时长，不罚款、不新增欠款。')
 end
@@ -252,7 +258,7 @@ function Core:update(dt)
         self.pending = self.api:restoreArrest(state)
         if not self.pending then return self:message('逮捕快照损坏，请使用紧急释放取消。') end
         self.knockdownAccepted = self.pending.automatic
-        self.api:clearWanted()
+        self:requestPoliceClear(self.pending)
     end
     local p = self.pending
     if p then
@@ -276,9 +282,14 @@ function Core:update(dt)
                 end
                 p.kind, p.elapsed = 'booking', 0
                 self.api:teleport(p.jail)
-            elseif p.elapsed >= self.config.policeTimeout then
-                self:cancelArrest()
-                self:message('警方未解除追捕，未扣款、未收监。')
+            else
+                p.clearRetry=(p.clearRetry or 0)+dt
+                if p.elapsed >= self.config.policeTimeout then
+                    self:cancelArrest()
+                    self:message('警方解除追捕超时，已取消逮捕；未扣款、未收监。')
+                elseif p.clearRetry>=1 and (p.clearRequests or 0)<5 then
+                    self:requestPoliceClear(p)
+                end
             end
         elseif p.kind == 'booking' then
             if Core.distance(self.api:position(), p.jail) <= 2

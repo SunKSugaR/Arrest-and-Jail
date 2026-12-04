@@ -97,8 +97,26 @@ test('double surrender during booking and sentence is ignored', function()
     c:surrender(); eq(a.charges,1)
 end)
 test('police reset timeout charges nothing and never teleports', function()
-    local c,a=fixture(); a.lockedPolice=true; c:surrender(); c:update(6)
+    local c,a=fixture(); a.lockedPolice=true; c:surrender(); c:update(c.config.policeTimeout)
     eq(c.pending,nil); eq(a.charges,0); eq(a.teleports,0)
+end)
+test('a lost first clear request retries without requiring a second knockdown',function()
+    local c,a=fixture();local requests=0
+    function a:clearWanted() requests=requests+1;if requests==2 then self.wanted=0 end end
+    c:surrender();eq(requests,1);eq(a.wanted,1)
+    c:update(.5);eq(requests,1);eq(a.charges,0)
+    c:update(.5);eq(requests,2);eq(a.wanted,0)
+    c:update(.25);c:update(.25);eq(a.state.phase,1);eq(a.charges,1)
+end)
+test('clear retries are bounded and stop on escalation or timeout',function()
+    local c,a=fixture();local requests=0
+    function a:clearWanted() requests=requests+1 end
+    c:surrender();for i=1,10 do c:update(1) end
+    eq(requests,5);eq(a.charges,0);assert(c.pending)
+    c:update(2);eq(c.pending,nil);eq(a.teleports,0)
+    c,a=fixture();requests=0
+    function a:clearWanted() requests=requests+1 end
+    c:surrender();a.wanted=3;c:update(1);eq(requests,1);eq(c.pending,nil)
 end)
 test('three star escalation cancels pending surrender', function()
     local c,a=fixture(); a.lockedPolice=true; c:surrender(); a.wanted=3; c:update(.25)

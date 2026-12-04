@@ -2,7 +2,14 @@
 local Trace={}
 Trace.__index=Trace
 function Trace.new(api,core,config)
-    return setmetatable({api=api,core=core,config=config,history={},timer=0,serial=0,clock=0},Trace)
+    return setmetatable({api=api,core=core,config=config,history={},checkpoints={},timer=0,serial=0,clock=0},Trace)
+end
+local function checkpointKey(row)
+    local prison=type(row.prison)=='table' and row.prison or {}
+    return json.encode({kind=row.kind,phase=row.phase,message=row.message,fault=row.fault,error=row.error,
+        prison={ready=prison.ready,failed=prison.failed,reason=prison.reason,parts=prison.parts},
+        downEntries=type(row.player)=='string' and row.player:match('entries=(%d+)') or nil,
+        warning=type(row.ai)=='string' and row.ai:match('warningReason=([^ ]+)') or nil})
 end
 function Trace:append(row)
     local signature=json.encode(row)
@@ -10,9 +17,15 @@ function Trace:append(row)
     self.serial=self.serial+1;row.event=self.serial;row.elapsed=self.clock
     self.history[#self.history+1]=row
     if #self.history>80 then table.remove(self.history,1) end
+    local key=checkpointKey(row)
+    if key~=self.lastCheckpoint then
+        self.checkpoints[#self.checkpoints+1]=row
+        if #self.checkpoints>40 then table.remove(self.checkpoints,1) end
+        self.lastCheckpoint=key
+    end
     local file,err=io.open('arrest-debug.json','w')
     if not file then error(err) end
-    local ok,writeErr=file:write(json.encode({schema=2,version='0.6.0-preview.5',events=self.history}))
+    local ok,writeErr=file:write(json.encode({schema=3,version='0.6.0-preview.6',events=self.history,checkpoints=self.checkpoints}))
     local closed,closeErr=file:close();assert(ok,writeErr);assert(closed,closeErr)
     self.last=signature
 end
@@ -39,7 +52,15 @@ function Trace:update(dt,stage,fault)
     row.gate=reason
     local phase=probe('phase',function()return self.api:readState().phase end)
     local stars=probe('stars',function()return self.api:stars()end)
-    if stars==0 and phase~=3 and not self.tracking and not fault and not next(row.errors) then return end
+    probe('prison',function()return self.api.prison and self.api.prison:diagnostic() or 'no_prison_adapter' end)
+    if stars==0 and phase~=3 and not self.tracking and not fault and not next(row.errors) then
+        -- Preserve startup facility failures even before the first pursuit.
+        local key=checkpointKey(row)
+        if key==self.idleCheckpoint then return end
+        self.idleCheckpoint=key
+        self:append(row);return
+    end
+    if stars==0 then self.idleCheckpoint=checkpointKey(row) end
     -- Keep collecting independent evidence even when the gameplay gate throws.
     probe('player',function()
         local bridge=self.api:arrestBridge()
@@ -49,7 +70,13 @@ function Trace:update(dt,stage,fault)
         local ai=self.api:policeBridge()
         return ai and ai:Diagnostic() or 'police_bridge_missing'
     end)
-    probe('prison',function()return self.api.prison and self.api.prison:diagnostic() or 'no_prison_adapter' end)
+    probe('clearWanted',function()
+        local bridge=self.api:arrestBridge()
+        return bridge and bridge:ClearDiagnostic() or 'arrest_bridge_missing'
+    end)
+    local pending=self.core.pending
+    if pending then row.transaction={kind=pending.kind,elapsed=pending.elapsed,
+        clearRequests=pending.clearRequests,facilityWait=pending.facilityWait} end
     self:append(row)
     self.tracking=(stars or 0)>0 or phase==3
 end

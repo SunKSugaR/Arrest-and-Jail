@@ -2,7 +2,7 @@
 local Diagnostics={}
 local function id(record) return record and tostring(record:GetID()) or nil end
 function Diagnostics.collect(api)
-    local report={schema=3,version='0.6.0-preview.5',stars=api:stars(),
+    local report={schema=3,version='0.6.0-preview.6',stars=api:stars(),
         knockedDown=api:isKnockedDown(),officerWithin5m=api:arrestOfficerNearby(5),
         nearby={},heatPools={},registered={},errors={}}
     if api.trace then

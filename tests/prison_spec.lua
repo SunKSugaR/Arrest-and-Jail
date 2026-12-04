@@ -72,7 +72,33 @@ assert(p.failed and api.message)
 assert(p:diagnostic().reason=='entities_not_attached_or_spawned' and not p:diagnostic().parts.bed)
 entities[p.bedID].attached=true
 local previousCreated=created
+-- A late stream/device recovery is detected automatically in the saved location.
+assert(not p:update(1,{phase=1,prisonMode=1,roomOrigin=point(300)}))
+assert(p:update(1,{phase=1,prisonMode=1,roomOrigin=point(300)}))
+assert(not p.failed and created==previousCreated)
+-- Time spent ready does not count towards a later failure timeout.
+p:update(100,{phase=1,prisonMode=1,roomOrigin=point(300)})
+entities[p.bedID].attached=false
+assert(not p:update(.25,{phase=1,prisonMode=1,roomOrigin=point(300)}) and not p.failed)
+entities[p.bedID].attached=true
 p:retry();assert(not p.failed)
 assert(p:update(1,{phase=3,prisonMode=1,roomOrigin=point(300)}))
 assert(created==previousCreated and p:diagnostic().reason=='ready')
+-- Only missing entities are rebuilt, at the same origin; healthy entities stay.
+p:update(1,{phase=0})
+local oldBody,oldDoor=p.staticID,p.doorID
+system:DeleteEntity(p.bedID)
+p:update(25,{phase=0});local beforeRebuild=created
+p:update(2,{phase=0})
+assert(p.ready and created==beforeRebuild+1 and p.staticID==oldBody and p.doorID==oldDoor)
+near(p.origin.x,p.layout.origin.x)
+local stableCreated=created
+system:DeleteEntity(p.bedID)
+p:update(25,{phase=1,prisonMode=1,roomOrigin=p.origin})
+p:update(2,{phase=1,prisonMode=1,roomOrigin=p.origin})
+assert(created==stableCreated,'Never rebuild entities around a serving player')
+api.nativeSleep={active=function()return true end}
+p:update(25,{phase=0});p:update(2,{phase=0})
+assert(created==stableCreated,'Never rebuild a bed during sleep')
+api.nativeSleep=nil
 print('Prison: three native entities, tag reuse, rotated bed landing, booking lock, asynchronous lock/open receipts and missing-bed gate passed')

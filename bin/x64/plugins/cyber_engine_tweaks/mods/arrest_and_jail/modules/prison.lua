@@ -25,6 +25,7 @@ function Prison:reset()
     self.lockRequested, self.lockTimer = nil, 0
     self.reason='reset'
     self.parts=nil
+    self.unreadyFor,self.retryWait,self.rebuilds=0,0,0
 end
 
 function Prison:retry()
@@ -34,7 +35,8 @@ end
 
 function Prison:diagnostic()
     return {ready=self.ready,failed=self.failed,requested=self.requested,
-        timer=self.timer,reason=self.reason,parts=self.parts,origin=self.origin}
+        timer=self.timer,reason=self.reason,parts=self.parts,origin=self.origin,
+        unreadyFor=self.unreadyFor,rebuilds=self.rebuilds}
 end
 
 function Prison:save()
@@ -92,9 +94,15 @@ function Prison:update(dt, state)
     local origin = self:getOrigin(state)
     if not Core.validPosition(origin) then self.ready=false;self.reason='not_configured'; return false end
     if self.origin and (Core.distance(origin,self.origin) > .01 or math.abs(origin.yaw-self.origin.yaw) > .01) then self:reset() end
-    if self.failed then return false end
+    -- Keep probing after a timeout: streaming/device initialization may recover.
+    -- A failed first load must not permanently require moving the prison.
+    if self.failed then
+        self.retryWait=(self.retryWait or 0)+dt
+        if self.retryWait<2 then return false end
+        dt=self.retryWait;self.retryWait=0
+    end
     local system = self:system()
-    if not system:IsReady() or not system:IsRestored() then self.reason='dynamic_system_not_ready';return false end
+    if not system:IsReady() or not system:IsRestored() then self.ready=false;self.reason='dynamic_system_not_ready';return false end
     if not self.requested then
         -- Retire only AAJ legacy cell entities; the replacement has no baked bed.
         for _,tag in ipairs({'arrest_jail_cell_static_v2','arrest_jail_cell_door_v2','aaj_native_door_probe_v1'}) do
@@ -128,9 +136,23 @@ function Prison:update(dt, state)
             self.ready = self.bridge:RepairBedTag(self.bedID)
         end
     end
-    if not self.ready and self.timer >= 15 then
-        self.failed=true
-        self.api:notify('牢房床门未就绪：检查 AAJ archive、REDscript 和 Codeware；可在维护中重试。')
+    if not self.ready then
+        self.unreadyFor=(self.unreadyFor or 0)+dt
+        if self.unreadyFor>=15 and not self.failed then
+            self.failed=true
+            self.api:notify('牢房床门暂未就绪，正在原位置继续检查；不会移动牢房。')
+        end
+        -- Re-request only missing entities, at most three times per session/reset.
+        -- Never rebuild around a serving player or during a native sleep scene.
+        if self.unreadyFor>=25 and (self.rebuilds or 0)<3 and (state.phase==0 or state.phase==3)
+            and (not body or not door or not bed)
+            and not (self.api.nativeSleep and self.api.nativeSleep:active()) then
+            self.requested=false;self.unreadyFor=0;self.timer=0
+            self.rebuilds=(self.rebuilds or 0)+1
+            self.reason='retry_missing_entities'
+        end
+    else
+        self.unreadyFor,self.failed,self.retryWait=0,false,0
     end
     if self.ready then
         self.reason='ready'

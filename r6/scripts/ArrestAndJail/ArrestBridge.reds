@@ -1,5 +1,23 @@
 // Read-only state probe: never force a player locomotion state.
 public class AAJArrestBridge extends ScriptableService {
+  private let clearReceived: Int32;
+  private let clearBefore: Int32;
+  private let clearAfter: Int32;
+  private let clearLocked: Bool;
+  private let clearChasing: Bool;
+
+  public final func RecordClear(system: ref<PreventionSystem>, before: Bool) {
+    if before {
+      this.clearReceived += 1;
+      this.clearBefore = Cast<Int32>(system.GetHeatStageAsInt());
+      this.clearLocked = system.IsSystemLocked();
+      this.clearChasing = system.IsChasingPlayer();
+    } else { this.clearAfter = Cast<Int32>(system.GetHeatStageAsInt()); }
+  }
+
+  public final func ClearDiagnostic() -> String {
+    return s"received=\(this.clearReceived) before=\(this.clearBefore) after=\(this.clearAfter) locked=\(this.clearLocked) chasing=\(this.clearChasing)";
+  }
   public final func ShowNotice(player: ref<PlayerPuppet>, message: String) {
     if IsDefined(player) && player.IsAttached() { PreventionSystem.ShowMessage(player.GetGame(), message, 5.0); }
   }
@@ -59,6 +77,18 @@ public class AAJArrestBridge extends ScriptableService {
     }
     return reason;
   }
+}
+
+// Observe the existing public queued request. Do not bypass quest locks or
+// replace the game's heat logic; other mods keep their wrapped handlers.
+@wrapMethod(PreventionSystem)
+protected final func OnPreventionConsoleInstructionRequest(request: ref<PreventionConsoleInstructionRequest>) {
+  let bridge = GameInstance.GetScriptableServiceContainer().GetService(n"AAJArrestBridge") as AAJArrestBridge;
+  let observe = IsDefined(bridge) && Equals(request.instruction, EPreventionSystemInstruction.Safe)
+    && GameInstance.GetQuestsSystem(this.GetGame()).GetFactStr("arrest_jail_v1_phase") == 3;
+  if observe { bridge.RecordClear(this, true); }
+  wrappedMethod(request);
+  if observe { bridge.RecordClear(this, false); }
 }
 
 @addField(PlayerPuppet)

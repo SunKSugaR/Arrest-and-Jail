@@ -448,7 +448,7 @@ public class AAJPoliceAI extends ScriptableService {
       }
       i += 1;
     }
-    return s"build=preview.5 enabled=\(this.enabled) live=\(this.Live()) effect=\(this.KnockdownEffect()) ticks=\(this.ticks) tickReason=\(this.tickReason) candidates=\(this.candidateCount) eligible=\(this.eligibleCount) lastCandidate=\(this.candidateReason) commandsSent=\(this.commandsSent) commandsRejected=\(this.commandsRejected) executing=\(executing) queued=\(queued) other=\(other) shotsBlocked=\(this.shotsBlocked) pipelineHits=\(this.pipelineHits) damageHits=\(this.damageHits) attacker=[\(this.lastAttacker)] meleeHits=\(this.policeMeleeHits) lastHit=\(this.lastHitReason) knockdownRequests=\(this.knockdowns) warning=\(this.WarningActive()) warningReason=\(this.warningReason) aimCommands=\(this.aimCommands) warningBlocks=\(this.warningBlocks)";
+    return s"build=preview.6 enabled=\(this.enabled) live=\(this.Live()) effect=\(this.KnockdownEffect()) ticks=\(this.ticks) tickReason=\(this.tickReason) candidates=\(this.candidateCount) eligible=\(this.eligibleCount) lastCandidate=\(this.candidateReason) commandsSent=\(this.commandsSent) commandsRejected=\(this.commandsRejected) executing=\(executing) queued=\(queued) other=\(other) shotsBlocked=\(this.shotsBlocked) pipelineHits=\(this.pipelineHits) damageHits=\(this.damageHits) attacker=[\(this.lastAttacker)] meleeHits=\(this.policeMeleeHits) lastHit=\(this.lastHitReason) knockdownRequests=\(this.knockdowns) warning=\(this.WarningActive()) warningReason=\(this.warningReason) aimCommands=\(this.aimCommands) warningBlocks=\(this.warningBlocks)";
   }
 }
 
@@ -465,21 +465,46 @@ private final func ProcessPipeline(hitEvent: ref<gameHitEvent>, cache: ref<Cache
 }
 
 // Activate queues the first shot before Update. Intercept both entry points.
+@addField(NPCPuppet)
+public let aajPausedShots: array<TweakDBID>;
+
 @wrapMethod(AISubActionShootWithWeapon_Record_Implementation)
 public final static func Activate(context: ScriptExecutionContext, record: wref<AISubActionShootWithWeapon_Record>) {
   let service = AAJPoliceAI.Get();
-  if IsDefined(service) && service.BlockShot(context, record) { return; }
+  let npc = ScriptExecutionContext.GetOwner(context) as NPCPuppet;
+  if IsDefined(npc) && IsDefined(service) && service.BlockShot(context, record) {
+    if !ArrayContains(npc.aajPausedShots, record.GetID()) { ArrayPush(npc.aajPausedShots, record.GetID()); }
+    return;
+  }
+  if IsDefined(npc) { ArrayRemove(npc.aajPausedShots, record.GetID()); }
   wrappedMethod(context, record);
 }
 
 @wrapMethod(AISubActionShootWithWeapon_Record_Implementation)
 public final static func Update(context: ScriptExecutionContext, record: wref<AISubActionShootWithWeapon_Record>, const duration: Float) -> AIbehaviorUpdateOutcome {
   let service = AAJPoliceAI.Get();
-  if IsDefined(service) && service.BlockShot(context, record) {
-    AISubActionShootWithWeapon_Record_Implementation.Deactivate(context, record, duration, true);
-    return AIbehaviorUpdateOutcome.FAILURE;
+  let npc = ScriptExecutionContext.GetOwner(context) as NPCPuppet;
+  if IsDefined(npc) && IsDefined(service) && service.BlockShot(context, record) {
+    if !ArrayContains(npc.aajPausedShots, record.GetID()) {
+      // Stop an already active burst once, never on every animation update.
+      AISubActionShootWithWeapon_Record_Implementation.Deactivate(context, record, duration, true);
+      ArrayPush(npc.aajPausedShots, record.GetID());
+    }
+    return AIbehaviorUpdateOutcome.IN_PROGRESS;
+  }
+  if IsDefined(npc) && ArrayContains(npc.aajPausedShots, record.GetID()) {
+    ArrayRemove(npc.aajPausedShots, record.GetID());
+    // Activate may have been suppressed; initialize weapon state before resuming.
+    AISubActionShootWithWeapon_Record_Implementation.Activate(context, record);
   }
   return wrappedMethod(context, record, duration);
+}
+
+@wrapMethod(AISubActionShootWithWeapon_Record_Implementation)
+public final static func Deactivate(context: ScriptExecutionContext, record: wref<AISubActionShootWithWeapon_Record>, const duration: Float, interrupted: Bool) {
+  let npc = ScriptExecutionContext.GetOwner(context) as NPCPuppet;
+  if IsDefined(npc) { ArrayRemove(npc.aajPausedShots, record.GetID()); }
+  wrappedMethod(context, record, duration, interrupted);
 }
 
 @wrapMethod(DamageSystem)
