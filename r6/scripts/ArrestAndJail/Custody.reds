@@ -3,6 +3,11 @@ public class AAJCustodyProtected extends IScriptable {
   public persistent let reason: CName;
 }
 
+public class AAJCustodyPart extends IScriptable {
+  public persistent let item: ItemID;
+  public persistent let slot: TweakDBID;
+}
+
 // Save-local ledger. Never reconstruct items or use the player's shared stash.
 public class AAJCustodyEntry extends IScriptable {
   public persistent let item: ItemID;
@@ -18,6 +23,15 @@ public class AAJCustodyEntry extends IScriptable {
   public persistent let equipRestored: Bool;
   public persistent let observedPlayer: Int32;
   public persistent let observedVault: Int32;
+  public persistent let parts: array<ref<AAJCustodyPart>>;
+  public persistent let partsRecorded: Bool;
+  public persistent let itemName: CName;
+  public persistent let sourceFingerprint: CName;
+  public persistent let targetFingerprint: CName;
+  public persistent let returnSourceFingerprint: CName;
+  public persistent let returnedFingerprint: CName;
+  public persistent let attributeWarning: Bool;
+  public persistent let structureWarning: Bool;
 }
 
 public class AAJCustodySystem extends ScriptableSystem {
@@ -31,27 +45,53 @@ public class AAJCustodySystem extends ScriptableSystem {
   private persistent let problem: CName;
   private persistent let protectedItems: array<ref<AAJCustodyProtected>>;
   private let waitTicks: Int32;
+  private persistent let legacyRecoveryApplied: Bool;
 
   public final func Phase() -> Int32 { return this.phase; }
   public final func Problem() -> String { return NameToString(this.problem); }
   public final func Pending() -> Bool { return this.phase != 0; }
+  public final func WarningCount() -> Int32 {
+    let count = 0;
+    let i = 0;
+    while i < ArraySize(this.entries) {
+      if this.entries[i].attributeWarning || this.entries[i].structureWarning { count += 1; }
+      i += 1;
+    }
+    return count;
+  }
+  // Only the known preview.7 attribute-check deadlock is resumed automatically.
+  // Quantity/owner/container failures still require explicit investigation.
+  public final func RecoverLegacyReturn() -> Bool {
+    if this.schema == 1 && this.phase == 3 && !this.legacyRecoveryApplied
+      && (Equals(this.problem, n"source_fingerprint_mismatch")
+        || Equals(this.problem, n"target_fingerprint_mismatch")
+        || Equals(this.problem, n"returned_item_fingerprint_mismatch")) {
+      this.legacyRecoveryApplied = true;
+      this.BeginReturn();
+      return true;
+    }
+    return false;
+  }
   public final func Summary() -> String {
     let held = 0;
     let returned = 0;
+    let returnPending = 0;
     let i = 0;
     while i < ArraySize(this.entries) {
       if this.entries[i].state == 2 { held += 1; }
       if this.entries[i].state == 4 { returned += 1; }
+      if this.entries[i].state == 3 { returnPending += 1; }
       i += 1;
     }
-    return s"custody schema=\(this.schema) serial=\(this.serial) phase=\(this.phase) entries=\(ArraySize(this.entries)) held=\(held) returned=\(returned) protected=\(ArraySize(this.protectedItems)) error=\(this.problem)";
+    return s"custody schema=\(this.schema) serial=\(this.serial) phase=\(this.phase) entries=\(ArraySize(this.entries)) held=\(held) returnPending=\(returnPending) returned=\(returned) warnings=\(this.WarningCount()) protected=\(ArraySize(this.protectedItems)) legacyRecovery=\(this.legacyRecoveryApplied) error=\(this.problem)";
   }
   public final func Audit() -> array<String> {
     let result: array<String>;
     let i = 0;
     while i < ArraySize(this.entries) {
       let e = this.entries[i];
-      ArrayPush(result, s"item=\(e.item) quantity=\(e.quantity) state=\(e.state) slot=\(e.slot) beforePlayer=\(e.playerBefore) beforeVault=\(e.vaultBefore) observedPlayer=\(e.observedPlayer) observedVault=\(e.observedVault) fingerprint=\(e.fingerprint)");
+      ArrayPush(result, s"item=\(e.item) name=\(e.itemName) quantity=\(e.quantity) state=\(e.state) slot=\(e.slot) beforePlayer=\(e.playerBefore) beforeVault=\(e.vaultBefore) observedPlayer=\(e.observedPlayer) observedVault=\(e.observedVault) partsRecorded=\(e.partsRecorded) attributeWarning=\(e.attributeWarning) structureWarning=\(e.structureWarning)");
+      ArrayPush(result, s"  original=\(e.fingerprint)\n  depositSource=\(e.sourceFingerprint)\n  vaultDestination=\(e.targetFingerprint)\n  returnSource=\(e.returnSourceFingerprint)\n  returned=\(e.returnedFingerprint)");
       i += 1;
     }
     i = 0;
@@ -117,6 +157,47 @@ public class AAJCustodySystem extends ScriptableSystem {
     return StringToName(result);
   }
 
+  private final func RecordParts(e: ref<AAJCustodyEntry>, data: wref<gameItemData>) -> Void {
+    let parts: array<InnerItemData>;
+    data.GetItemParts(parts);
+    let i = 0;
+    while i < ArraySize(parts) {
+      let part = new AAJCustodyPart();
+      part.item = InnerItemData.GetItemID(parts[i]);
+      part.slot = InnerItemData.GetSlotID(parts[i]);
+      ArrayPush(e.parts, part);
+      i += 1;
+    }
+    e.partsRecorded = true;
+  }
+
+  private final func SameParts(e: ref<AAJCustodyEntry>, data: wref<gameItemData>) -> Bool {
+    let parts: array<InnerItemData>;
+    let matched: array<Bool>;
+    if !IsDefined(data) || data.GetID() != e.item { return false; }
+    if !e.partsRecorded { return true; } // Legacy return: no fabricated baseline.
+    data.GetItemParts(parts);
+    if ArraySize(parts) != ArraySize(e.parts) { return false; }
+    ArrayResize(matched, ArraySize(parts));
+    let i = 0;
+    while i < ArraySize(e.parts) {
+      let j = 0;
+      let found = false;
+      while j < ArraySize(parts) {
+        if !matched[j] && e.parts[i].item == InnerItemData.GetItemID(parts[j])
+          && e.parts[i].slot == InnerItemData.GetSlotID(parts[j]) {
+          matched[j] = true;
+          found = true;
+          break;
+        }
+        j += 1;
+      }
+      if !found { return false; }
+      i += 1;
+    }
+    return true;
+  }
+
   private final func Protection(player: ref<GameObject>, data: wref<gameItemData>) -> String {
     let id = data.GetID();
     let category = RPGManager.GetItemCategory(id);
@@ -142,7 +223,7 @@ public class AAJCustodySystem extends ScriptableSystem {
     let items: array<wref<gameItemData>>;
     let emptyItems: array<wref<gameItemData>>;
     if !IsDefined(player) { return 0; }
-    if this.phase != 0 && this.schema != 1 { return this.Fail("unsupported_ledger_schema"); }
+    if this.phase != 0 && this.schema != 2 { return this.Fail("legacy_collection_requires_return"); }
     if NotEquals(this.problem, n"") { return -1; }
     if this.phase == 3 { return this.Fail("return_in_progress"); }
     if this.phase != 0 && this.ownerID != player.GetEntityID() { return this.Fail("owner_mismatch"); }
@@ -170,6 +251,8 @@ public class AAJCustodySystem extends ScriptableSystem {
           entry.playerBefore = entry.quantity;
           entry.vaultBefore = 0;
           entry.fingerprint = this.Fingerprint(items[i]);
+          entry.itemName = items[i].GetName();
+          this.RecordParts(entry, items[i]);
           entry.slot = equipment.GetSlotIndex(entry.item);
           entry.area = EquipmentSystem.GetEquipAreaType(entry.item);
           if entry.quantity > 0 { ArrayPush(this.entries, entry); }
@@ -181,7 +264,7 @@ public class AAJCustodySystem extends ScriptableSystem {
         }
         i += 1;
       }
-      this.schema = 1;
+      this.schema = 2;
       this.serial += 1;
       this.ownerID = player.GetEntityID();
       this.phase = 1;
@@ -219,7 +302,7 @@ public class AAJCustodySystem extends ScriptableSystem {
         return this.Move(player, vault, e, false);
       }
       if e.state != 2 || ts.GetItemQuantity(vault, e.item) != e.quantity
-        || NotEquals(this.Fingerprint(ts.GetItemData(vault, e.item)), e.fingerprint) { return this.Fail("held_item_verification_failed"); }
+        || !this.SameParts(e, ts.GetItemData(vault, e.item)) { return this.Fail("held_item_verification_failed"); }
       i += 1;
     }
     this.phase = 2;
@@ -235,7 +318,16 @@ public class AAJCustodySystem extends ScriptableSystem {
     if pq == e.playerBefore && vq == e.vaultBefore {
       let source = returning ? vault : player;
       let target = returning ? player : vault;
-      if NotEquals(this.Fingerprint(ts.GetItemData(source, e.item)), e.fingerprint) { return this.Fail("source_fingerprint_mismatch"); }
+      let data = ts.GetItemData(source, e.item);
+      if !IsDefined(data) || data.GetID() != e.item { return this.Fail("source_identity_mismatch"); }
+      let sourceFingerprint = this.Fingerprint(data);
+      if returning { e.returnSourceFingerprint = sourceFingerprint; }
+      else { e.sourceFingerprint = sourceFingerprint; }
+      if NotEquals(sourceFingerprint, e.fingerprint) { e.attributeWarning = true; }
+      if !this.SameParts(e, data) {
+        e.structureWarning = true;
+        if !returning { return this.Fail("source_parts_mismatch"); }
+      }
       // No force, no new dynamic tags; the complete ItemID moves with its parts.
       ts.TransferItem(source, target, e.item, e.quantity);
       pq = ts.GetItemQuantity(player, e.item);
@@ -244,10 +336,20 @@ public class AAJCustodySystem extends ScriptableSystem {
     e.observedPlayer = pq;
     e.observedVault = vq;
     if pq != expectedP || vq != expectedV { return this.Fail("transfer_quantity_mismatch"); }
-    // Persist actual ownership even if the subsequent attribute check fails.
+    // Persist actual ownership even if a subsequent structure check fails.
     e.state = returning ? 4 : 2;
     let target = returning ? player : vault;
-    if NotEquals(this.Fingerprint(ts.GetItemData(target, e.item)), e.fingerprint) { return this.Fail("target_fingerprint_mismatch"); }
+    let data = ts.GetItemData(target, e.item);
+    let targetFingerprint = this.Fingerprint(data);
+    if returning { e.returnedFingerprint = targetFingerprint; }
+    else { e.targetFingerprint = targetFingerprint; }
+    if NotEquals(targetFingerprint, e.fingerprint) { e.attributeWarning = true; }
+    // Owner-dependent stats and part enumeration order are diagnostics, not proof
+    // of lost identity. Never deny return of a positively identified owned item.
+    if !this.SameParts(e, data) {
+      e.structureWarning = true;
+      if !returning { return this.Fail("target_parts_mismatch"); }
+    }
     return 2; // Progress; caller may perform another bounded step this tick.
   }
 
@@ -260,7 +362,7 @@ public class AAJCustodySystem extends ScriptableSystem {
   public final func Return(player: ref<GameObject>) -> Int32 {
     let items: array<wref<gameItemData>>;
     if this.phase == 0 { return 1; }
-    if this.schema != 1 { return this.Fail("unsupported_ledger_schema"); }
+    if this.schema != 1 && this.schema != 2 { return this.Fail("unsupported_ledger_schema"); }
     if NotEquals(this.problem, n"") { return -1; }
     if this.phase != 3 { return this.Fail("return_not_requested"); }
     if this.ownerID != player.GetEntityID() { return this.Fail("owner_mismatch"); }
@@ -286,8 +388,10 @@ public class AAJCustodySystem extends ScriptableSystem {
         e.state = 3;
       }
       if e.state == 3 { return this.Move(player, vault, e, true); }
-      if e.state == 4 && NotEquals(this.Fingerprint(ts.GetItemData(player, e.item)), e.fingerprint) {
-        return this.Fail("returned_item_fingerprint_mismatch");
+      if e.state == 4 {
+        e.returnedFingerprint = this.Fingerprint(ts.GetItemData(player, e.item));
+        if NotEquals(e.returnedFingerprint, e.fingerprint) { e.attributeWarning = true; }
+        if !this.SameParts(e, ts.GetItemData(player, e.item)) { e.structureWarning = true; }
       }
       i += 1;
     }

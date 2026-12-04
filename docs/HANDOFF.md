@@ -1,6 +1,10 @@
 # 新会话交接：财物暂管之后
 
-工作区：`D:\WorkSpaces\Code\REDMod\Arrest and Jail`。游戏：`D:\SteamLibrary\steamapps\common\Cyberpunk 2077`。分支：`feat/inventory-custody`。版本：`0.6.0-preview.7`。先读取本文件、`AGENTS.md`、`CUSTODY-preview.7.md` 和 `ROADMAP.md`。
+工作区：`D:\WorkSpaces\Code\REDMod\Arrest and Jail`。游戏：`D:\SteamLibrary\steamapps\common\Cyberpunk 2077`。分支：`feat/inventory-custody`。当前源码修复候选：`0.6.0-preview.8`。先读取本文件、`AGENTS.md`、`CUSTODY-FIX-preview.8.md`、`CUSTODY-preview.7.md` 和 `ROADMAP.md`。
+
+preview.7 用户测试失败：5 项转入保管箱后第 5 项目标指纹不同，取消收监并归还 4 项，剩余 1 项又被来源指纹阻断。preview.8 修复归还阻断并加入旧账本恢复及自动诊断，不能把实际属性差异原因当作已证实。用户明确要求本会话把财物功能做完再换会话；先完成物品测试／修复，不开始下一大功能。
+
+2026-12-04 preview.8 已自动部署，22 文件校验通过，备份 `backups/deploy-20261204-212033-788342`。70 项核心测试、财物恢复／自动诊断测试、12 项部署测试及 REDscript 双配置／相关依赖编译通过；等待用户复测旧账本恢复、新收存及存档重载／释放闭环。保留现有开关设置，新的诊断会自动写入 `custody-debug.txt`，失败另存 `custody-error.txt`。
 
 2026-12-04 已在用户正常退出游戏后自动部署 preview.7，22 个运行文件哈希校验通过；回执 `.aaj-deployment.json` 为 installed。旧版备份：`backups/deploy-20261204-210702-673821`。实现提交 `44e925e`，标签 `v0.6.0-preview.7`；部署不代表实机财物测试通过。试验选项保持默认关闭，用户需在游戏模组设置开启。
 

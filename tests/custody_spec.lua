@@ -1,4 +1,11 @@
 local Custody=require('modules/custody')
+local originalIO=io
+local files,writes={},0
+local failWrite=false
+io={open=function(path)
+    if failWrite then return nil,'injected disk failure' end
+    return {write=function(_,text)files[path]=text;writes=writes+1;return true end,close=function()return true end}
+end}
 local function fixture()
     local b={phase=0,result=0,calls=0,returns=0,requests=0}
     function b:Phase()return self.phase end
@@ -8,6 +15,9 @@ local function fixture()
     function b:BeginReturn()self.requests=self.requests+1;self.phase=3 end
     function b:Problem()return 'injected_failure' end
     function b:Summary()return 'test' end
+    function b:Audit()return {'original=test','returned=test'} end
+    function b:WarningCount()return self.warnings or 0 end
+    function b:RecoverLegacyReturn()return false end
     local a={b=b,state={phase=0},notices=0}
     function a:custodyBridge()return self.b end
     function a:player()return {} end
@@ -47,4 +57,36 @@ do
     local _,a2,b2=fixture();a.b=b2
     assert(not c:pending());c:update({phase=0});assert(b2.returns==0 and b.returns==0)
 end
-print('Custody: bounded batching, latched failure, explicit retry, rollback recovery, old-save handling and fresh system lookup passed; native transfers require gameplay testing')
+do
+    -- The observed preview.7 state: four items returned, one native return intent
+    -- blocked by a legacy fingerprint error. Orchestration must resume that
+    -- existing ledger, not call Store or create replacement inventory.
+    local c,a,b=fixture();b.phase=3;b.legacy=true;b.warnings=1
+    function b:RecoverLegacyReturn()
+        if not self.legacy then return false end
+        self.legacy=false;self.result=1;return true
+    end
+    function b:Return()self.returns=self.returns+1;self.phase=0;return 1 end
+    c:update({phase=0})
+    assert(b.phase==0 and b.returns==1 and b.calls==0 and b.requests==0)
+    assert(a.message:find('custody-debug.txt',1,true))
+    assert(files['custody-debug.txt']:find('return_complete',1,true))
+    c:update({phase=0});assert(b.returns==1)
+end
+do
+    local c,a,b=fixture();b.phase=3;b.result=-1
+    local count=writes;c:update({phase=0});assert(writes==count+2)
+    local errorSnapshot=files['custody-error.txt'];assert(errorSnapshot:find('return_failed',1,true))
+    c:update({phase=0});assert(writes==count+2 and b.requests==0)
+    b.result=1;c:restore()
+    assert(files['custody-error.txt']==errorSnapshot)
+    assert(files['custody-debug.txt']:find('return_complete',1,true))
+end
+do
+    local c,a,b=fixture();failWrite=true;b.result=1
+    assert(c:store()==1 and c:restore()) -- diagnostic I/O cannot strand inventory
+    assert(c.auditWarned)
+    failWrite=false;c:export();assert(files['custody-debug.txt']:find('manual_export',1,true))
+end
+io=originalIO
+print('Custody: bounded batching, explicit retry, preview.7 return recovery, diagnostic snapshots/deduplication/I/O isolation and save isolation passed; native transfers require gameplay testing')

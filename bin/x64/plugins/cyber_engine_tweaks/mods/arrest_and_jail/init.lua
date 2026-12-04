@@ -29,7 +29,7 @@ end
 local function reset()
     accumulator,fault=0,nil
     if core then core:reset() end
-    if api and api.custody then api.custody.lastNotice=nil end
+    if api and api.custody then api.custody.lastNotice=nil;api.custody.lastAudit=nil;api.custody.auditWarned=nil end
     if api and api.police then api.police:reset(true) end
     if api and api.prison then api.prison:reset() end
     if sleep then sleep.wait=0 end
@@ -62,7 +62,7 @@ registerForEvent('onInit',function()
         if api.loading then reset() end
     end)
     Observe('QuestTrackerGameController','OnInitialize',function() api.loading=false end)
-    print('[Arrest and Jail] v0.6.0-preview.7 loaded. Save-local inventory custody and verified return workflow (opt-in).')
+    print('[Arrest and Jail] v0.6.0-preview.8 loaded. Custody identity checks, legacy return recovery and automatic audit.')
 end)
 
 registerHotkey('arrest_jail_surrender','Arrest and Jail: Surrender (1-2 stars)',function()
@@ -140,7 +140,7 @@ registerForEvent('onDraw',function()
     safe(function()
         local player=Game.GetPlayer()
         if not player or not player:IsAttached() then return end
-local expanded=ImGui.Begin('Arrest and Jail | 0.6.0-preview.7')
+local expanded=ImGui.Begin('Arrest and Jail | 0.6.0-preview.8')
         safe(function()
             if not expanded then return end
             local state=api:readState()

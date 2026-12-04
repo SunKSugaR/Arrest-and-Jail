@@ -15,6 +15,7 @@ settings.json
 # Local runtime diagnostics and databases
 arrest-debug.json
 custody-debug.txt
+custody-error.txt
 police-audit.json
 arrest_and_jail.log
 *.sqlite3

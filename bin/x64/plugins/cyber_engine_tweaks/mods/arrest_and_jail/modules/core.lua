@@ -337,6 +337,7 @@ function Core:update(dt)
                 self.api:clearState()
                 self.pending = nil
                 self:message('已释放。未缴清的罚款可通过“补缴罚款”支付。')
+                if state.custodyPolicy==1 and self.api.custody.returnNotice then self:message(self.api.custody:returnNotice()) end
             elseif p.elapsed >= self.config.transferTimeout then
                 self.pending = nil
                 self:message('释放转移未确认，保留释放状态；请用“重试释放 / 紧急释放”。')
