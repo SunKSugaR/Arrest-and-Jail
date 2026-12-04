@@ -1,5 +1,12 @@
 // Read-only state probe: never force a player locomotion state.
 public class AAJArrestBridge extends ScriptableService {
+  // CET cannot reliably select VehicleComponent's GameInstance overload.
+  // Resolve it here with compile-time types; Lua passes just the player.
+  public final func IsPlayerMounted(player: ref<PlayerPuppet>) -> Bool {
+    if !IsDefined(player) { return true; }
+    return VehicleComponent.IsMountedToVehicle(player.GetGame(), player);
+  }
+
   public static func DownOrRecovering(player: ref<PlayerPuppet>) -> Bool {
     if !IsDefined(player) { return false; }
     return player.aajKnockdownActive
@@ -18,7 +25,9 @@ public class AAJArrestBridge extends ScriptableService {
   }
 
   public final func Diagnostic(player: ref<PlayerPuppet>, radius: Float) -> String {
+    if !IsDefined(player) || !player.IsAttached() { return "player_unavailable"; }
     let bb = GameInstance.GetBlackboardSystem(player.GetGame()).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+    if !IsDefined(bb) { return "player_state_machine_unavailable"; }
     return s"down=\(this.IsKnockedDown(player)) event=\(player.aajKnockdownActive) entries=\(player.aajKnockdownEntries) locomotion=\(bb.GetInt(GetAllBlackboardDefs().PlayerStateMachine.LocomotionDetailed)) scene=\(bb.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier)) high=\(bb.GetInt(GetAllBlackboardDefs().PlayerStateMachine.HighLevel)) recovering=\(AAJArrestBridge.DownOrRecovering(player)) officer=\(this.OfficerCheck(player, radius))";
   }
 

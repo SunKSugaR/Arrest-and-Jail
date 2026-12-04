@@ -3,8 +3,8 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
-source = ROOT/'dist/Arrest-and-Jail-0.6.0-preview.3.zip'
-target = ROOT/'dist/Arrest-and-Jail-0.6.0-preview.3-Vortex.zip'
+source = ROOT/'dist/Arrest-and-Jail-0.6.0-preview.4.zip'
+target = ROOT/'dist/Arrest-and-Jail-0.6.0-preview.4-Vortex.zip'
 with ZipFile(source) as src, ZipFile(target,'w',compression=ZIP_DEFLATED) as out:
     for name in src.namelist():
         if name.startswith(('bin/','archive/','r6/scripts/ArrestAndJail/')):

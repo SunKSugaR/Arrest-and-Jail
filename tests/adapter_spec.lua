@@ -77,7 +77,12 @@ function player:IsReplacer() return flags.replacer end
 function player:IsJohnnyReplacer() return flags.johnny end
 function player:GetEntityID() return 1 end
 function player:GetGame() return {} end
-VehicleComponent={IsMountedToVehicle=function() return flags.actualMounted or false end}
+VehicleComponent={IsMountedToVehicle=function() error('CET must not call overloaded mount API') end}
+local arrestBridge={IsPlayerMounted=function(_,p) eq(p,player);return flags.actualMounted or false end,
+    IsKnockedDown=function() return false end}
+Game.GetScriptableServiceContainer=function() return {GetService=function()
+    if not flags.missingBridge then return arrestBridge end
+end} end
 function time:IsTimeDilationActive() return flags.tutorial end
 Game.GetPlayerSystem=function() return {GetPossessedByJohnnyFactName=function() return 'johnny' end} end
 GetSingleton=function()
@@ -86,7 +91,7 @@ end
 CName={new=function(x) return x end}
 StatusEffectSystem={ObjectHasStatusEffectWithTag=function() return flags.cyberspace end}
 eq(a:canAct(),true)
-for _,key in ipairs({'dead','replacer','johnny','tutorial','pregame','cyberspace','missingPSM',
+for _,key in ipairs({'dead','replacer','johnny','tutorial','pregame','cyberspace','missingPSM','missingBridge',
     'UI_System.IsInMenu','UI_System.CircularBlurEnabled','PhotoMode.IsActive',
     'Braindance.IsActive','actualMounted'}) do
     flags[key]=true; eq(a:canAct(),false); flags[key]=nil
@@ -128,7 +133,7 @@ print('Adapter: gameplay gates and officer line-of-sight/distance contracts pass
 local callbacks, hotkeys, observers={},{},{}
 Game.GetScriptableServiceContainer=function() return {GetService=function(_,name)
     assert(name~='AAJHudService','Retired custom HUD must not be accessed')
-    if name=='AAJArrestBridge' then return {IsKnockedDown=function() return false end} end
+    if name=='AAJArrestBridge' then return arrestBridge end
     return nil
 end} end
 registerForEvent=function(k,f) callbacks[k]=f end
@@ -162,3 +167,26 @@ assert(begins==2 and ends==2)
 callbacks.onOverlayClose();callbacks.onDraw();assert(begins==2)
 ImGui=nil
 print('CET panel: closed/open groups render and Begin/End stay balanced')
+
+-- Reproduce the previous gate exception: log once, pause gameplay, keep tracing,
+-- then allow a normal session reset to retry. Stub tracing to avoid disk writes.
+local Trace=require('modules/arrest_trace')
+local savedSample,savedFault,savedGate,savedPrint=Trace.sample,Trace.recordFault,Adapter.canAct,print
+local gateCalls,samples,errors,faults=0,0,0,0
+Trace.sample=function(_,_,currentStage,currentFault)
+    samples=samples+1
+    if samples<=3 then assert(currentStage=='gameplay_gate' and currentFault:find('injected gate failure',1,true)) end
+end
+Trace.recordFault=function(_,currentStage,message)
+    faults=faults+1;assert(currentStage=='gameplay_gate' and message:find('injected gate failure',1,true))
+end
+print=function(message) if tostring(message):find('ERROR',1,true) then errors=errors+1 end end
+Adapter.canAct=function()gateCalls=gateCalls+1;error('injected gate failure')end
+callbacks.onUpdate(0);callbacks.onUpdate(0);callbacks.onUpdate(0)
+assert(gateCalls==1 and errors==1 and faults==1 and samples==3)
+Adapter.canAct=savedGate
+observers['PlayerPuppet.OnGameAttached']()
+callbacks.onUpdate(0)
+assert(samples==4 and faults==1)
+Trace.sample,Trace.recordFault,print=savedSample,savedFault,savedPrint
+print('CET faults: gameplay pauses after one error, diagnostics continue, session reset retries')

@@ -18,6 +18,16 @@ public class AAJPoliceAI extends ScriptableService {
   private let acceptedOfficers: array<wref<NPCPuppet>>;
   private let lastHitReason: String;
   private let policeMeleeHits: Int32;
+  private let ticks: Int32;
+  private let tickReason: String;
+  private let candidateCount: Int32;
+  private let eligibleCount: Int32;
+  private let candidateReason: String;
+  private let commandsRejected: Int32;
+  private let shotsBlocked: Int32;
+  private let pipelineHits: Int32;
+  private let damageHits: Int32;
+  private let lastAttacker: String;
 
   public static func Get() -> ref<AAJPoliceAI> {
     return GameInstance.GetScriptableServiceContainer().GetService(n"AAJPoliceAI") as AAJPoliceAI;
@@ -119,6 +129,11 @@ public class AAJPoliceAI extends ScriptableService {
     let i: Int32;
     let j: Int32;
     let now = this.Now();
+    this.ticks += 1;
+    this.tickReason = "entered";
+    this.candidateCount = 0;
+    this.eligibleCount = 0;
+    this.candidateReason = "not_scanned";
     if this.player != player { this.Reset(); }
     this.player = player;
     if accepted && !this.accepted {
@@ -136,8 +151,9 @@ public class AAJPoliceAI extends ScriptableService {
     this.enabled = enabled && this.KnockdownReady();
     this.accepted = accepted;
     this.pulseUntil = now + 0.75;
-    if !this.Live() { this.Reset(); return; }
+    if !this.Live() { this.tickReason = "player_not_live"; this.Reset(); return; }
     if !this.enabled || accepted || player.GetPreventionSystem().GetHeatStageAsInt() == 0u {
+      this.tickReason = "disabled_accepted_or_no_heat";
       i = 0;
       while i < ArraySize(this.leases) { this.Cancel(this.leases[i]); i += 1; }
       ArrayClear(this.leases);
@@ -158,16 +174,25 @@ public class AAJPoliceAI extends ScriptableService {
     }
     // Do not initiate another attack while a real knockdown or its effect is active.
     if AAJArrestBridge.DownOrRecovering(player) {
+      this.tickReason = "player_down_or_recovering";
       i = 0;
       while i < ArraySize(this.leases) { this.Cancel(this.leases[i]); i += 1; }
       return;
     }
     officers = AAJPoliceAI.Candidates(player, radius);
+    this.tickReason = "scan_complete";
+    this.candidateCount = ArraySize(officers);
+    this.candidateReason = "no_candidates";
     i = 0;
     while i < ArraySize(officers) {
-      if this.TargetsPlayer(officers[i]) && Equals(officers[i].GetNPCType(), gamedataNPCType.Human)
-        && !VehicleComponent.IsMountedToVehicle(player.GetGame(), officers[i])
-        && GameInstance.GetTargetingSystem(player.GetGame()).IsVisibleTarget(officers[i], player) {
+      if !this.IsOfficer(officers[i]) { this.candidateReason = "not_eligible_officer"; }
+      else if !this.TargetsPlayer(officers[i]) { this.candidateReason = "combat_target_not_player"; }
+      else if NotEquals(officers[i].GetNPCType(), gamedataNPCType.Human) { this.candidateReason = "nonhuman"; }
+      else if VehicleComponent.IsMountedToVehicle(player.GetGame(), officers[i]) { this.candidateReason = "mounted"; }
+      else if !GameInstance.GetTargetingSystem(player.GetGame()).IsVisibleTarget(officers[i], player) { this.candidateReason = "not_visible"; }
+      else {
+        this.eligibleCount += 1;
+        this.candidateReason = "eligible_existing_command_or_cooldown";
         j = 0;
         while j < ArraySize(this.leases) && this.leases[j].officer != officers[i] { j += 1; }
         if j == ArraySize(this.leases)
@@ -181,7 +206,12 @@ public class AAJPoliceAI extends ScriptableService {
           lease.command.duration = duration;
           if officers[i].GetAIControllerComponent().SendCommand(lease.command) {
             this.commandsSent += 1;
-          } else { lease.command = null; }
+            this.candidateReason = "command_sent";
+          } else {
+            this.commandsRejected += 1;
+            this.candidateReason = "command_rejected";
+            lease.command = null;
+          }
           ArrayPush(this.leases, lease);
         }
       }
@@ -224,18 +254,38 @@ public class AAJPoliceAI extends ScriptableService {
     let npc = ScriptExecutionContext.GetOwner(context) as NPCPuppet;
     if (!this.accepted && !this.enabled) || !this.Live() || !IsDefined(npc) { return false; }
     AIActionTarget.Get(context, record.Target(), false, target, point);
-    return target == this.player && (this.ProtectAccepted(npc, target) || this.OwnsAttack(npc));
+    if target == this.player && (this.ProtectAccepted(npc, target) || this.OwnsAttack(npc)) {
+      this.shotsBlocked += 1;
+      return true;
+    }
+    return false;
+  }
+
+  // Observe wrapper entry even if CET never calls Tick or the service has expired.
+  // These counters do not change damage or confer police authority.
+  public final func ObserveHit(hit: ref<gameHitEvent>, pipeline: Bool) {
+    if !IsDefined(hit) || !IsDefined(hit.target as PlayerPuppet) { return; }
+    if pipeline { this.pipelineHits += 1; } else { this.damageHits += 1; }
+    if !IsDefined(hit.attackData) { this.lastAttacker = "missing_attack_data"; return; }
+    let npc = hit.attackData.GetInstigator() as NPCPuppet;
+    if !IsDefined(npc) { this.lastAttacker = s"non_npc type=\(hit.attackData.GetAttackType())"; return; }
+    this.lastAttacker = s"record=\(npc.GetRecordID()) type=\(hit.attackData.GetAttackType()) police=\(AAJPoliceAI.IsLawEnforcement(npc)) quest=\(npc.IsQuest()) npcType=\(npc.GetNPCType()) mounted=\(VehicleComponent.IsMountedToVehicle(npc.GetGame(), npc))";
   }
 
   public final func ControlHit(hit: ref<gameHitEvent>) -> Bool {
-    if (!this.accepted && !this.enabled) || !this.Live() { return false; }
-    if !IsDefined(hit) || !IsDefined(hit.attackData) || !IsDefined(hit.attackComputed) { return false; }
+    if !IsDefined(hit) || !IsDefined(hit.target as PlayerPuppet) { return false; }
+    if !this.accepted && !this.enabled { this.lastHitReason = "service_disabled"; return false; }
+    if !this.Live() { this.lastHitReason = "service_not_live"; return false; }
+    if !IsDefined(hit.attackData) || !IsDefined(hit.attackComputed) { this.lastHitReason = "missing_attack_data"; return false; }
     let npc = hit.attackData.GetInstigator() as NPCPuppet;
     if this.ProtectAccepted(npc, hit.target) {
       hit.attackComputed.SetAttackValue(0.0);
+      this.lastHitReason = "accepted_protection";
       return false;
     }
-    if hit.target != this.player || !AttackData.IsMelee(hit.attackData.GetAttackType()) || !this.IsOfficer(npc) { return false; }
+    if hit.target != this.player { this.lastHitReason = "different_player"; return false; }
+    if !this.IsOfficer(npc) { this.lastHitReason = "not_eligible_officer"; return false; }
+    if !AttackData.IsMelee(hit.attackData.GetAttackType()) { this.lastHitReason = "not_melee"; return false; }
     this.policeMeleeHits += 1;
     if !this.CanControlMelee(npc) { this.lastHitReason = "control_disabled_or_ineligible"; return false; }
     if !this.KnockdownReady() { this.lastHitReason = "no_player_knockdown_record"; return false; }
@@ -278,7 +328,7 @@ public class AAJPoliceAI extends ScriptableService {
       }
       i += 1;
     }
-    return s"enabled=\(this.enabled) live=\(this.Live()) effect=\(this.KnockdownEffect()) commandsSent=\(this.commandsSent) executing=\(executing) queued=\(queued) other=\(other) meleeHits=\(this.policeMeleeHits) lastHit=\(this.lastHitReason) knockdownRequests=\(this.knockdowns)";
+    return s"build=preview.4 enabled=\(this.enabled) live=\(this.Live()) effect=\(this.KnockdownEffect()) ticks=\(this.ticks) tickReason=\(this.tickReason) candidates=\(this.candidateCount) eligible=\(this.eligibleCount) lastCandidate=\(this.candidateReason) commandsSent=\(this.commandsSent) commandsRejected=\(this.commandsRejected) executing=\(executing) queued=\(queued) other=\(other) shotsBlocked=\(this.shotsBlocked) pipelineHits=\(this.pipelineHits) damageHits=\(this.damageHits) attacker=[\(this.lastAttacker)] meleeHits=\(this.policeMeleeHits) lastHit=\(this.lastHitReason) knockdownRequests=\(this.knockdowns)";
   }
 }
 
@@ -287,6 +337,7 @@ public class AAJPoliceAI extends ScriptableService {
 @wrapMethod(DamageSystem)
 private final func ProcessPipeline(hitEvent: ref<gameHitEvent>, cache: ref<CacheData>) {
   let service = AAJPoliceAI.Get();
+  if IsDefined(service) { service.ObserveHit(hitEvent, true); }
   if IsDefined(service) && IsDefined(hitEvent) && IsDefined(hitEvent.attackData)
     && service.ProtectAccepted(hitEvent.attackData.GetInstigator() as NPCPuppet, hitEvent.target) { return; }
   wrappedMethod(hitEvent, cache);
@@ -305,6 +356,7 @@ public final static func Update(context: ScriptExecutionContext, record: wref<AI
 @wrapMethod(DamageSystem)
 private final func DealDamages(hitEvent: ref<gameHitEvent>) {
   let service = AAJPoliceAI.Get();
+  if IsDefined(service) { service.ObserveHit(hitEvent, false); }
   let control = IsDefined(service) && service.ControlHit(hitEvent);
   wrappedMethod(hitEvent);
   if control { service.ApplyControlHit(hitEvent); }

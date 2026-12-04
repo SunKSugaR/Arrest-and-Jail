@@ -9,13 +9,18 @@ local config = require('config')
 local api, core, sleep, settings
 local overlay, accumulator, fault = false, 0, nil
 local settingsWait = 0
+local stage='initializing'
 
 local function safe(action)
     local ok,err=pcall(action)
     if not ok then
         if api and api.police then pcall(function() api.police:reset() end) end
+        local previous=fault
         fault=tostring(err)
-        print('[Arrest and Jail] ERROR: '..fault)
+        if fault~=previous then
+            print('[Arrest and Jail] ERROR ['..stage..']: '..fault)
+            if api and api.trace then api.trace:recordFault(stage,fault) end
+        end
         if api then api.message='API error: '..fault end
     end
 end
@@ -53,7 +58,7 @@ registerForEvent('onInit',function()
         if api.loading then reset() end
     end)
     Observe('QuestTrackerGameController','OnInitialize',function() api.loading=false end)
-    print('[Arrest and Jail] v0.6.0-preview.3 loaded. Knockdown arrest and saved offender profiles.')
+    print('[Arrest and Jail] v0.6.0-preview.4 loaded. Typed mount bridge and independent arrest diagnostics.')
 end)
 
 registerHotkey('arrest_jail_surrender','Arrest and Jail: Surrender (1-2 stars)',function()
@@ -77,18 +82,24 @@ end)
 
 registerForEvent('onUpdate',function(dt)
     if not core then return end
+    -- A latched fault pauses gameplay until reset, but never suppresses diagnostics.
+    if fault then api.trace:sample(dt,stage,fault);return end
     -- Menu registration is independent of player attachment and gameplay gates.
     if not settings.native then
         settingsWait=settingsWait+math.max(0,dt)
         if settingsWait>=5 then settingsWait=0;settings:registerNative() end
     end
     safe(function()
+        stage='settings_sync'
         settings:sync()
+        stage='player_session'
         if not Game.GetPlayer() then reset();return end
+        stage='sleep_migration'
         if api.loading or not sleep:migrate() then api.police:reset();return end
+        stage='sleep_update'
         sleep:update(dt) -- observes our Tier4 even while ordinary gameplay is gated
+        stage='gameplay_gate'
         if not api:canAct() or fault then
-            api.trace:sample(dt)
             api.police:reset()
             accumulator=0
             -- Recreate our scene anchor after load even while our sleep owns Tier4.
@@ -101,15 +112,21 @@ registerForEvent('onUpdate',function(dt)
         accumulator=accumulator+math.max(0,dt)
         if accumulator>=config.pollInterval then
             local elapsed=accumulator;accumulator=0
+            stage='state_read'
             local state=api:readState()
             api.booking=core.pending and core.pending.prison~=nil and core.pending.kind~='release' or false
+            stage='prison_update'
             if api.prison and (api.prison:configured() or state.prisonMode==1) then api.prison:update(elapsed,state) end
+            stage='arrest_poll'
             core:pollArrest()
+            stage='police_update'
             api.police:update()
+            stage='core_update'
             core:update(elapsed)
-            api.trace:sample(elapsed)
+            stage='update_complete'
         end
     end)
+    if Game.GetPlayer() and not api.loading then api.trace:sample(dt,stage,fault) end
 end)
 
 registerForEvent('onDraw',function()
@@ -117,7 +134,7 @@ registerForEvent('onDraw',function()
     safe(function()
         local player=Game.GetPlayer()
         if not player or not player:IsAttached() then return end
-local expanded=ImGui.Begin('Arrest and Jail | 0.6.0-preview.3')
+local expanded=ImGui.Begin('Arrest and Jail | 0.6.0-preview.4')
         safe(function()
             if not expanded then return end
             local state=api:readState()

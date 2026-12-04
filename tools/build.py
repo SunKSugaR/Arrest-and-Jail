@@ -4,10 +4,10 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 MOD = ROOT / 'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail'
-target = ROOT / 'dist/Arrest-and-Jail-0.6.0-preview.3.zip'
+target = ROOT / 'dist/Arrest-and-Jail-0.6.0-preview.4.zip'
 target.parent.mkdir(exist_ok=True)
 scripts = sorted((ROOT/'r6/scripts/ArrestAndJail').rglob('*.reds'))
-files = list(MOD.rglob('*.lua')) + scripts + [ROOT/'docs/KNOCKDOWN-FIX-0.6.md', ROOT/'docs/POLICE-AI-0.6.md', ROOT/'docs/KNOCKDOWN-0.6.md', ROOT/'archive/pc/mod/arrest_and_jail_native_lab.archive.xl',
+files = list(MOD.rglob('*.lua')) + scripts + [ROOT/'docs/RUNTIME-FIX-preview.4.md', ROOT/'docs/KNOCKDOWN-FIX-0.6.md', ROOT/'docs/POLICE-AI-0.6.md', ROOT/'docs/KNOCKDOWN-0.6.md', ROOT/'archive/pc/mod/arrest_and_jail_native_lab.archive.xl',
     ROOT / 'README.md', ROOT/'docs/PRISON-NATIVE-0.5.md', ROOT / 'docs/TECHNICAL-MEMO.md', ROOT / 'docs/ACCEPTANCE.md', ROOT / 'docs/CELL-INTEGRATION.md', ROOT / 'docs/UI-AND-CUSTODY.md', ROOT/'docs/NATIVE-INTERACTIONS.md', ROOT/'docs/NATIVE-LAB.md', ROOT/'docs/CRASH-2026-12-03.md', ROOT/'docs/SLEEP-ALIGNMENT.md']
 resource = ROOT / 'build/game/packed/archive.archive'
 if not resource.is_file():

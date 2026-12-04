@@ -1,6 +1,6 @@
 # Arrest and Jail — 逮捕与服刑
 
-最新候选 **0.6.0-preview.3** 修复原生警员近战未接入击倒的问题，并增强车撞倒地检测及诊断。安装 `dist/Arrest-and-Jail-0.6.0-preview.3-Vortex.zip`，启用游戏内“警方优先近战击倒（试验）”并应用。详见 [修复与复测说明](docs/KNOCKDOWN-FIX-0.6.md)。以下为历史阶段记录。
+最新候选 **0.6.0-preview.4** 修复实际日志确认的乘车查询重载异常：此前玩法循环中断，警方 AI 与逮捕都未执行。新增独立循环／伤害／命令／击倒诊断。通过 Vortex 安装 `dist/Arrest-and-Jail-0.6.0-preview.4-Vortex.zip`，保持两项警方开关开启；修复效果待实机复测。详见 [本次证据、日志与复测说明](docs/RUNTIME-FIX-preview.4.md)。以下为历史阶段记录。
 
 最新候选为 **0.6.0-preview.2**，安装包 `dist/Arrest-and-Jail-0.6.0-preview.2-Vortex.zip`。新增默认关闭的“警方优先近战击倒（试验）”，以及受理后的攻击保护和警方登记表识别。开启方法、覆盖边界与测试步骤见 [警方 AI 说明](docs/POLICE-AI-0.6.md)。以下为上一阶段记录。
 

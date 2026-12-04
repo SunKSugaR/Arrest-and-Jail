@@ -160,7 +160,9 @@ function Adapter:canAct()
         return false, '受限剧情中暂停逮捕和转移。'
     end
     -- UI vehicle data can lag behind a collision/ejection. Query the actual mount.
-    if VehicleComponent.IsMountedToVehicle(player:GetGame(), player) then return false, '请先下车。' end
+    local arrestBridge=self:arrestBridge()
+    if not arrestBridge then return false, 'AAJ 状态桥接未加载，请检查 REDscript。' end
+    if arrestBridge:IsPlayerMounted(player) then return false, '请先下车。' end
     local possessionFact = Game.GetPlayerSystem():GetPossessedByJohnnyFactName()
     if Game.GetQuestsSystem():GetFactStr(possessionFact) == 1 then return false, '强尼接管中不能执行。' end
     if StatusEffectSystem.ObjectHasStatusEffectWithTag(player, CName.new('CyberspacePresence')) then
