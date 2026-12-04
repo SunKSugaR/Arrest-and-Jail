@@ -1,5 +1,7 @@
 # Arrest and Jail — 逮捕与服刑
 
+最新候选 **0.6.0-preview.5**：修复真实倒地被牢房就绪检查挡住的问题；新增持枪警员的原版瞄准／保持位置指令和一次投降窗口，补全床门诊断。详见 [本版行为与复测](docs/WARNING-AND-ACCEPTANCE-preview.5.md)。使用下方自动部署流程安装。
+
 **本机开发流程已调整：从下一次更新开始，运行 `python tools/build_and_deploy.py` 自动验证、构建并部署；游戏运行时等待退出后继续。** 首次切换前在 Vortex 移除 AAJ 并部署一次，其他模组不受影响。本次 preview.4 保留用户的手动安装。详见 [自动部署说明](docs/AUTO-DEPLOY.md)。下文 Vortex 安装步骤保留用于人工安装与历史版本。
 
 最新候选 **0.6.0-preview.4** 修复实际日志确认的乘车查询重载异常：此前玩法循环中断，警方 AI 与逮捕都未执行。新增独立循环／伤害／命令／击倒诊断。通过 Vortex 安装 `dist/Arrest-and-Jail-0.6.0-preview.4-Vortex.zip`，保持两项警方开关开启；修复效果待实机复测。详见 [本次证据、日志与复测说明](docs/RUNTIME-FIX-preview.4.md)。以下为历史阶段记录。

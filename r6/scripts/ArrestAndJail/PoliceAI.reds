@@ -1,7 +1,9 @@
 // Short-lived AAJ command ownership. Nothing here is persisted in saves.
 public class AAJPoliceLease extends IScriptable {
   public let officer: wref<NPCPuppet>;
-  public let command: ref<AIMeleeAttackCommand>;
+  public let command: ref<AICommand>;
+  public let hold: ref<AIHoldPositionCommand>;
+  public let warning: Bool;
   public let expires: Float;
   public let retryAt: Float;
 }
@@ -28,6 +30,12 @@ public class AAJPoliceAI extends ScriptableService {
   private let pipelineHits: Int32;
   private let damageHits: Int32;
   private let lastAttacker: String;
+  private let warningUsed: Bool;
+  private let warningUntil: Float;
+  private let warningReason: String;
+  private let warningOrigin: Vector4;
+  private let warningBlocks: Int32;
+  private let aimCommands: Int32;
 
   public static func Get() -> ref<AAJPoliceAI> {
     return GameInstance.GetScriptableServiceContainer().GetService(n"AAJPoliceAI") as AAJPoliceAI;
@@ -90,7 +98,60 @@ public class AAJPoliceAI extends ScriptableService {
 
   private final func TargetsPlayer(npc: ref<NPCPuppet>) -> Bool {
     if !this.IsOfficer(npc) || !IsDefined(npc.GetAIControllerComponent()) { return false; }
-    return FromVariant<wref<GameObject>>(npc.GetAIControllerComponent().GetBehaviorArgument(n"CombatTarget")) == this.player;
+    let target = FromVariant<wref<GameObject>>(npc.GetAIControllerComponent().GetBehaviorArgument(n"CombatTarget"));
+    return target == this.player || (!IsDefined(target) && npc.IsPrevention());
+  }
+
+  // TargetingSystem is player-oriented; NPC senses provide the NPC->player query.
+  public static func CanSeePlayer(npc: ref<NPCPuppet>, player: ref<PlayerPuppet>) -> Bool {
+    if !IsDefined(npc) || !IsDefined(player) { return false; }
+    let senses = npc.GetSenses();
+    return (IsDefined(senses) && senses.IsAgentVisible(player))
+      || GameInstance.GetTargetingSystem(player.GetGame()).IsVisibleTarget(player, npc);
+  }
+
+  public final func WarningActive() -> Bool {
+    return this.enabled && !this.accepted && this.Live() && this.Now() < this.warningUntil
+      && Vector4.Distance(this.warningOrigin, this.player.GetWorldPosition()) <= 6.0;
+  }
+
+  public final func EndEncounter() {
+    this.Reset();
+    this.warningUsed = false;
+    this.warningReason = "new_encounter";
+  }
+
+  private final func EndWarning(reason: String) {
+    this.warningUntil = -1.0;
+    this.warningReason = reason;
+    if IsDefined(this.player) { this.player.UnregisterInputListener(this); }
+    let i = 0;
+    while i < ArraySize(this.leases) {
+      if this.leases[i].warning { this.Cancel(this.leases[i]); this.leases[i].retryAt = 0.0; }
+      i += 1;
+    }
+  }
+
+  protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
+    let name = ListenerAction.GetName(action);
+    if this.WarningActive() && ListenerAction.IsButtonJustPressed(action)
+      && (Equals(name, n"RangedAttack") || Equals(name, n"MeleeAttack")
+        || Equals(name, n"MeleeLightAttack") || Equals(name, n"MeleeStrongAttack")
+        || Equals(name, n"QuickMelee") || Equals(name, n"UseCombatGadget")) {
+      this.EndWarning("player_attack_input");
+    }
+    return false; // Observe input; never consume or disable the player's controls.
+  }
+
+  public final func ProtectWarning(npc: ref<NPCPuppet>, target: ref<GameObject>) -> Bool {
+    if target == this.player && this.WarningActive() && this.IsOfficer(npc)
+      && Equals(npc.GetNPCType(), gamedataNPCType.Human)
+      && !VehicleComponent.IsMountedToVehicle(npc.GetGame(), npc)
+      && Vector4.Distance(npc.GetWorldPosition(), this.player.GetWorldPosition()) <= 20.0 {
+      this.warningBlocks += 1;
+      return true;
+    }
+    return false;
   }
 
   private final func Live() -> Bool {
@@ -103,14 +164,18 @@ public class AAJPoliceAI extends ScriptableService {
   }
 
   private final func Cancel(lease: ref<AAJPoliceLease>) {
-    if IsDefined(lease.officer) && IsDefined(lease.command) && IsDefined(lease.officer.GetAIControllerComponent()) {
+    if IsDefined(lease.officer) && IsDefined(lease.officer.GetAIControllerComponent()) {
       // Cancel by object, never cancel another mod's commands by command name.
-      lease.officer.GetAIControllerComponent().CancelCommand(lease.command);
+      if IsDefined(lease.command) { lease.officer.GetAIControllerComponent().CancelCommand(lease.command); }
+      if IsDefined(lease.hold) { lease.officer.GetAIControllerComponent().CancelCommand(lease.hold); }
     }
     lease.command = null;
+    lease.hold = null;
   }
 
   public final func Reset() {
+    if IsDefined(this.player) { this.player.UnregisterInputListener(this); }
+    this.warningUntil = -1.0;
     let i = 0;
     while i < ArraySize(this.leases) { this.Cancel(this.leases[i]); i += 1; }
     ArrayClear(this.leases);
@@ -122,7 +187,7 @@ public class AAJPoliceAI extends ScriptableService {
     this.lastKnockdown = -100.0;
   }
 
-  public final func Tick(player: ref<PlayerPuppet>, enabled: Bool, accepted: Bool, radius: Float, duration: Float, cooldown: Float) {
+  public final func Tick(player: ref<PlayerPuppet>, enabled: Bool, accepted: Bool, radius: Float, duration: Float, cooldown: Float, warningSeconds: Float) {
     let officers: array<ref<NPCPuppet>>;
     let lease: ref<AAJPoliceLease>;
     let names: array<CName>;
@@ -153,15 +218,19 @@ public class AAJPoliceAI extends ScriptableService {
     this.pulseUntil = now + 0.75;
     if !this.Live() { this.tickReason = "player_not_live"; this.Reset(); return; }
     if !this.enabled || accepted || player.GetPreventionSystem().GetHeatStageAsInt() == 0u {
+      if accepted && this.warningUntil > 0.0 { this.EndWarning("arrest_accepted"); }
       this.tickReason = "disabled_accepted_or_no_heat";
       i = 0;
       while i < ArraySize(this.leases) { this.Cancel(this.leases[i]); i += 1; }
       ArrayClear(this.leases);
       return;
     }
-    radius = ClampF(radius, 3.0, 15.0);
+    radius = ClampF(radius, 3.0, 20.0);
     duration = ClampF(duration, 1.0, 5.0);
     cooldown = ClampF(cooldown, 2.0, 20.0);
+    if this.warningUsed && this.warningUntil > 0.0 && !this.WarningActive() {
+      this.EndWarning("expired_or_moved_away");
+    }
     i = ArraySize(this.leases) - 1;
     while i >= 0 {
       lease = this.leases[i];
@@ -180,6 +249,31 @@ public class AAJPoliceAI extends ScriptableService {
       return;
     }
     officers = AAJPoliceAI.Candidates(player, radius);
+    // One warning window per pursuit, triggered by a visible armed officer.
+    // Do not renew it by opening menus, toggling settings, or moving in/out of range.
+    if !this.warningUsed && warningSeconds > 0.0 {
+      i = 0;
+      while i < ArraySize(officers) {
+        if this.TargetsPlayer(officers[i]) && Equals(officers[i].GetNPCType(), gamedataNPCType.Human)
+          && !VehicleComponent.IsMountedToVehicle(player.GetGame(), officers[i])
+          && AAJPoliceAI.CanSeePlayer(officers[i], player) {
+          let weapon = GameObject.GetActiveWeapon(officers[i]);
+          if IsDefined(weapon) && weapon.IsRanged() {
+            this.warningUsed = true;
+            this.warningUntil = now + ClampF(warningSeconds, 2.0, 15.0);
+            this.warningOrigin = player.GetWorldPosition();
+            this.warningReason = "offered";
+            player.RegisterInputListener(this);
+            j = 0;
+            while j < ArraySize(this.leases) { this.Cancel(this.leases[j]); j += 1; }
+            ArrayClear(this.leases);
+            PreventionSystem.ShowMessage(player.GetGame(), "NCPD：停止抵抗！按已绑定的「投降」键接受逮捕。攻击或逃跑将结束警告。", ClampF(warningSeconds, 2.0, 15.0));
+            break;
+          }
+        }
+        i += 1;
+      }
+    }
     this.tickReason = "scan_complete";
     this.candidateCount = ArraySize(officers);
     this.candidateReason = "no_candidates";
@@ -189,23 +283,47 @@ public class AAJPoliceAI extends ScriptableService {
       else if !this.TargetsPlayer(officers[i]) { this.candidateReason = "combat_target_not_player"; }
       else if NotEquals(officers[i].GetNPCType(), gamedataNPCType.Human) { this.candidateReason = "nonhuman"; }
       else if VehicleComponent.IsMountedToVehicle(player.GetGame(), officers[i]) { this.candidateReason = "mounted"; }
-      else if !GameInstance.GetTargetingSystem(player.GetGame()).IsVisibleTarget(officers[i], player) { this.candidateReason = "not_visible"; }
+      else if !AAJPoliceAI.CanSeePlayer(officers[i], player) { this.candidateReason = "not_visible"; }
       else {
         this.eligibleCount += 1;
         this.candidateReason = "eligible_existing_command_or_cooldown";
         j = 0;
         while j < ArraySize(this.leases) && this.leases[j].officer != officers[i] { j += 1; }
-        if j == ArraySize(this.leases)
-          && !IsDefined(officers[i].GetAIControllerComponent().GetEnqueuedOrExecutingCommand(n"AIMeleeAttackCommand", true)) {
+        if j == ArraySize(this.leases) && (this.WarningActive()
+          || (Vector4.Distance(player.GetWorldPosition(), officers[i].GetWorldPosition()) <= 12.0
+            && !IsDefined(officers[i].GetAIControllerComponent().GetEnqueuedOrExecutingCommand(n"AIMeleeAttackCommand", true)))) {
           lease = new AAJPoliceLease();
           lease.officer = officers[i];
           lease.expires = now + duration;
           lease.retryAt = now + duration + cooldown;
-          lease.command = new AIMeleeAttackCommand();
-          lease.command.targetOverridePuppetRef = CreateEntityReference("#player", names);
-          lease.command.duration = duration;
+          if this.WarningActive() {
+            lease.warning = true;
+            lease.expires = this.warningUntil;
+            lease.retryAt = this.warningUntil;
+            lease.hold = new AIHoldPositionCommand();
+            lease.hold.duration = this.warningUntil - now;
+            let currentWeapon = GameObject.GetActiveWeapon(officers[i]);
+            if IsDefined(currentWeapon) && currentWeapon.IsRanged() {
+              officers[i].GetAIControllerComponent().SendCommand(lease.hold);
+              let aim = new AIAimAtTargetCommand();
+              aim.targetOverridePuppetRef = CreateEntityReference("#player", names);
+              aim.duration = this.warningUntil - now;
+              aim.immediately = true;
+              lease.command = aim;
+            } else {
+              lease.command = lease.hold;
+              lease.hold = null;
+            }
+          } else {
+            let melee = new AIMeleeAttackCommand();
+            melee.targetOverridePuppetRef = CreateEntityReference("#player", names);
+            melee.duration = duration;
+            melee.immediately = true;
+            lease.command = melee;
+          }
           if officers[i].GetAIControllerComponent().SendCommand(lease.command) {
             this.commandsSent += 1;
+            if IsDefined(lease.command as AIAimAtTargetCommand) { this.aimCommands += 1; }
             this.candidateReason = "command_sent";
           } else {
             this.commandsRejected += 1;
@@ -254,7 +372,7 @@ public class AAJPoliceAI extends ScriptableService {
     let npc = ScriptExecutionContext.GetOwner(context) as NPCPuppet;
     if (!this.accepted && !this.enabled) || !this.Live() || !IsDefined(npc) { return false; }
     AIActionTarget.Get(context, record.Target(), false, target, point);
-    if target == this.player && (this.ProtectAccepted(npc, target) || this.OwnsAttack(npc)) {
+    if target == this.player && (this.ProtectAccepted(npc, target) || this.ProtectWarning(npc, target) || this.OwnsAttack(npc)) {
       this.shotsBlocked += 1;
       return true;
     }
@@ -264,6 +382,8 @@ public class AAJPoliceAI extends ScriptableService {
   // Observe wrapper entry even if CET never calls Tick or the service has expired.
   // These counters do not change damage or confer police authority.
   public final func ObserveHit(hit: ref<gameHitEvent>, pipeline: Bool) {
+    if IsDefined(hit) && IsDefined(hit.attackData) && hit.attackData.GetInstigator() == this.player
+      && hit.target != this.player && this.WarningActive() { this.EndWarning("player_attack_hit"); }
     if !IsDefined(hit) || !IsDefined(hit.target as PlayerPuppet) { return; }
     if pipeline { this.pipelineHits += 1; } else { this.damageHits += 1; }
     if !IsDefined(hit.attackData) { this.lastAttacker = "missing_attack_data"; return; }
@@ -278,9 +398,9 @@ public class AAJPoliceAI extends ScriptableService {
     if !this.Live() { this.lastHitReason = "service_not_live"; return false; }
     if !IsDefined(hit.attackData) || !IsDefined(hit.attackComputed) { this.lastHitReason = "missing_attack_data"; return false; }
     let npc = hit.attackData.GetInstigator() as NPCPuppet;
-    if this.ProtectAccepted(npc, hit.target) {
+    if this.ProtectAccepted(npc, hit.target) || this.ProtectWarning(npc, hit.target) {
       hit.attackComputed.SetAttackValue(0.0);
-      this.lastHitReason = "accepted_protection";
+      this.lastHitReason = "accepted_or_warning_protection";
       return false;
     }
     if hit.target != this.player { this.lastHitReason = "different_player"; return false; }
@@ -328,7 +448,7 @@ public class AAJPoliceAI extends ScriptableService {
       }
       i += 1;
     }
-    return s"build=preview.4 enabled=\(this.enabled) live=\(this.Live()) effect=\(this.KnockdownEffect()) ticks=\(this.ticks) tickReason=\(this.tickReason) candidates=\(this.candidateCount) eligible=\(this.eligibleCount) lastCandidate=\(this.candidateReason) commandsSent=\(this.commandsSent) commandsRejected=\(this.commandsRejected) executing=\(executing) queued=\(queued) other=\(other) shotsBlocked=\(this.shotsBlocked) pipelineHits=\(this.pipelineHits) damageHits=\(this.damageHits) attacker=[\(this.lastAttacker)] meleeHits=\(this.policeMeleeHits) lastHit=\(this.lastHitReason) knockdownRequests=\(this.knockdowns)";
+    return s"build=preview.5 enabled=\(this.enabled) live=\(this.Live()) effect=\(this.KnockdownEffect()) ticks=\(this.ticks) tickReason=\(this.tickReason) candidates=\(this.candidateCount) eligible=\(this.eligibleCount) lastCandidate=\(this.candidateReason) commandsSent=\(this.commandsSent) commandsRejected=\(this.commandsRejected) executing=\(executing) queued=\(queued) other=\(other) shotsBlocked=\(this.shotsBlocked) pipelineHits=\(this.pipelineHits) damageHits=\(this.damageHits) attacker=[\(this.lastAttacker)] meleeHits=\(this.policeMeleeHits) lastHit=\(this.lastHitReason) knockdownRequests=\(this.knockdowns) warning=\(this.WarningActive()) warningReason=\(this.warningReason) aimCommands=\(this.aimCommands) warningBlocks=\(this.warningBlocks)";
   }
 }
 
@@ -339,8 +459,17 @@ private final func ProcessPipeline(hitEvent: ref<gameHitEvent>, cache: ref<Cache
   let service = AAJPoliceAI.Get();
   if IsDefined(service) { service.ObserveHit(hitEvent, true); }
   if IsDefined(service) && IsDefined(hitEvent) && IsDefined(hitEvent.attackData)
-    && service.ProtectAccepted(hitEvent.attackData.GetInstigator() as NPCPuppet, hitEvent.target) { return; }
+    && (service.ProtectAccepted(hitEvent.attackData.GetInstigator() as NPCPuppet, hitEvent.target)
+      || service.ProtectWarning(hitEvent.attackData.GetInstigator() as NPCPuppet, hitEvent.target)) { return; }
   wrappedMethod(hitEvent, cache);
+}
+
+// Activate queues the first shot before Update. Intercept both entry points.
+@wrapMethod(AISubActionShootWithWeapon_Record_Implementation)
+public final static func Activate(context: ScriptExecutionContext, record: wref<AISubActionShootWithWeapon_Record>) {
+  let service = AAJPoliceAI.Get();
+  if IsDefined(service) && service.BlockShot(context, record) { return; }
+  wrappedMethod(context, record);
 }
 
 @wrapMethod(AISubActionShootWithWeapon_Record_Implementation)

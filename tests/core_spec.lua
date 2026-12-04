@@ -172,9 +172,10 @@ local function prisonFixture()
     a.exit=pos(96);a.prisonLoaded=true
     return c,a
 end
-test('model mode waits for entities before clearing wanted or charging', function()
+test('model mode accepts before entities load but waits before transfer or charging', function()
     local c,a=prisonFixture();a.prisonLoaded=false;book(c)
-    eq(a.wanted,1);eq(a.cash,5000);eq(a.teleports,0)
+    eq(a.wanted,0);eq(a.cash,5000);eq(a.teleports,0);assert(c.pending)
+    a.prisonLoaded=true;c:update(.25);c:update(.25);eq(a.state.phase,1);eq(a.charges,1)
 end)
 test('model booking snapshots bed, gate, room and emergency return point', function()
     local c,a=prisonFixture();book(c)
@@ -361,5 +362,23 @@ test('automatic arrest explains disabled, absent police and accepted states',fun
     local c,a=automaticFixture();c.config.knockdownArrest=false;c:pollArrest();eq(c.arrestStatus,'倒地自动逮捕已关闭')
     c.config.knockdownArrest=true;a.officer=false;c:pollArrest();assert(c.arrestStatus:find('下车警员'))
     a.officer=true;c:pollArrest();eq(c.arrestStatus,'已受理')
+end)
+test('real knockdown accepts with unloaded jail and starts facility timeout after recovery',function()
+    local c,a=automaticFixture();a.prisonMeta={roomOrigin=pos(100),bed=pos(102),gate=pos(98)}
+    a.prisonLoaded=false
+    c:pollArrest();eq(a.state.phase,3);eq(a.wanted,0)
+    c:update(20);eq(a.state.phase,3);eq(a.teleports,0);eq(a.charges,0)
+    a.down=false;c:update(.25);assert(c.pending);eq(a.teleports,0)
+    a.prisonLoaded=true;c:update(.25);c:update(.25);eq(a.state.phase,1);eq(a.charges,1)
+end)
+test('accepted arrest cancels without charge when facility stays unavailable',function()
+    local c,a=automaticFixture();a.prisonMeta={roomOrigin=pos(100),bed=pos(102),gate=pos(98)}
+    a.prisonLoaded=false;c:pollArrest();a.down=false;c:update(c.config.transferTimeout)
+    eq(a.state.phase,0);eq(c.pending,nil);eq(a.charges,0);eq(a.teleports,0)
+end)
+test('warning surrender uses verified nearby officer without requiring crosshair',function()
+    local c,a=automaticFixture();a.down=false;a.officer=false
+    function a:warningOfficerNearby() return true end
+    c:surrender();eq(a.state.phase,3);eq(a.wanted,0);eq(a.charges,0)
 end)
 print(('Core: %d tests passed'):format(count))

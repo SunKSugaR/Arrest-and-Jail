@@ -69,4 +69,10 @@ p:update(1,{phase=1,prisonMode=1,remaining=60,roomOrigin=point(300)})
 near(p.origin.x,300)
 entities[p.bedID].attached=false;assert(not p:update(16,{phase=1,prisonMode=1,roomOrigin=point(300)}))
 assert(p.failed and api.message)
+assert(p:diagnostic().reason=='entities_not_attached_or_spawned' and not p:diagnostic().parts.bed)
+entities[p.bedID].attached=true
+local previousCreated=created
+p:retry();assert(not p.failed)
+assert(p:update(1,{phase=3,prisonMode=1,roomOrigin=point(300)}))
+assert(created==previousCreated and p:diagnostic().reason=='ready')
 print('Prison: three native entities, tag reuse, rotated bed landing, booking lock, asynchronous lock/open receipts and missing-bed gate passed')

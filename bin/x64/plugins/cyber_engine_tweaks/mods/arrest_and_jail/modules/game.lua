@@ -26,8 +26,13 @@ function Adapter.new()
 end
 
 function Adapter:notify(text)
+    local changed=self.message~=text
     self.message = text
     print('[Arrest and Jail] ' .. text)
+    if changed then pcall(function()
+        local bridge=self:arrestBridge()
+        if bridge then bridge:ShowNotice(self:player(),text) end
+    end) end
 end
 
 function Adapter:fact(name) return Game.GetQuestsSystem():GetFactStr(PREFIX .. name) end
@@ -106,6 +111,7 @@ function Adapter:policeBridge()
     return Game.GetScriptableServiceContainer():GetService(CName.new('AAJPoliceAI'))
 end
 function Adapter:onArrestAccepted()
+    if self.prison and not self.prison.ready then self.prison:retry() end
     if self.police then
         local ok,err=pcall(function() self.police:update() end)
         if not ok then
@@ -113,6 +119,11 @@ function Adapter:onArrestAccepted()
             print('[Arrest and Jail] AI takeover failed: '..tostring(err))
         end
     end
+end
+
+function Adapter:warningOfficerNearby()
+    local bridge=self:policeBridge()
+    return bridge and bridge:WarningActive() and self:arrestOfficerNearby(20) or false
 end
 
 function Adapter:isKnockedDown()

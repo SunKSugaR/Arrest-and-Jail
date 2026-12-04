@@ -23,6 +23,18 @@ function Prison:reset()
     self.timer, self.ready, self.failed, self.requested, self.doorOpen = 0,false,false,false,nil
     self.origin, self.staticID, self.doorID, self.bedID, self.bridge = nil,nil,nil,nil,nil
     self.lockRequested, self.lockTimer = nil, 0
+    self.reason='reset'
+    self.parts=nil
+end
+
+function Prison:retry()
+    -- Reuse tagged entities on acceptance, but retry a previous readiness timeout.
+    self:reset()
+end
+
+function Prison:diagnostic()
+    return {ready=self.ready,failed=self.failed,requested=self.requested,
+        timer=self.timer,reason=self.reason,parts=self.parts,origin=self.origin}
 end
 
 function Prison:save()
@@ -78,11 +90,11 @@ end
 
 function Prison:update(dt, state)
     local origin = self:getOrigin(state)
-    if not Core.validPosition(origin) then self.ready=false; return false end
+    if not Core.validPosition(origin) then self.ready=false;self.reason='not_configured'; return false end
     if self.origin and (Core.distance(origin,self.origin) > .01 or math.abs(origin.yaw-self.origin.yaw) > .01) then self:reset() end
     if self.failed then return false end
     local system = self:system()
-    if not system:IsReady() or not system:IsRestored() then return false end
+    if not system:IsReady() or not system:IsRestored() then self.reason='dynamic_system_not_ready';return false end
     if not self.requested then
         -- Retire only AAJ legacy cell entities; the replacement has no baked bed.
         for _,tag in ipairs({'arrest_jail_cell_static_v2','arrest_jail_cell_door_v2','aaj_native_door_probe_v1'}) do
@@ -95,6 +107,10 @@ function Prison:update(dt, state)
         self.requested = true
     end
     local body, door, bed = system:GetEntity(self.staticID), system:GetEntity(self.doorID), system:GetEntity(self.bedID)
+    self.parts={body=body~=nil and body:IsAttached() and system:IsSpawned(self.staticID),
+        door=door~=nil and door:IsAttached() and system:IsSpawned(self.doorID),
+        bed=bed~=nil and bed:IsAttached() and system:IsSpawned(self.bedID)}
+    self.reason='entities_not_attached_or_spawned'
     self.timer = self.timer + dt
     -- IsSpawned + attached and a grace period confirm the runtime spawn, not physics cooking.
     self.ready = self.timer >= 1 and body ~= nil and door ~= nil and bed ~= nil
@@ -102,8 +118,13 @@ function Prison:update(dt, state)
         and system:IsSpawned(self.staticID) and system:IsSpawned(self.doorID) and system:IsSpawned(self.bedID)
     if self.ready then
         self.bridge = self.bridge or Game.GetScriptableServiceContainer():GetService(CName.new('AAJNativeDoorProbe'))
-        self.ready = self.bridge and self.bridge:IsReady(self.doorID) and self.bridge:IsBedReady(self.bedID) or false
+        self.parts.bridge=self.bridge~=nil
+        self.parts.doorLogic=self.bridge and self.bridge:IsReady(self.doorID) or false
+        self.parts.bedInteraction=self.bridge and self.bridge:IsBedReady(self.bedID) or false
+        self.reason='native_device_not_ready'
+        self.ready=self.parts.doorLogic and self.parts.bedInteraction
         if self.ready and not self.bridge:IsBedTagResolved(self.bedID) then
+            self.reason='bed_scene_tag_unresolved'
             self.ready = self.bridge:RepairBedTag(self.bedID)
         end
     end
@@ -112,13 +133,14 @@ function Prison:update(dt, state)
         self.api:notify('牢房床门未就绪：检查 AAJ archive、REDscript 和 Codeware；可在维护中重试。')
     end
     if self.ready then
+        self.reason='ready'
         self.lockTimer = (self.lockTimer or 0) + dt
         local locked = state.phase == 1 and (state.remaining or 0) > 0
             or self.api.booking == true
         local confirmed = self.bridge:IsLocked(self.doorID) == locked
             and (not locked or not self.bridge:IsOpen(self.doorID))
         if self.lockRequested ~= locked or (not confirmed and self.lockTimer >= 1) then
-            if not self.bridge:SetSentenceLocked(self.doorID,locked) then self.ready=false
+            if not self.bridge:SetSentenceLocked(self.doorID,locked) then self.ready=false;self.reason='door_request_rejected'
             else self.lockRequested=locked; self.lockTimer=0 end
         end
     end

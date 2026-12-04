@@ -12,7 +12,7 @@ function Trace:append(row)
     if #self.history>80 then table.remove(self.history,1) end
     local file,err=io.open('arrest-debug.json','w')
     if not file then error(err) end
-    local ok,writeErr=file:write(json.encode({schema=2,version='0.6.0-preview.4',events=self.history}))
+    local ok,writeErr=file:write(json.encode({schema=2,version='0.6.0-preview.5',events=self.history}))
     local closed,closeErr=file:close();assert(ok,writeErr);assert(closed,closeErr)
     self.last=signature
 end
@@ -29,7 +29,7 @@ function Trace:update(dt,stage,fault)
     self.timer=0
     local row={stage=stage or 'unknown',fault=fault,heartbeat=math.floor(self.clock/5),
         aiEnabled=self.config.policeControlAI,autoArrest=self.config.knockdownArrest,
-        arrest=self.core.arrestStatus,errors={}}
+        arrest=self.core.arrestStatus,message=self.api.message,errors={}}
     local function probe(name,fn)
         local ok,value,reason=pcall(fn)
         if ok then row[name]=value;return value,reason end
@@ -49,6 +49,7 @@ function Trace:update(dt,stage,fault)
         local ai=self.api:policeBridge()
         return ai and ai:Diagnostic() or 'police_bridge_missing'
     end)
+    probe('prison',function()return self.api.prison and self.api.prison:diagnostic() or 'no_prison_adapter' end)
     self:append(row)
     self.tracking=(stars or 0)>0 or phase==3
 end

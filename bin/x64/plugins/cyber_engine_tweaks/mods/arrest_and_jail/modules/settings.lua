@@ -7,8 +7,8 @@ Settings.options = {
     {key='secondsPerStar', label='每星服刑秒数', min=10, max=3600, step=10},
     {key='gameHoursPerStar', label='每星游戏小时数', min=1, max=168, step=1},
     {key='officerDistance', label='投降警员距离（米）', min=3, max=30, step=1, float=true},
-    {key='policeControlAI',label='警方优先近战击倒（试验）',boolean=true,
-        description='12 米内正在追捕玩家的人形警员尝试近战控制。尚待逐类型实测；默认关闭。'},
+    {key='policeControlAI',label='警方警告与近战控制（试验）',boolean=true,
+        description='可收押追捕中先给一次持枪投降窗口，随后尝试近战控制。需要配置牢房；默认关闭。'},
 }
 
 local function valid(option, value)

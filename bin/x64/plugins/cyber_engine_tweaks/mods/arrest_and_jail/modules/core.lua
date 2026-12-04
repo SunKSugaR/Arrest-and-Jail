@@ -44,8 +44,8 @@ function Core:surrender(automatic)
     local jail, release, prison = self.api:locations()
     if not Core.validPosition(jail) then return self:message('请先在 CET 的“牢房与维护”中放置牢房。') end
     if release ~= nil and not Core.validPosition(release) then return self:message('释放点无效，请重新标定。') end
-    if prison and not self.api:prisonReady() then return self:message('牢房实体正在加载，尚未开始逮捕。') end
-    if not automatic and not self.api:officerNearby(self.config.officerDistance) then
+    local warningOfficer = self.api.warningOfficerNearby and self.api:warningOfficerNearby()
+    if not automatic and not warningOfficer and not self.api:officerNearby(self.config.officerDistance) then
         return self:message(('请面向 %g 米内的一名活着的 NCPD 警员后投降。'):format(self.config.officerDistance))
     end
     local origin = self.api:position()
@@ -267,7 +267,9 @@ function Core:update(dt)
                 if self.api.isKnockedDown and self.api:isKnockedDown() then return end
                 if self.api.canTransferAfterKnockdown and not self.api:canTransferAfterKnockdown() then return end
                 if p.prison and not self.api:prisonReady() then
-                    if p.elapsed>=self.config.transferTimeout then
+                    p.facilityWait=(p.facilityWait or 0)+dt
+                    self.arrestStatus='已受理，等待牢房床门就绪后转移'
+                    if p.facilityWait>=self.config.transferTimeout then
                         self:cancelArrest();self:message('牢房未恢复，已取消逮捕；未扣款。')
                     end
                     return

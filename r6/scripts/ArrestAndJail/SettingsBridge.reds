@@ -2,8 +2,8 @@
 public class AAJGameplaySettings extends IScriptable {
   @runtimeProperty("ModSettings.mod", "AAJ 逮捕与服刑")
   @runtimeProperty("ModSettings.category", "玩法")
-  @runtimeProperty("ModSettings.displayName", "警方优先近战击倒（试验）")
-  @runtimeProperty("ModSettings.description", "12 米内追捕玩家的人形警员尝试近战控制；需开启倒地自动逮捕。尚待逐类型实测，默认关闭。")
+  @runtimeProperty("ModSettings.displayName", "警方警告与近战控制（试验）")
+  @runtimeProperty("ModSettings.description", "可收押追捕中，持枪警员先给一次投降窗口，随后尝试近战控制。需开启倒地自动逮捕并配置牢房；默认关闭。")
   public let policeControlAI: Bool = false;
 
   @runtimeProperty("ModSettings.mod", "AAJ 逮捕与服刑")

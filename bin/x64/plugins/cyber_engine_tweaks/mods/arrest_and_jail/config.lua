@@ -7,7 +7,8 @@ return {
     knockdownArrest = true,
     knockdownDistance = 5,
     policeControlAI = false, -- Opt-in until the native command is verified in game.
-    policeApproachDistance = 12,
+    policeApproachDistance = 20,
+    policeWarningSeconds = 8, -- One aim/hold warning window per eligible pursuit; 0 disables warnings.
     policeCommandSeconds = 4,
     policeRetrySeconds = 6,
     offenderProfiles = require('modules/profiles').defaults,

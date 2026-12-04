@@ -1,5 +1,8 @@
 // Read-only state probe: never force a player locomotion state.
 public class AAJArrestBridge extends ScriptableService {
+  public final func ShowNotice(player: ref<PlayerPuppet>, message: String) {
+    if IsDefined(player) && player.IsAttached() { PreventionSystem.ShowMessage(player.GetGame(), message, 5.0); }
+  }
   // CET cannot reliably select VehicleComponent's GameInstance overload.
   // Resolve it here with compile-time types; Lua passes just the player.
   public final func IsPlayerMounted(player: ref<PlayerPuppet>) -> Bool {
@@ -48,8 +51,7 @@ public class AAJArrestBridge extends ScriptableService {
         && Vector4.Distance(player.GetWorldPosition(), officers[i].GetWorldPosition()) <= radius {
         if VehicleComponent.IsMountedToVehicle(player.GetGame(), officers[i]) {
           reason = "police_still_in_vehicle";
-        } else if GameInstance.GetTargetingSystem(player.GetGame()).IsVisibleTarget(officers[i], player)
-          || GameInstance.GetTargetingSystem(player.GetGame()).IsVisibleTarget(player, officers[i]) {
+        } else if AAJPoliceAI.CanSeePlayer(officers[i], player) {
           return "eligible";
         } else { reason = "police_visibility_failed"; }
       }

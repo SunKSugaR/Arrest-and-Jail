@@ -3,17 +3,20 @@ local function fixture()
     local api={allowed=true,phase=0,heat=2,notices={}}
     local bridge={calls={},resets=0,ready=true}
     function bridge:Reset() self.resets=self.resets+1 end
+    function bridge:EndEncounter() self:Reset();self.ended=(self.ended or 0)+1 end
     function bridge:KnockdownReady() return self.ready end
-    function bridge:Tick(player,enabled,accepted,radius,duration,cooldown)
-        self.calls[#self.calls+1]={player=player,enabled=enabled,accepted=accepted,radius=radius,duration=duration,cooldown=cooldown}
+    function bridge:Tick(player,enabled,accepted,radius,duration,cooldown,warning)
+        self.calls[#self.calls+1]={player=player,enabled=enabled,accepted=accepted,radius=radius,duration=duration,cooldown=cooldown,warning=warning}
     end
     function api:canAct() return self.allowed end
     function api:readState() return {phase=self.phase} end
     function api:stars() return self.heat end
+    function api:locations() if not self.noJail then return {x=0,y=0,z=0,yaw=0} end end
     function api:policeBridge() if not self.missing then return bridge end end
     function api:player() return self end
     function api:notify(t) self.notices[#self.notices+1]=t end
-    local config={policeControlAI=true,knockdownArrest=true,policeApproachDistance=12,policeCommandSeconds=4,policeRetrySeconds=6}
+    local config={policeControlAI=true,knockdownArrest=true,policeApproachDistance=20,policeCommandSeconds=4,policeRetrySeconds=6,
+        policeWarningSeconds=8,offenderProfiles=require('modules/profiles').defaults,finePerStar=1000,secondsPerStar=60,gameHoursPerStar=6}
     return Police.new(api,config),api,bridge,config
 end
 local count=0
@@ -21,7 +24,7 @@ local function test(name,fn) fn();count=count+1;print('PASS Police '..name) end
 test('active pursuit passes bounded command policy',function()
     local p,a,b=fixture();p:update()
     local call=b.calls[1];assert(call.player==a and call.enabled and not call.accepted)
-    assert(call.radius==12 and call.duration==4 and call.cooldown==6)
+    assert(call.radius==20 and call.duration==4 and call.cooldown==6 and call.warning==8)
 end)
 test('AI off cleans owned commands',function()
     local p,a,b,c=fixture();p:update();c.policeControlAI=false;p:update()
@@ -58,5 +61,14 @@ end)
 test('clearing accepted state ends protection refresh',function()
     local p,a,b=fixture();a.phase=3;p:update();a.phase=0;a.heat=0;p:update()
     assert(b.resets==1 and #b.calls==1)
+end)
+test('unavailable profiles and missing jail cannot offer a false surrender window',function()
+    local p,a,b=fixture();a.heat=3;p:update();assert(#b.calls==0)
+    a.heat=2;a.noJail=true;p:update();assert(#b.calls==0)
+end)
+test('menu reset preserves encounter, no heat and lifecycle reset allow a new warning',function()
+    local p,a,b=fixture();p:update();a.allowed=false;p:update();assert(not b.ended)
+    a.allowed=true;a.heat=0;p:update();assert(b.ended==1)
+    p:reset(true);assert(b.ended==2)
 end)
 print(('Police: %d lifecycle/policy contract tests passed; engine behavior requires in-game verification'):format(count))
