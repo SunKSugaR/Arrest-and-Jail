@@ -1,0 +1,27 @@
+.reference/
+.tools/
+dist/
+__pycache__/
+*.pyc
+locations.json
+arrest-and-jail.log
+assets-cell-build.log
+*.blend1
+build/
+backups/
+prison.json*
+settings.json
+
+# Local runtime diagnostics and databases
+arrest-debug.json
+police-audit.json
+arrest_and_jail.log
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+__folder_managed_by_vortex
+
+# Local credentials / machine configuration
+.env
+.env.*
+!.env.example

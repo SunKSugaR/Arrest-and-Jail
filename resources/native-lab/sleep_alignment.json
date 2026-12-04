@@ -1,0 +1,56 @@
+{
+  "schema": 4,
+  "basis": "direct bed entity tag; pillow -Y; Z-up; independent of player approach",
+  "down": {
+    "position": [
+      -0.9386912394576414,
+      -0.1459854079465167,
+      0.08657044403895842
+    ],
+    "yaw": -100.67142508027572
+  },
+  "idle": {
+    "position": [
+      -0.10199394702319109,
+      -0.3329375306032739,
+      0.08652593405261455
+    ],
+    "yaw": -147.482762702879
+  },
+  "up": {
+    "position": [
+      0.20332185541689052,
+      -0.04967856970566453,
+      0.09064704183487371
+    ],
+    "yaw": -85.53121019670847
+  },
+  "head_target": [
+    0,
+    -0.93
+  ],
+  "idle_clip": "q001_01_wakeup__lie_bed__turn90__01",
+  "exit": {
+    "position": [
+      -1.15,
+      0.1,
+      0
+    ],
+    "yaw": -90
+  },
+  "anchor": {
+    "tag": "aaj_lab_bed_anchor_v1",
+    "type": "Entity",
+    "isMounted": false
+  },
+  "skin_clearance_estimate": 0.045,
+  "mesh_surface_at_lower_shoulder": 0.4875069293955731,
+  "sources": {
+    "build/sleep-alignment/raw/neomilitary_single_bed_a.glb": "8ed63da47e9f9a4511ae70bbf62f162779990d2f36de67baa7a1514a7fdf66b9",
+    ".reference/native-json/mq000_01_apartment.scene.json": "ccf7ceccfd61939fcfbaf5b2de0e79aee8a7fed4437abf412535a452186ca205",
+    "tools/align_native_sleep.py": "3aca85247829d23578e346ba85a934695f087674e17791cf6d49980b4857d32b",
+    "tools/sleep_pose.py": "4888945752b6feea9b555f2d2f8f335f940961a02eece0ddd29abecb4a403807",
+    "build/sleep-alignment/raw/base/animations/quest/main_quests/prologue/q001/q001_01_wakeup/anim/body/q001_01_wakeup__player_female.anims.glb": "68cfed46a14f05f6ef52fdf661f20d2452ef9b483b8d50997c153b9493f92253",
+    "build/sleep-alignment/raw/base/animations/quest/main_quests/prologue/q001/q001_01_wakeup/anim/body/q001_01_wakeup__player_male.anims.glb": "52a6120e8bac743c917fc64bf8fd3f1e453cc63ec3badaab2fdaefb6c76d8b32"
+  }
+}

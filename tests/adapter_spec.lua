@@ -1,0 +1,164 @@
+-- These are bridge contract tests, not a simulation of the REDengine ABI.
+local Adapter = require('modules/game')
+local facts, cash, clock, requests = {}, 2300, 9000, {}
+local function eq(a,b) assert(a==b,tostring(a)..' ~= '..tostring(b)) end
+local quests={}
+function quests:GetFactStr(k) return facts[k] or 0 end
+function quests:SetFactStr(k,v) facts[k]=v end
+local prevention={}
+function prevention:GetHeatStageAsInt() return 2 end
+function prevention:QueueRequest(r) requests[#requests+1]=r end
+local player={}
+function player:GetPreventionSystem() return prevention end
+local transactions={}
+function transactions:GetItemQuantity() return cash end
+function transactions:RemoveItem(_,_,n) cash=cash-n; return true end
+function transactions:GiveItem(_,_,n) cash=cash+n; return true end
+local time={}
+function time:GetGameTime() return clock end
+function time:SetGameTimeBySeconds(n) clock=n end
+Game={GetQuestsSystem=function() return quests end, GetPlayer=function() return player end,
+    GetTransactionSystem=function() return transactions end, GetTimeSystem=function() return time end}
+TweakDBID={new=function(x) return x end}; ItemID={FromTDBID=function(x) return x end}
+GameTime={GetSeconds=function(x) return x end}
+EPreventionSystemInstruction={Safe=0}; EPreventionHeatStage={Heat_0=0}
+NewObject=function() return {} end
+local a=setmetatable({points={}},Adapter)
+local state={phase=1, remaining=120, releaseTime=52200, stars=2, fine=2000, paid=2000,
+    jail={x=-1234.567,y=350.1,z=10.5,yaw=-95.7},release={x=400,y=-20,z=5,yaw=10}}
+a:writeState(state)
+local read=a:readState()
+eq(read.phase,1); eq(read.remaining,120); eq(read.jail.x,-1234.567); eq(read.jail.yaw,-95.7)
+a:writeRemaining(27); eq(a:readState().remaining,27)
+a:setDebt(700); a:clearState(); eq(a:readState().phase,0); eq(a:debt(),700)
+local saved=facts; facts={}; eq(a:readState().phase,0); eq(a:debt(),0); facts=saved
+eq(a:stars(),2); a:clearWanted(); eq(#requests,1); eq(requests[1].instruction,0)
+eq(a:takeMoney(2000),true); eq(a:money(),300); a:giveMoney(2000); eq(a:money(),2300)
+a:advanceTimeTo(8000); eq(clock,9000); a:advanceTimeTo(10000); eq(clock,10000)
+print('Adapter: fact round-trip, save isolation, money, request and time contracts passed')
+
+local policy=require('modules/profiles').resolve(require('config'),2)
+local arrest={policy=policy,stars=2,jail=state.jail,release=state.release,
+    origin={x=10,y=20,z=30,yaw=45},automatic=true,
+    prison={roomOrigin=state.jail,bed=state.jail,gate=state.jail}}
+a:saveArrest(arrest)
+eq(a:readState().phase,3)
+local restored=a:restoreArrest(a:readState())
+eq(restored.policy.fine,2000);eq(restored.policy.profileId,1);eq(restored.stars,2)
+eq(restored.origin.z,30);eq(restored.prison.roomOrigin.x,state.jail.x);eq(restored.automatic,true)
+local invalid=a:readState();invalid.facilityId=3;eq(a:restoreArrest(invalid),nil)
+invalid=a:readState();invalid.origin=nil;eq(a:restoreArrest(invalid),nil)
+a:clearState();eq(a:readState().phase,0)
+print('Adapter: accepted arrest fact snapshot, recovery and invalid-data rejection passed')
+
+local flags={attached=true,highLevel=1,sceneTier=1}
+local defs={}
+for group,keys in pairs({UI_System={'IsInMenu','CircularBlurEnabled'},PhotoMode={'IsActive'},
+    Braindance={'IsActive'},UI_ActiveVehicleData={'IsPlayerMounted'},
+    PlayerStateMachine={'HighLevel','SceneTier'}}) do
+    defs[group]={}; for _,key in ipairs(keys) do defs[group][key]=group .. '.' .. key end
+end
+local bb={}
+function bb:GetBool(key) assert(key); return flags[key] or false end
+function bb:GetInt(key)
+    assert(key)
+    if key=='PlayerStateMachine.HighLevel' then return flags.highLevel end
+    if key=='PlayerStateMachine.SceneTier' then return flags.sceneTier end
+    return 0
+end
+local boardSystem={}
+function boardSystem:Get() return bb end
+function boardSystem:GetLocalInstanced() if flags.missingPSM then return nil end; return bb end
+Game.GetAllBlackboardDefs=function() return defs end
+Game.GetBlackboardSystem=function() return boardSystem end
+function player:IsAttached() return flags.attached end
+function player:IsDeadNoStatPool() return flags.dead end
+function player:IsReplacer() return flags.replacer end
+function player:IsJohnnyReplacer() return flags.johnny end
+function player:GetEntityID() return 1 end
+function player:GetGame() return {} end
+VehicleComponent={IsMountedToVehicle=function() return flags.actualMounted or false end}
+function time:IsTimeDilationActive() return flags.tutorial end
+Game.GetPlayerSystem=function() return {GetPossessedByJohnnyFactName=function() return 'johnny' end} end
+GetSingleton=function()
+    return {GetSystemRequestsHandler=function() return {IsPreGame=function() return flags.pregame end} end}
+end
+CName={new=function(x) return x end}
+StatusEffectSystem={ObjectHasStatusEffectWithTag=function() return flags.cyberspace end}
+eq(a:canAct(),true)
+for _,key in ipairs({'dead','replacer','johnny','tutorial','pregame','cyberspace','missingPSM',
+    'UI_System.IsInMenu','UI_System.CircularBlurEnabled','PhotoMode.IsActive',
+    'Braindance.IsActive','actualMounted'}) do
+    flags[key]=true; eq(a:canAct(),false); flags[key]=nil
+end
+flags['UI_ActiveVehicleData.IsPlayerMounted']=true;eq(a:canAct(),true)
+flags['UI_ActiveVehicleData.IsPlayerMounted']=nil
+flags.attached=false; eq(a:canAct(),false); flags.attached=true
+flags.highLevel=2; eq(a:canAct(),false); flags.highLevel=1
+flags.sceneTier=3; eq(a:canAct(),false); flags.sceneTier=1
+facts.johnny=1; eq(a:canAct(),false); facts.johnny=0
+a.loading=true; eq(a:canAct(),false); a.loading=false
+eq(a:canAct(),true)
+local target={}
+function target:IsA() return true end
+function target:IsCharacterPolice() return not flags.civilian end
+function target:IsDeadNoStatPool() return flags.targetDead end
+function target:IsIncapacitated() return flags.incapacitated end
+function target:GetWorldPosition() return {x=flags.distance or 10,y=0,z=0} end
+function player:GetWorldPosition() return {x=0,y=0,z=0} end
+Game.GetTargetingSystem=function() return {GetLookAtObject=function(_,_,withLOS)
+    eq(withLOS,true); if not flags.hidden then return target end
+end} end
+eq(a:officerNearby(15),true)
+for _,key in ipairs({'civilian','targetDead','incapacitated','hidden'}) do
+    flags[key]=true; eq(a:officerNearby(15),false); flags[key]=nil
+end
+flags.distance=16; eq(a:officerNearby(15),false); flags.distance=15; eq(a:officerNearby(15),true)
+function player:GetWorldOrientation() return {testQuaternion=true} end
+Quaternion={ToEulerAngles=function(q) assert(q.testQuaternion); return {yaw=-95} end}
+eq(a:position().yaw,-95)
+Vector4={new=function(x,y,z,w) return {x=x,y=y,z=z,w=w} end}
+EulerAngles={new=function(roll,pitch,yaw) return {roll=roll,pitch=pitch,yaw=yaw} end}
+Game.GetTeleportationFacility=function() return {Teleport=function(_,p,location,angle)
+    eq(p,player); eq(location.x,-10); eq(location.w,1); eq(angle.yaw,-95)
+end} end
+a:teleport({x=-10,y=20,z=5,yaw=-95})
+print('Adapter: gameplay gates and officer line-of-sight/distance contracts passed')
+
+local callbacks, hotkeys, observers={},{},{}
+Game.GetScriptableServiceContainer=function() return {GetService=function(_,name)
+    assert(name~='AAJHudService','Retired custom HUD must not be accessed')
+    if name=='AAJArrestBridge' then return {IsKnockedDown=function() return false end} end
+    return nil
+end} end
+registerForEvent=function(k,f) callbacks[k]=f end
+registerHotkey=function(k,_,f) hotkeys[k]=f end
+Observe=function(class,method,f) observers[class .. '.' .. method]=f end
+dofile(MOD_PATH .. '/init.lua')
+assert(callbacks.onInit and callbacks.onUpdate and callbacks.onDraw and callbacks.onOverlayOpen)
+local n=0; for _ in pairs(hotkeys) do n=n+1 end; eq(n,4)
+callbacks.onInit()
+-- No ImGui access at all during normal gameplay.
+callbacks.onDraw()
+assert(observers['PlayerPuppet.OnGameAttached'] and observers['PlayerPuppet.OnTakeControl'])
+observers['LoadingScreenProgressBarController.SetProgress']({},.5)
+callbacks.onUpdate(60)
+observers['LoadingScreenProgressBarController.SetProgress']({},1)
+callbacks.onUpdate(.25)
+print('CET entry: initialization, lifecycle, loading and four hotkey registrations passed')
+assert(package.loaded['modules/hud']==nil, 'Retired HUD must not be loaded')
+print('UI regression: normal gameplay never loads the retired HUD or calls ImGui')
+-- Render the compact panel with every group closed and open. Fail on caught UI errors.
+local allOpen, begins, ends = false, 0, 0
+ImGui={Begin=function()begins=begins+1;return true end,End=function()ends=ends+1 end,
+    Checkbox=function(_,value)return value,false end,
+    Text=function()end,TextWrapped=function(message)
+        assert(not tostring(message):find('API error'),tostring(message))
+    end,Button=function()return false end,CollapsingHeader=function()return allOpen end,
+    SliderInt=function(_,value)return value,false end,SliderFloat=function(_,value)return value,false end}
+callbacks.onOverlayOpen();callbacks.onDraw()
+allOpen=true;callbacks.onDraw()
+assert(begins==2 and ends==2)
+callbacks.onOverlayClose();callbacks.onDraw();assert(begins==2)
+ImGui=nil
+print('CET panel: closed/open groups render and Begin/End stay balanced')

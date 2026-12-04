@@ -1,0 +1,278 @@
+{
+  "asset": "Arrest and Jail - Holding Cell 01",
+  "version": "0.1-model",
+  "generator": "tools/build_cell.py",
+  "blender_version": "5.3.0",
+  "status": "original_exchange_model_not_game_ready",
+  "units": "meters",
+  "interior_size_xyz_m": [
+    6,
+    5,
+    3.1
+  ],
+  "door_clear_width_m": 1.35,
+  "door_clear_height_m": 2.42,
+  "front_direction_blender": "-Y",
+  "gltf_coordinates": "Y-up; local point (x,y,z) in Blender becomes (x,z,-y) in glTF",
+  "anchors_blender_m": {
+    "cell_spawn": [
+      0,
+      0.1,
+      0.04
+    ],
+    "bed_interact": [
+      -1.3,
+      0.88,
+      0.04
+    ],
+    "gate_inside": [
+      0,
+      -1.72,
+      0.04
+    ],
+    "release_outside": [
+      0,
+      -3.85,
+      0.04
+    ]
+  },
+  "door": {
+    "hinge_blender_m": [
+      -0.6800000071525574,
+      -2.6700000762939453,
+      0.0
+    ],
+    "open_z_degrees": -100,
+    "note": "hinge transform is authored; no runtime animation/controller is bundled"
+  },
+  "triangles_evaluated": {
+    "01_SHELL": 864,
+    "02_CEILING": 540,
+    "03_DOOR": 2220,
+    "04_BED": 1512,
+    "05_SANITARY": 2776,
+    "06_FIXTURES": 1464,
+    "07_DETAILS": 15104
+  },
+  "triangles_total": 24480,
+  "collision_proxies": [
+    {
+      "name": "COL_Floor_Cell",
+      "shape": "box",
+      "center_blender_m": [
+        0,
+        0,
+        -0.12
+      ],
+      "size_m": [
+        6.56,
+        5.56,
+        0.24
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Floor_Corridor",
+      "shape": "box",
+      "center_blender_m": [
+        0,
+        -3.79,
+        -0.12
+      ],
+      "size_m": [
+        7.6,
+        2.02,
+        0.24
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Wall_Left",
+      "shape": "box",
+      "center_blender_m": [
+        -3.14,
+        0,
+        1.55
+      ],
+      "size_m": [
+        0.28,
+        5.56,
+        3.1
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Wall_Right",
+      "shape": "box",
+      "center_blender_m": [
+        3.14,
+        0,
+        1.55
+      ],
+      "size_m": [
+        0.28,
+        5.56,
+        3.1
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Wall_Back",
+      "shape": "box",
+      "center_blender_m": [
+        0,
+        2.64,
+        1.55
+      ],
+      "size_m": [
+        6,
+        0.28,
+        3.1
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Wall_FrontLeft",
+      "shape": "box",
+      "center_blender_m": [
+        -1.875,
+        -2.64,
+        1.55
+      ],
+      "size_m": [
+        2.25,
+        0.28,
+        3.1
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Wall_FrontRight",
+      "shape": "box",
+      "center_blender_m": [
+        1.875,
+        -2.64,
+        1.55
+      ],
+      "size_m": [
+        2.25,
+        0.28,
+        3.1
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Wall_DoorLintel",
+      "shape": "box",
+      "center_blender_m": [
+        0,
+        -2.64,
+        2.8
+      ],
+      "size_m": [
+        1.5,
+        0.28,
+        0.6
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Ceiling",
+      "shape": "box",
+      "center_blender_m": [
+        0,
+        0,
+        3.22
+      ],
+      "size_m": [
+        6.56,
+        5.56,
+        0.24
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Door_Moving",
+      "shape": "box",
+      "center_blender_m": [
+        0,
+        -2.67,
+        1.23
+      ],
+      "size_m": [
+        1.36,
+        0.12,
+        2.38
+      ],
+      "moving_with": "DOOR_HINGE"
+    },
+    {
+      "name": "COL_Bed",
+      "shape": "box",
+      "center_blender_m": [
+        -2.32,
+        1,
+        0.34
+      ],
+      "size_m": [
+        1.18,
+        2.27,
+        0.68
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Toilet",
+      "shape": "box",
+      "center_blender_m": [
+        2.24,
+        1.72,
+        0.58
+      ],
+      "size_m": [
+        0.72,
+        1.28,
+        1.16
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Basin",
+      "shape": "box",
+      "center_blender_m": [
+        2.57,
+        0.56,
+        0.79
+      ],
+      "size_m": [
+        0.69,
+        0.72,
+        0.24
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Bench",
+      "shape": "box",
+      "center_blender_m": [
+        2.51,
+        -1.12,
+        0.25
+      ],
+      "size_m": [
+        0.72,
+        1.25,
+        0.5
+      ],
+      "moving_with": null
+    }
+  ],
+  "game_integration_pending": [
+    "REDengine mesh/material conversion",
+    "PhysX collision cooking",
+    "entity and door controller authoring",
+    "sector placement and streaming",
+    "CET anchor world transform and interactions",
+    "in-game navigation and collision validation"
+  ]
+}

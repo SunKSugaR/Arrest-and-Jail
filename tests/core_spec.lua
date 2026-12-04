@@ -1,0 +1,365 @@
+local Core = require('modules/core')
+local config = require('config')
+local count = 0
+local function eq(a, b) assert(a == b, tostring(a) .. ' ~= ' .. tostring(b)) end
+local function pos(x) return {x=x, y=0, z=0, yaw=0} end
+local function copy(t)
+    if type(t) ~= 'table' then return t end
+    local c = {}; for k, v in pairs(t) do c[k] = copy(v) end; return c
+end
+local function fixture(stars, money)
+    local a = {state={phase=0}, wanted=stars or 1, cash=money or 5000, owed=0,
+        location=pos(0), cell=pos(100), exit=pos(200), active=true, officer=true,
+        clock=10000, notices={}, teleports=0, timeChanges=0, charges=0}
+    function a:notify(t) self.notices[#self.notices+1] = t end
+    function a:canAct() return self.active, 'blocked' end
+    function a:readState() return copy(self.state) end
+    function a:writeState(s) if self.failSave then error('save failed') end; self.state=copy(s) end
+    function a:writeRemaining(n) self.state.remaining=n end
+    function a:clearState() self.state={phase=0} end
+    function a:stars() return self.wanted end
+    function a:locations() return copy(self.cell), copy(self.exit), copy(self.prisonMeta) end
+    function a:prisonReady() return self.prisonLoaded end
+    function a:openPrisonDoor() self.doorRequests=(self.doorRequests or 0)+1 end
+    function a:officerNearby() return self.officer end
+    function a:position() return copy(self.location) end
+    function a:clearWanted() if not self.lockedPolice then self.wanted=0 end end
+    function a:teleport(p)
+        self.teleports=self.teleports+1
+        if not self.blockTeleport then self.location=copy(p) end
+    end
+    function a:money() return self.cash end
+    function a:takeMoney(n)
+        if self.failCharge then return false end
+        self.cash=self.cash-n; self.charges=self.charges+1; return true
+    end
+    function a:giveMoney(n) self.cash=self.cash+n end
+    function a:debt() return self.owed end
+    function a:setDebt(n) self.owed=n end
+    function a:gameTime() return self.clock end
+    function a:advanceTimeTo(n)
+        if self.failTime then error('time failed') end
+        if n>self.clock then self.clock=n; self.timeChanges=self.timeChanges+1 end
+    end
+    return Core.new(a,config), a
+end
+local function book(c) c:surrender(); c:update(.25); c:update(.25) end
+local function test(name, f)
+    local ok, err=pcall(f); if not ok then error(name .. ': ' .. tostring(err)) end
+    count=count+1; print('PASS ' .. name)
+end
+
+test('one star: fine, sentence, confinement, natural release', function()
+    local c,a=fixture(); book(c)
+    eq(a.state.phase,1); eq(a.cash,4000); eq(a.state.remaining,60)
+    a.location=pos(500); c:update(1); eq(a.location.x,100)
+    c:update(59); c:update(.25)
+    eq(a.state.phase,0); eq(a.location.x,200); eq(a.clock,31600); eq(a.charges,1)
+end)
+test('two stars: 2000 fine, 120 seconds and 12 game hours', function()
+    local c,a=fixture(2); book(c)
+    eq(a.cash,3000); eq(a.state.remaining,120); eq(a.state.releaseTime,53200)
+end)
+test('zero, three, four, five stars do not arrest', function()
+    for _,stars in ipairs({0,3,4,5}) do
+        local c,a=fixture(stars); book(c); eq(a.state.phase,0); eq(a.charges,0); eq(a.teleports,0)
+    end
+end)
+test('no configured cell refuses arrest', function()
+    local c,a=fixture(); a.cell=nil; book(c); eq(a.wanted,1); eq(a.teleports,0)
+end)
+test('invalid exit refuses arrest', function()
+    local c,a=fixture(); a.exit={x=0}; book(c); eq(a.wanted,1)
+end)
+test('no live officer in line of sight refuses arrest', function()
+    local c,a=fixture(); a.officer=false; book(c); eq(a.wanted,1); eq(a.cash,5000)
+end)
+test('menu and restricted scene gate all progression', function()
+    local c,a=fixture(); a.active=false; book(c); eq(a.wanted,1)
+    a.active=true; book(c); a.active=false; c:update(500); eq(a.state.remaining,60)
+end)
+test('unpaid portion becomes save-local debt and can be paid later', function()
+    local c,a=fixture(2,500); book(c)
+    eq(a.cash,0); eq(a.owed,1500); eq(a.state.fine,2000)
+    a.cash=700; c:payDebt(); eq(a.cash,0); eq(a.owed,800)
+    a.cash=1000; c:payDebt(); eq(a.cash,200); eq(a.owed,0)
+end)
+test('zero balance does not call RemoveItem with zero', function()
+    local c,a=fixture(1,0); book(c); eq(a.charges,0); eq(a.owed,1000)
+end)
+test('skip releases, advances time and cannot charge twice', function()
+    local c,a=fixture(); book(c); c:startRelease(false); c:update(.25)
+    eq(a.state.phase,0); eq(a.clock,31600)
+    c:startRelease(false); c:update(.25); eq(a.charges,1); eq(a.timeChanges,1)
+end)
+test('double surrender during booking and sentence is ignored', function()
+    local c,a=fixture(); c:surrender(); c:surrender(); c:update(.25); c:update(.25)
+    c:surrender(); eq(a.charges,1)
+end)
+test('police reset timeout charges nothing and never teleports', function()
+    local c,a=fixture(); a.lockedPolice=true; c:surrender(); c:update(6)
+    eq(c.pending,nil); eq(a.charges,0); eq(a.teleports,0)
+end)
+test('three star escalation cancels pending surrender', function()
+    local c,a=fixture(); a.lockedPolice=true; c:surrender(); a.wanted=3; c:update(.25)
+    eq(c.pending,nil); eq(a.charges,0)
+end)
+test('failed cell transfer never charges', function()
+    local c,a=fixture(); a.blockTeleport=true; c:surrender(); c:update(.25); c:update(13)
+    eq(c.pending,nil); eq(a.charges,0); eq(a.state.phase,0)
+end)
+test('failed deduction returns to arrest origin', function()
+    local c,a=fixture(); a.failCharge=true; book(c)
+    eq(a.location.x,0); eq(a.state.phase,0); eq(a.cash,5000)
+end)
+test('fact write failure refunds and clears incomplete sentence', function()
+    local c,a=fixture(); a.failSave=true
+    local ok=pcall(function() book(c) end)
+    eq(ok,false); eq(a.cash,5000); eq(a.owed,0); eq(a.state.phase,0); eq(a.location.x,0)
+end)
+test('load during jail preserves timer and does not deduct again', function()
+    local c,a=fixture(); book(c); c:update(20)
+    c=Core.new(a,config); c:update(1)
+    eq(a.state.remaining,39); eq(a.charges,1)
+end)
+test('load during release resumes once without adding time twice', function()
+    local c,a=fixture(); book(c); c:startRelease(false)
+    c=Core.new(a,config); c:update(.25); c:update(.25)
+    eq(a.state.phase,0); eq(a.timeChanges,1); eq(a.charges,1)
+end)
+test('fresh save resets pending arrest and cannot inherit old sentence', function()
+    local c,a=fixture(); c:surrender(); c:reset()
+    a.state={phase=0}; a.cash=800; c:update(5)
+    eq(a.cash,800); eq(a.state.phase,0); eq(a.teleports,0)
+end)
+test('failed release keeps durable intent and supports manual retry', function()
+    local c,a=fixture(); book(c); a.blockTeleport=true
+    c:startRelease(false); c:update(13)
+    eq(a.state.phase,2); eq(a.clock,10000)
+    c:update(1); eq(c.pending,nil)
+    a.blockTeleport=false; c:startRelease(false); c:update(.25)
+    eq(a.state.phase,0); eq(a.clock,31600)
+end)
+test('time write failure retains release and retries idempotently', function()
+    local c,a=fixture(); book(c); c:startRelease(false); a.failTime=true
+    eq(pcall(function() c:update(.25) end),false); eq(a.state.phase,2)
+    a.failTime=false; c:reset(); c:update(.25); c:update(.25)
+    eq(a.timeChanges,1); eq(a.state.phase,0)
+end)
+test('emergency release preserves money/debt and does not advance world time', function()
+    local c,a=fixture(2,500); book(c); c:startRelease(true); c:update(.25)
+    eq(a.state.phase,0); eq(a.clock,10000); eq(a.cash,0); eq(a.owed,1500)
+end)
+test('release does not rewind an already later world clock', function()
+    local c,a=fixture(); book(c); a.clock=100000
+    c:startRelease(false); c:update(.25); eq(a.clock,100000); eq(a.timeChanges,0)
+end)
+test('no exit uses the arrest origin', function()
+    local c,a=fixture(); a.exit=nil; book(c); eq(a.state.release.x,0)
+end)
+test('active sentence snapshots survive location config changes', function()
+    local c,a=fixture(); book(c); a.cell=pos(700); a.exit=pos(800)
+    a.location=pos(500); c:update(1); eq(a.location.x,100)
+    c:startRelease(false); c:update(.25); eq(a.location.x,200)
+end)
+test('non-finite positions are rejected', function()
+    eq(Core.validPosition({x=0/0,y=0,z=0,yaw=0}),false)
+    eq(Core.validPosition({x=math.huge,y=0,z=0,yaw=0}),false)
+end)
+local function prisonFixture()
+    local c,a=fixture()
+    a.prisonMeta={roomOrigin=pos(100),bed=pos(102.5),gate=pos(97.8)}
+    a.exit=pos(96);a.prisonLoaded=true
+    return c,a
+end
+test('model mode waits for entities before clearing wanted or charging', function()
+    local c,a=prisonFixture();a.prisonLoaded=false;book(c)
+    eq(a.wanted,1);eq(a.cash,5000);eq(a.teleports,0)
+end)
+test('model booking snapshots bed, gate, room and emergency return point', function()
+    local c,a=prisonFixture();book(c)
+    eq(a.state.prisonMode,1);eq(a.state.bed.x,102.5);eq(a.state.gate.x,97.8)
+    eq(a.state.roomOrigin.x,100);eq(a.state.returnPoint.x,0)
+end)
+test('model cannot rest remotely or release before sentence ends', function()
+    local c,a=prisonFixture();book(c);c:interact();eq(a.state.remaining,60)
+    c:startRelease(false);eq(a.state.phase,1);eq(a.doorRequests,nil)
+end)
+test('bed rest serves time but keeps player inside until gate checkout', function()
+    local c,a=prisonFixture();book(c);a.location=pos(102.5);c:interact()
+    eq(a.state.remaining,0);eq(a.state.phase,1);eq(a.clock,31600);eq(a.location.x,102.5)
+    c:interact();eq(a.state.phase,1)
+    a.location=pos(97.8);c:interact()
+    eq(a.state.phase,2);eq(a.doorRequests,1);eq(a.location.x,97.8)
+    c:update(.25);eq(a.state.phase,2) -- cannot finish release through a closed wall/at the inside point
+    a.location=pos(96);c:update(.25)
+    eq(a.state.phase,0);eq(a.charges,1);eq(a.timeChanges,1)
+end)
+test('model natural expiry stays in jail and waits for player checkout', function()
+    local c,a=prisonFixture();book(c);c:update(60)
+    eq(a.state.remaining,0);eq(a.state.phase,1);eq(a.clock,31600);eq(c.pending,nil)
+end)
+test('model timer pauses if entity is missing after load', function()
+    local c,a=prisonFixture();book(c);a.prisonLoaded=false;c:update(60)
+    eq(a.state.remaining,60);eq(a.charges,1)
+end)
+test('model emergency returns to arrest origin even when entities fail', function()
+    local c,a=prisonFixture();book(c);a.prisonLoaded=false;c:startRelease(true);c:update(.25)
+    eq(a.location.x,0);eq(a.state.phase,0);eq(a.clock,10000);eq(a.cash,4000)
+end)
+test('load after bed rest does not add more hours or release remotely', function()
+    local c,a=prisonFixture();book(c);a.location=pos(102.5);c:interact()
+    c=Core.new(a,config);c:update(2)
+    eq(a.state.phase,1);eq(a.timeChanges,1);eq(a.charges,1)
+end)
+test('load during model release reopens door and waits for walk-out', function()
+    local c,a=prisonFixture();book(c);a.location=pos(102.5);c:interact()
+    a.location=pos(97.8);c:interact();c=Core.new(a,config);c:update(.25)
+    eq(a.doorRequests,2);eq(a.state.phase,2);eq(a.location.x,97.8)
+    a.location=pos(96);c:update(.25);eq(a.state.phase,0);eq(a.timeChanges,1)
+end)
+test('free direct admission needs no police and never touches money or debt', function()
+    local c,a=prisonFixture();a.wanted=0;a.officer=false;a.owed=789
+    function a:money() error('free admission must not read wallet') end
+    function a:takeMoney() error('free admission must not charge') end
+    function a:setDebt() error('free admission must not rewrite debt') end
+    c:directJail();c:update(.25)
+    eq(a.state.phase,1);eq(a.state.remaining,60);eq(a.state.fine,0);eq(a.state.paid,0)
+    eq(a.cash,5000);eq(a.owed,789);eq(a.state.returnPoint.x,0)
+    a.location=pos(102.5);c:interact();a.location=pos(97.8);c:interact()
+    a.location=pos(96);c:update(.25);eq(a.state.phase,0);eq(a.clock,31600)
+end)
+test('free admission clears existing pursuit without needing a target', function()
+    local c,a=fixture(5);a.officer=false;c:directJail();c:update(.25);c:update(.25)
+    eq(a.wanted,0);eq(a.state.phase,1);eq(a.charges,0);eq(a.owed,0)
+end)
+test('free admission still requires safe context and ready valid cell', function()
+    local c,a=prisonFixture();a.active=false;c:directJail();eq(c.pending,nil);eq(a.teleports,0)
+    a.active=true;a.prisonLoaded=false;c:directJail();eq(c.pending,nil)
+    a.prisonLoaded=true;a.cell=nil;c:directJail();eq(c.pending,nil)
+end)
+test('free admission preserves debt on transfer failure and save failure', function()
+    local c,a=fixture(0);a.blockTeleport=true;a.owed=500;c:directJail();c:update(13)
+    eq(c.pending,nil);eq(a.state.phase,0);eq(a.owed,500);eq(a.charges,0)
+    c,a=fixture(0);a.failSave=true;a.owed=500;c:directJail()
+    eq(pcall(function() c:update(.25) end),false)
+    eq(a.state.phase,0);eq(a.location.x,0);eq(a.owed,500);eq(a.cash,5000)
+end)
+test('free admission cannot duplicate a sentence or make future arrests free', function()
+    local c,a=fixture(0);c:directJail();c:directJail();c:update(.25)
+    local transfers=a.teleports;c:directJail();eq(a.teleports,transfers)
+    c=Core.new(a,config);c:update(1);eq(a.state.fine,0);eq(a.charges,0)
+    c:startRelease(true);c:update(.25);a.wanted=1;book(c)
+    eq(a.state.fine,1000);eq(a.cash,4000);eq(a.charges,1)
+end)
+local function nativeFixture()
+    local c,a=prisonFixture()
+    a.nativePrison=true
+    a.prison={secured=function()return a.secure==true end,isDoorOpen=function()return a.open==true end}
+    return c,a
+end
+
+test('native booking waits for closed locked door before charging',function()
+    local c,a=nativeFixture();book(c)
+    eq(a.charges,0);eq(a.state.phase,0)
+    a.secure=true;c:update(.25);eq(a.state.phase,1);eq(a.charges,1)
+end)
+test('native lock failure times out without charging',function()
+    local c,a=nativeFixture();book(c);c:update(13)
+    eq(a.charges,0);eq(a.state.phase,0);eq(a.location.x,0)
+end)
+test('native rest requires correct sentence and skips once, then native opening and walk-out',function()
+    local c,a=nativeFixture();a.secure=true;book(c)
+    a.location=pos(102.5);c:interact();eq(a.state.remaining,60)
+    eq(c:completeNativeRest(a.state.releaseTime+1),false);eq(a.state.remaining,60)
+    eq(c:completeNativeRest(a.state.releaseTime),true);eq(a.state.remaining,0);eq(a.timeChanges,1)
+    c:update(.25);eq(a.state.phase,1)
+    a.open=true;c:update(.25);eq(a.state.phase,2)
+    a.location=pos(96);a.open=false;c:update(.25);eq(a.state.phase,2)
+    a.open=true;c:update(.25);eq(a.state.phase,0);eq(a.timeChanges,1);eq(a.charges,1)
+end)
+test('native sleeping request pauses sentence, confinement and release',function()
+    local c,a=nativeFixture();a.secure=true;book(c)
+    a.nativeSleep={active=function()return true end}
+    a.location=pos(999);local transfers=a.teleports
+    c:update(90);eq(a.state.remaining,60);eq(a.teleports,transfers)
+    c:startRelease(true);eq(a.state.phase,1)
+end)
+local function automaticFixture(stars)
+    local c,a=fixture(stars)
+    c.config=copy(config)
+    a.down=true
+    function a:isKnockedDown() return self.down end
+    function a:arrestOfficerNearby(radius) eq(radius,5); return self.officer end
+    function a:saveArrest(p)
+        self.accepted=copy(p)
+        self.state={phase=3}
+    end
+    function a:restoreArrest() return copy(self.accepted) end
+    return c,a
+end
+test('actual knockdown accepts once and waits for recovery before teleport',function()
+    local c,a=automaticFixture(2)
+    c:pollArrest();eq(a.state.phase,3);eq(a.wanted,0);eq(a.teleports,0)
+    for i=1,20 do c:pollArrest();c:update(.25) end
+    eq(a.charges,0);eq(a.teleports,0)
+    a.down=false;c:update(.25);c:update(.25)
+    eq(a.charges,1);eq(a.state.stars,2);eq(a.state.profileId,1)
+end)
+test('officer can enter radius after knockdown starts',function()
+    local c,a=automaticFixture();a.officer=false;c:pollArrest();eq(c.pending,nil)
+    a.officer=true;c:pollArrest();assert(c.pending)
+end)
+test('zero wanted accident, disabled switch, unavailable facilities and blocked state do not arrest',function()
+    for _,stars in ipairs({0,3,4,5}) do local c,a=automaticFixture(stars);c:pollArrest();eq(c.pending,nil);eq(a.wanted,stars) end
+    local c,a=automaticFixture();c.config.knockdownArrest=false;c:pollArrest();eq(c.pending,nil)
+    c.config.knockdownArrest=true;a.active=false;c:pollArrest();eq(c.pending,nil)
+end)
+test('accepted monetary and sentence snapshot survives configuration edits',function()
+    local c,a=automaticFixture(2);c:pollArrest()
+    c.config.finePerStar=9999;c.config.secondsPerStar=999;c.config.gameHoursPerStar=99
+    a.down=false;c:update(.25);c:update(.25)
+    eq(a.state.fine,2000);eq(a.state.remaining,120);eq(a.state.releaseTime,53200)
+end)
+test('accepted arrest reload resumes snapshot without charging twice',function()
+    local c,a=automaticFixture(2);c:pollArrest();c:reset();a.down=false
+    c:update(.25);c:update(.25);c:reset();c:update(.25)
+    eq(a.charges,1);eq(a.state.phase,1);eq(a.state.stars,2)
+end)
+test('cancel during recovery clears saved intent without money changes',function()
+    local c,a=automaticFixture();c:pollArrest();c:startRelease(true)
+    eq(a.state.phase,0);eq(a.charges,0);eq(c.pending,nil)
+    c:pollArrest();eq(c.pending,nil)
+end)
+test('failed transfer clears accepted intent and cannot resume charging on load',function()
+    local c,a=automaticFixture();c:pollArrest();a.down=false;a.blockTeleport=true
+    c:update(.25);c:update(13);eq(a.state.phase,0);eq(a.charges,0)
+    c:reset();c:update(.25);eq(c.pending,nil)
+end)
+test('duplicate profile mappings fail closed; alternative mapping uses stable ID',function()
+    local c,a=automaticFixture(2)
+    c.config.offenderProfiles[2].stars={2,3,4};c:pollArrest();eq(c.pending,nil)
+    c.config.offenderProfiles={{id=42,stars={2},enabled=true,facility=1,custody=0,restraint=0,fineScale=2,sentenceScale=3}}
+    c:pollArrest();a.down=false;c:update(.25);c:update(.25)
+    eq(a.state.profileId,42);eq(a.state.fine,4000);eq(a.state.remaining,360)
+end)
+test('AI takeover sees persisted acceptance and original heat before clearWanted',function()
+    local c,a=automaticFixture(2)
+    function a:onArrestAccepted()
+        eq(self.state.phase,3);eq(self.wanted,2);assert(c.pending)
+        self.takeovers=(self.takeovers or 0)+1
+    end
+    c:pollArrest();c:pollArrest();eq(a.takeovers,1);eq(a.wanted,0)
+end)
+test('effect recovery blocks transfer even after down state exits',function()
+    local c,a=automaticFixture();a.recovering=true
+    function a:canTransferAfterKnockdown() return not self.recovering end
+    c:pollArrest();a.down=false;c:update(.25);eq(a.teleports,0);eq(a.charges,0)
+    a.recovering=false;c:update(.25);c:update(.25);eq(a.state.phase,1);eq(a.charges,1)
+end)
+test('automatic arrest explains disabled, absent police and accepted states',function()
+    local c,a=automaticFixture();c.config.knockdownArrest=false;c:pollArrest();eq(c.arrestStatus,'倒地自动逮捕已关闭')
+    c.config.knockdownArrest=true;a.officer=false;c:pollArrest();assert(c.arrestStatus:find('下车警员'))
+    a.officer=true;c:pollArrest();eq(c.arrestStatus,'已受理')
+end)
+print(('Core: %d tests passed'):format(count))

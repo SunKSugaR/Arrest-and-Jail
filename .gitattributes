@@ -1,0 +1,8 @@
+# Preserve original bytes: build validation hashes source and compatibility files.
+# In particular, do not let Windows core.autocrlf rewrite hashed Lua/Python/JSON.
+* -text
+
+*.blend binary
+*.glb binary
+*.png binary
+*.questphase binary

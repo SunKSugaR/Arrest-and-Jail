@@ -1,0 +1,43 @@
+{
+  "validation": "passed",
+  "scope": "exchange geometry, hierarchy, embedded images and point clearance; not game collision cooking",
+  "files": {
+    "holding_cell_bed.glb": {
+      "triangles": 1512,
+      "meshes": 14,
+      "bytes": 433524,
+      "degenerate_triangles": 0
+    },
+    "holding_cell_collision_proxies.glb": {
+      "triangles": 168,
+      "meshes": 14,
+      "bytes": 22644,
+      "degenerate_triangles": 0
+    },
+    "holding_cell_door.glb": {
+      "triangles": 2220,
+      "meshes": 17,
+      "bytes": 109916,
+      "degenerate_triangles": 0
+    },
+    "holding_cell_sanitary.glb": {
+      "triangles": 2776,
+      "meshes": 11,
+      "bytes": 139084,
+      "degenerate_triangles": 0
+    },
+    "holding_cell_shell.glb": {
+      "triangles": 17972,
+      "meshes": 93,
+      "bytes": 1551788,
+      "degenerate_triangles": 0
+    },
+    "holding_cell_visual.glb": {
+      "triangles": 24480,
+      "meshes": 135,
+      "bytes": 2232172,
+      "degenerate_triangles": 0
+    }
+  },
+  "anchors_outside_collision_proxies": true
+}

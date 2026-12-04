@@ -1,0 +1,6 @@
+quest:
+  phases:
+    - path: arrest_jail\native_lab\launcher_v2.questphase
+      parent: base\quest\cyberpunk2077.quest
+    - path: arrest_jail\native_lab\launcher_v2.questphase
+      parent: ep1\quest\ep1_standalone.quest
