@@ -162,7 +162,9 @@ function Core:startRelease(emergency)
     state.emergency = emergency and 1 or state.emergency
     self.api:writeState(state)
     if emergency and self.api.custody then self.api.custody:abort() end
-    if state.prisonMode == 1 and not emergency then
+    if state.releaseArrived == 1 then
+        -- Arrival already committed in this save; continue returning anywhere.
+    elseif state.prisonMode == 1 and not emergency then
         self.api:openPrisonDoor()
         self:message(self.api.nativePrison and '牢门已解锁，请使用原版交互开门，再走到门外走廊。' or '牢门已打开，请走到门外走廊完成释放。')
     else
@@ -323,8 +325,12 @@ function Core:update(dt)
         elseif p.kind == 'release' then
             if state.phase == 0 then self:reset(); return end
             local releaseRadius = state.prisonMode == 1 and state.emergency ~= 1 and .9 or 2
-            if Core.distance(self.api:position(), state.release) <= releaseRadius
-                and (not self.api.nativePrison or state.prisonMode~=1 or state.emergency==1 or self.api.prison:isDoorOpen()) then
+            if state.releaseArrived == 1 or (Core.distance(self.api:position(), state.release) <= releaseRadius
+                and (not self.api.nativePrison or state.prisonMode~=1 or state.emergency==1 or self.api.prison:isDoorOpen())) then
+                if state.releaseArrived ~= 1 then
+                    state.releaseArrived = 1
+                    self.api:writeState(state) -- Persist before time or inventory changes.
+                end
                 if state.emergency ~= 1 then
                     -- Absolute target prevents adding the sentence again after reload/failure.
                     self.api:advanceTimeTo(state.releaseTime)

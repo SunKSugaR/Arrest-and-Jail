@@ -37,6 +37,9 @@ public class AAJCustodyEntry extends IScriptable {
   public persistent let sourceStats: CName;
   public persistent let vaultStats: CName;
   public persistent let returnedStats: CName;
+  public persistent let receivedStats: CName;
+  public persistent let receivedParts: array<ref<AAJCustodyPart>>;
+  public persistent let equippedAfterReturn: Bool;
   public persistent let vaultParts: array<ref<AAJCustodyPart>>;
   public persistent let returnedParts: array<ref<AAJCustodyPart>>;
 }
@@ -53,6 +56,7 @@ public class AAJCustodySystem extends ScriptableSystem {
   private persistent let protectedItems: array<ref<AAJCustodyProtected>>;
   private let waitTicks: Int32;
   private persistent let legacyRecoveryApplied: Bool;
+  private persistent let returnSettleTicks: Int32;
 
   public final func Phase() -> Int32 { return this.phase; }
   public final func Problem() -> String { return NameToString(this.problem); }
@@ -99,9 +103,10 @@ public class AAJCustodySystem extends ScriptableSystem {
       let e = this.entries[i];
       ArrayPush(result, s"item=\(e.item) name=\(e.itemName) quantity=\(e.quantity) state=\(e.state) slot=\(e.slot) beforePlayer=\(e.playerBefore) beforeVault=\(e.vaultBefore) observedPlayer=\(e.observedPlayer) observedVault=\(e.observedVault) partsRecorded=\(e.partsRecorded) attributeWarning=\(e.attributeWarning) structureWarning=\(e.structureWarning)");
       ArrayPush(result, s"  original=\(e.fingerprint)\n  depositSource=\(e.sourceFingerprint)\n  vaultDestination=\(e.targetFingerprint)\n  returnSource=\(e.returnSourceFingerprint)\n  returned=\(e.returnedFingerprint)");
-      ArrayPush(result, s"  statsRecorded=\(e.statsRecorded) originalStats=\(e.originalStats) sourceStats=\(e.sourceStats) vaultStats=\(e.vaultStats) returnedStats=\(e.returnedStats)");
+      ArrayPush(result, s"  statsRecorded=\(e.statsRecorded) originalStats=\(e.originalStats) sourceStats=\(e.sourceStats) vaultStats=\(e.vaultStats) receivedStats=\(e.receivedStats) returnedStats=\(e.returnedStats) equippedAfterReturn=\(e.equippedAfterReturn)");
       this.AppendPartsAudit(result, "originalPart", e.parts);
       this.AppendPartsAudit(result, "vaultPart", e.vaultParts);
+      this.AppendPartsAudit(result, "receivedPart", e.receivedParts);
       this.AppendPartsAudit(result, "returnedPart", e.returnedParts);
       i += 1;
     }
@@ -311,14 +316,51 @@ public class AAJCustodySystem extends ScriptableSystem {
         }
         i += 1;
       }
+      this.returnSettleTicks = 0;
       this.schema = 2;
       this.serial += 1;
       this.ownerID = player.GetEntityID();
       this.phase = 1;
       this.waitTicks = 0;
     }
-    // One item per step; the caller bounds the batch. Reconcile saved intent first.
+    // Queue all weapon unequips first. Engine requests need a frame; do not
+    // interleave them with a visible trickle of inventory transfers.
+    let equipment = EquipmentSystem.GetInstance(player);
+    let waiting = false;
+    let requested = false;
     let i = 0;
+    while i < ArraySize(this.entries) {
+      let e = this.entries[i];
+      if e.state < 2 && equipment.IsEquipped(player, e.item) {
+        let current = ts.GetItemData(player, e.item);
+        if !IsDefined(current) || NotEquals(this.Protection(player, current), "") {
+          return this.Fail("item_became_protected");
+        }
+        waiting = true;
+        if !e.unequipRequested {
+          let request = new UnequipRequest();
+          request.owner = player;
+          request.areaType = e.area;
+          request.slotIndex = e.slot;
+          request.force = false;
+          equipment.QueueRequest(request);
+          e.unequipRequested = true;
+          requested = true;
+        }
+      }
+      i += 1;
+    }
+    if waiting {
+      if requested { this.waitTicks = 0; }
+      this.waitTicks += 1;
+      if this.waitTicks > 40 { return this.Fail("unequip_timeout"); }
+      return 0;
+    }
+    this.waitTicks = 0;
+    // One native burst, bounded for very large modded inventories. Every item
+    // still commits intent and verifies both owners before the next transfer.
+    let moved = 0;
+    i = 0;
     while i < ArraySize(this.entries) {
       let e = this.entries[i];
       if e.state < 2 {
@@ -328,25 +370,11 @@ public class AAJCustodySystem extends ScriptableSystem {
             return this.Fail("item_became_protected");
           }
         }
-        let equipment = EquipmentSystem.GetInstance(player);
-        if equipment.IsEquipped(player, e.item) {
-          if !e.unequipRequested {
-            let request = new UnequipRequest();
-            request.owner = player;
-            request.areaType = e.area;
-            request.slotIndex = e.slot;
-            request.force = false;
-            equipment.QueueRequest(request);
-            e.unequipRequested = true;
-            this.waitTicks = 0;
-          }
-          this.waitTicks += 1;
-          if this.waitTicks > 40 { return this.Fail("unequip_timeout"); }
-          return 0;
-        }
-        this.waitTicks = 0;
         if e.state == 0 { e.state = 1; }
-        return this.Move(player, vault, e, false);
+        let result = this.Move(player, vault, e, false);
+        if result != 2 { return result; }
+        moved += 1;
+        if moved >= 128 { return 2; }
       }
       if e.state != 2 || ts.GetItemQuantity(vault, e.item) != e.quantity
         || !this.SameParts(e, ts.GetItemData(vault, e.item)) { return this.Fail("held_item_verification_failed"); }
@@ -377,8 +405,10 @@ public class AAJCustodySystem extends ScriptableSystem {
         e.structureWarning = true;
         if !returning { return this.Fail("source_parts_mismatch"); }
       }
-      // No force, no new dynamic tags; the complete ItemID moves with its parts.
-      ts.TransferItem(source, target, e.item, e.quantity);
+      // Silence native pickup/removal presentation without bypassing inventory
+      // callbacks, forcing protected items or fabricating replacements.
+      let tags: array<CName>;
+      ts.TransferItem(source, target, e.item, e.quantity, tags, false, true);
       pq = ts.GetItemQuantity(player, e.item);
       vq = ts.GetItemQuantity(vault, e.item);
     }
@@ -396,6 +426,8 @@ public class AAJCustodySystem extends ScriptableSystem {
     if returning {
       e.returnedStats = stats;
       e.returnedParts = this.SnapshotParts(data);
+      e.receivedStats = stats;
+      e.receivedParts = e.returnedParts;
     } else {
       e.vaultStats = stats;
       e.vaultParts = this.SnapshotParts(data);
@@ -414,11 +446,13 @@ public class AAJCustodySystem extends ScriptableSystem {
     if this.phase != 0 { this.phase = 3; }
     this.problem = n"";
     this.waitTicks = 0;
+    this.returnSettleTicks = 0;
   }
 
   public final func Return(player: ref<GameObject>) -> Int32 {
     let items: array<wref<gameItemData>>;
     if this.phase == 0 { return 1; }
+    if !IsDefined(player) { return 0; }
     if this.schema != 1 && this.schema != 2 { return this.Fail("unsupported_ledger_schema"); }
     if NotEquals(this.problem, n"") { return -1; }
     if this.phase != 3 { return this.Fail("return_not_requested"); }
@@ -426,6 +460,7 @@ public class AAJCustodySystem extends ScriptableSystem {
     let vault = this.Vault(player, false);
     if !IsDefined(vault) { return 0; }
     let ts = GameInstance.GetTransactionSystem(player.GetGame());
+    let moved = 0;
     let i = 0;
     while i < ArraySize(this.entries) {
       let e = this.entries[i];
@@ -444,13 +479,11 @@ public class AAJCustodySystem extends ScriptableSystem {
         e.vaultBefore = e.quantity;
         e.state = 3;
       }
-      if e.state == 3 { return this.Move(player, vault, e, true); }
-      if e.state == 4 {
-        e.returnedFingerprint = this.Fingerprint(ts.GetItemData(player, e.item));
-        e.returnedStats = this.StatsFingerprint(ts.GetItemData(player, e.item));
-        e.returnedParts = this.SnapshotParts(ts.GetItemData(player, e.item));
-        if e.statsRecorded && NotEquals(e.returnedStats, e.originalStats) { e.attributeWarning = true; }
-        if !this.SameParts(e, ts.GetItemData(player, e.item)) { e.structureWarning = true; }
+      if e.state == 3 {
+        let result = this.Move(player, vault, e, true);
+        if result != 2 { return result; }
+        moved += 1;
+        if moved >= 128 { return 2; }
       }
       i += 1;
     }
@@ -471,6 +504,26 @@ public class AAJCustodySystem extends ScriptableSystem {
           request.addToInventory = false;
           equipment.QueueRequest(request);
         }
+      }
+      i += 1;
+    }
+    // Let queued inventory/equipment callbacks settle before the final audit.
+    // This is save-local and bounded; unavailable weapon slots never block release.
+    this.returnSettleTicks += 1;
+    if this.returnSettleTicks <= 2 { return 0; }
+    i = 0;
+    while i < ArraySize(this.entries) {
+      let e = this.entries[i];
+      if e.state == 4 {
+        let data = ts.GetItemData(player, e.item);
+        e.returnedFingerprint = this.Fingerprint(data);
+        e.returnedStats = this.StatsFingerprint(data);
+        e.returnedParts = this.SnapshotParts(data);
+        e.equippedAfterReturn = equipment.IsEquipped(player, e.item);
+        // Final player-to-player comparison, not a latched unequip/vault warning.
+        // Preserve legacy warnings where no independent baseline was recorded.
+        if e.statsRecorded { e.attributeWarning = NotEquals(e.returnedStats, e.originalStats); }
+        if e.partsRecorded { e.structureWarning = !this.SameParts(e, data); }
       }
       i += 1;
     }

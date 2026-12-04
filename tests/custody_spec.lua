@@ -27,15 +27,15 @@ local function fixture()
 end
 do
     local c,a,b=fixture();b.result=2
-    assert(c:store()==0 and b.calls==8) -- bounded progress even with a huge inventory
-    b.result=0;assert(c:store()==0 and b.calls==9) -- waiting never spins
-    b.result=-1;assert(c:store()==-1 and b.calls==10)
+    assert(c:store()==0 and b.calls==1) -- a native burst yields; never spin multiple bursts in one frame
+    b.result=0;assert(c:store()==0 and b.calls==2) -- waiting never spins
+    b.result=-1;assert(c:store()==-1 and b.calls==3)
     b.result=1;assert(c:store()==1)
     a.b=nil;assert(c:store()==-1);assert(not c:restore())
 end
 do
     local c,a,b=fixture();b.phase=2;b.result=2
-    assert(not c:restore());assert(b.returns==8 and b.requests==1)
+    assert(not c:restore());assert(b.returns==1 and b.requests==1)
     b.result=-1;assert(not c:restore());assert(b.requests==1) -- don't silently clear latched errors
     b.result=1;assert(c:restore());assert(b.requests==1)
 end
@@ -87,6 +87,11 @@ do
     assert(c:store()==1 and c:restore()) -- diagnostic I/O cannot strand inventory
     assert(c.auditWarned)
     failWrite=false;c:export();assert(files['custody-debug.txt']:find('manual_export',1,true))
+end
+do
+    local c,a,b=fixture();b.warnings=2
+    assert(c:returnNotice():find('2 件',1,true))
+    b.warnings=0;assert(not c:returnNotice():find('不同',1,true))
 end
 io=originalIO
 do

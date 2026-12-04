@@ -29,6 +29,8 @@ local state={phase=1, remaining=120, releaseTime=52200, stars=2, fine=2000, paid
 a:writeState(state)
 local read=a:readState()
 eq(read.phase,1); eq(read.remaining,120); eq(read.jail.x,-1234.567); eq(read.jail.yaw,-95.7)
+state.releaseArrived=1;a:writeState(state);eq(a:readState().releaseArrived,1)
+state.releaseArrived=nil;a:writeState(state);eq(a:readState().releaseArrived,0)
 a:writeRemaining(27); eq(a:readState().remaining,27)
 a:setDebt(700); a:clearState(); eq(a:readState().phase,0); eq(a:debt(),700)
 local saved=facts; facts={}; eq(a:readState().phase,0); eq(a:debt(),0); facts=saved

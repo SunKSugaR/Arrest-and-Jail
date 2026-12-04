@@ -1,14 +1,12 @@
 # 新会话交接：财物暂管之后
 
-最新候选为 preview.9，优先读 `CUSTODY-FIX-preview.9.md`。preview.8 两次测试失败均为 `target_parts_mismatch`，实际都完成回滚归还。精简证据保存为 `tests/fixtures/custody-preview8-counter-drift.txt`：flash 内部配件只有 uniqueCounter 改变。preview.9 只对内部配件采用原版类型＋seed 有效身份，主物品和数量仍严格检查，另修提示去重和配件诊断截断。财物功能尚未实机闭环，用户要求本会话收尾后再换会话。
+当前已部署 **0.6.0-preview.10**，先读 `CUSTODY-BATCH-preview.10.md`。工作区 `D:\WorkSpaces\Code\REDMod\Arrest and Jail`；游戏 `D:\SteamLibrary\steamapps\common\Cyberpunk 2077`；分支 `feat/inventory-custody`。本会话继续完成财物功能，不提前开始下一大功能。
 
-工作区：`D:\WorkSpaces\Code\REDMod\Arrest and Jail`。游戏：`D:\SteamLibrary\steamapps\common\Cyberpunk 2077`。分支：`feat/inventory-custody`。当前源码修复候选：`0.6.0-preview.8`。先读取本文件、`AGENTS.md`、`CUSTODY-FIX-preview.8.md`、`CUSTODY-preview.7.md` 和 `ROADMAP.md`。
+preview.9 已实际部署且被本次游戏加载。最新 serial=3：64 条收存、64 条归还、held=0、returnPending=0、phase=0、error=None，保护物品 30 条未收存。两条差异为 Ajax 的 ItemLevel 0→10、瞄准镜槽增加一件；Grad 卸下时 ItemLevel 10→0，配件不变。无法仅据日志归因其他模组或玩家操作。现场备份 `backups/preview9-review/`；其中 custody-error.txt 是 serial=2 的旧失败，不是本次新失败。
 
-preview.7 用户测试失败：5 项转入保管箱后第 5 项目标指纹不同，取消收监并归还 4 项，剩余 1 项又被来源指纹阻断。preview.8 修复归还阻断并加入旧账本恢复及自动诊断，不能把实际属性差异原因当作已证实。用户明确要求本会话把财物功能做完再换会话；先完成物品测试／修复，不开始下一大功能。
+preview.10：最多 128 条／次的原生静默转移；先统一卸武器，逐条原物所有权账本仍保留；超过上限下一 tick 继续。归还等装备回调两次 tick 后重算最终警告，保留转入箱内／刚归还／最终状态明细。新事实 releaseArrived 在到达门外后持久化，后续走远／关门／读档不再阻断归还或拉回门口。旧账本 schema=2 不清空；没有原子背包快照 API，也不承诺所有物品严格一帧完成。
 
-2026-12-04 preview.8 已自动部署，22 文件校验通过，备份 `backups/deploy-20261204-212033-788342`。70 项核心测试、财物恢复／自动诊断测试、12 项部署测试及 REDscript 双配置／相关依赖编译通过；等待用户复测旧账本恢复、新收存及存档重载／释放闭环。保留现有开关设置，新的诊断会自动写入 `custody-debug.txt`，失败另存 `custody-error.txt`。
-
-2026-12-04 已在用户正常退出游戏后自动部署 preview.7，22 个运行文件哈希校验通过；回执 `.aaj-deployment.json` 为 installed。旧版备份：`backups/deploy-20261204-210702-673821`。实现提交 `44e925e`，标签 `v0.6.0-preview.7`；部署不代表实机财物测试通过。试验选项保持默认关闭，用户需在游戏模组设置开启。
+2026-12-04 preview.10 已在游戏正常退出后自动部署，回执 installed、22 文件哈希校验通过。备份 `backups/deploy-20261204-222335-085094`；运行包 SHA-256 `f6cc183fa05dc6effd44ca02ae883119717b03ec9af41068fb086530c773d4a2`。73 项核心测试、财物／提示／适配器回归、12 项部署测试、REDscript 有／无 Mod Settings 编译及 30 个已安装相关脚本隔离编译通过（仅 Codeware 既有返回路径警告）。新批次、静默提示、最终属性以及牢内存读档保真仍待实机验收。
 
 ## 当前实现
 

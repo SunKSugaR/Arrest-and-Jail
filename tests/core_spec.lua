@@ -461,4 +461,42 @@ test('direct free admission also uses custody without charging',function()
     eq(v.stores,1);eq(a.charges,0);v.storeResult=1;c:update(.25)
     eq(a.state.phase,1);eq(a.state.custodyPolicy,1);eq(a.charges,0)
 end)
+test('once release arrival is committed, walking away or closing the door cannot strand returns',function()
+    local c,a,v=custodyFixture();v.storeResult=1;book(c)
+    c:startRelease(true);c:update(.25)
+    eq(a.state.releaseArrived,1);eq(v.returns,1)
+    a.location=pos(999);c:update(20)
+    eq(v.returns,2);assert(c.pending);eq(a.state.phase,2)
+    v.returnReady=true;c:update(.25);eq(a.state.phase,0);eq(a.location.x,999)
+end)
+
+test('saved release arrival resumes without re-teleporting or requiring the door again',function()
+    local c,a,v=custodyFixture();v.storeResult=1;book(c)
+    c:startRelease(true);c:update(.25);eq(a.state.releaseArrived,1)
+    a.location=pos(999);local teleports=a.teleports;c:reset()
+    c:update(.25);c:update(20)
+    eq(a.teleports,teleports);eq(a.location.x,999);eq(v.returns,2)
+    v.returnReady=true;c:update(.25);eq(a.state.phase,0)
+end)
+
+test('normal prison arrival is required once, including an open native door',function()
+    local c,a=nativeFixture();c.config=copy(config);c.config.custodyEnabled=true;a.secure=true
+    local v={returns=0}
+    function v:pending()return false end
+    function v:store()return 1 end
+    function v:restore()self.returns=self.returns+1;return self.ready end
+    function v:notice()end
+    a.custody=v;book(c);c:completeNativeRest(a.state.releaseTime)
+    a.open=true;c:update(.25);eq(a.state.phase,2)
+    c:update(.25);eq(v.returns,0) -- still at bed
+    a.location=pos(96);a.open=false;c:update(.25);eq(v.returns,0)
+    a.open=true;c:update(.25);eq(v.returns,1);eq(a.state.releaseArrived,1)
+    a.open=false;a.location=pos(999);c:reset();c:update(.25);c:update(20)
+    eq(v.returns,2);eq(a.location.x,999)
+    v.ready=true;c:update(.25);eq(a.state.phase,0)
+    -- A new admission must not inherit the last sentence's release arrival.
+    a.wanted=0;c:directJail();c:update(.25);eq(a.state.phase,1)
+    assert(a.state.releaseArrived~=1)
+end)
+
 print(('Core: %d tests passed'):format(count))

@@ -17,8 +17,8 @@ end
 function Custody:store()
     local b=self:bridge()
     if not b then return -1,'财物保管系统未加载，已停止收监。' end
-    local result
-    for _=1,8 do result=b:Store(self.api:player());if result~=2 then break end end
+    -- The native bridge owns the bounded burst and per-item journal.
+    local result=b:Store(self.api:player())
     if result==2 then result=0 end
     if result<0 then
         self:capture('store_failed',true)
@@ -36,8 +36,7 @@ function Custody:restore()
     local b=self:bridge()
     if not b then return false,'财物保管系统未加载，保留待归还状态。' end
     if b:Phase()~=3 and b:Pending() then b:BeginReturn() end
-    local result
-    for _=1,8 do result=b:Return(self.api:player());if result~=2 then break end end
+    local result=b:Return(self.api:player())
     if result==2 then result=0 end
     if result<0 then
         self:capture('return_failed',true)
@@ -78,7 +77,7 @@ function Custody:retry()
 end
 function Custody:returnNotice()
     local b=self:bridge()
-    if b and b:WarningCount()>0 then return '原物转移归还完成；存在属性或配件核对差异，请核对装备，详情已写入 custody-debug.txt。' end
+    if b and b:WarningCount()>0 then return ('暂管财物已全部归还；%d 件装备的属性或配件与收存前不同，请核对，详情见 custody-debug.txt。'):format(b:WarningCount()) end
     return '暂管财物已归还；未恢复的武器槽可自行重新装备。'
 end
 function Custody:capture(reason,isError,force)
