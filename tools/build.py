@@ -8,7 +8,7 @@ from release import SOURCE_PACKAGE
 target = SOURCE_PACKAGE
 target.parent.mkdir(exist_ok=True)
 scripts = sorted((ROOT/'r6/scripts/ArrestAndJail').rglob('*.reds'))
-files = list(MOD.rglob('*.lua')) + scripts + [ROOT/'docs/CUSTODY-BATCH-preview.10.md', ROOT/'docs/CUSTODY-FIX-preview.9.md', ROOT/'docs/CUSTODY-FIX-preview.8.md', ROOT/'docs/CUSTODY-preview.7.md', ROOT/'docs/HANDOFF.md', ROOT/'docs/ROADMAP.md', ROOT/'docs/RELIABILITY-preview.6.md', ROOT/'docs/WARNING-AND-ACCEPTANCE-preview.5.md', ROOT/'docs/RUNTIME-FIX-preview.4.md', ROOT/'docs/KNOCKDOWN-FIX-0.6.md', ROOT/'docs/POLICE-AI-0.6.md', ROOT/'docs/KNOCKDOWN-0.6.md', ROOT/'archive/pc/mod/arrest_and_jail_native_lab.archive.xl',
+files = list(MOD.rglob('*.lua')) + scripts + [ROOT/'docs/CUSTODY-STATS-preview.11.md', ROOT/'docs/CUSTODY-BATCH-preview.10.md', ROOT/'docs/CUSTODY-FIX-preview.9.md', ROOT/'docs/CUSTODY-FIX-preview.8.md', ROOT/'docs/CUSTODY-preview.7.md', ROOT/'docs/HANDOFF.md', ROOT/'docs/ROADMAP.md', ROOT/'docs/RELIABILITY-preview.6.md', ROOT/'docs/WARNING-AND-ACCEPTANCE-preview.5.md', ROOT/'docs/RUNTIME-FIX-preview.4.md', ROOT/'docs/KNOCKDOWN-FIX-0.6.md', ROOT/'docs/POLICE-AI-0.6.md', ROOT/'docs/KNOCKDOWN-0.6.md', ROOT/'archive/pc/mod/arrest_and_jail_native_lab.archive.xl',
     ROOT / 'README.md', ROOT/'docs/PRISON-NATIVE-0.5.md', ROOT / 'docs/TECHNICAL-MEMO.md', ROOT / 'docs/ACCEPTANCE.md', ROOT / 'docs/CELL-INTEGRATION.md', ROOT / 'docs/UI-AND-CUSTODY.md', ROOT/'docs/NATIVE-INTERACTIONS.md', ROOT/'docs/NATIVE-LAB.md', ROOT/'docs/CRASH-2026-12-03.md', ROOT/'docs/SLEEP-ALIGNMENT.md']
 resource = ROOT / 'build/game/packed/archive.archive'
 if not resource.is_file():

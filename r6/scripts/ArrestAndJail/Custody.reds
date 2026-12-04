@@ -8,6 +8,31 @@ public class AAJCustodyPart extends IScriptable {
   public persistent let slot: TweakDBID;
 }
 
+// Compare the same player-facing RPG values on both sides of custody.
+// Bare values remain diagnostic: engine attachment/cache state can change them.
+public class AAJCustodyStats extends IScriptable {
+  public persistent let quality: Float;
+  public persistent let itemLevel: Float;
+  public persistent let upgraded: Float;
+  public persistent let plus: Float;
+  public persistent let tier: Float;
+
+  public final func Describe() -> String {
+    return s"quality=\(this.quality) itemLevel=\(this.itemLevel) upgraded=\(this.upgraded) plus=\(this.plus) tier=\(this.tier)";
+  }
+
+  public final func Differences(other: ref<AAJCustodyStats>) -> String {
+    if !IsDefined(other) { return "unavailable"; }
+    let result = "";
+    if AbsF(this.quality - other.quality) > 0.001 { result += "Quality "; }
+    if AbsF(this.itemLevel - other.itemLevel) > 0.001 { result += "ItemLevel "; }
+    if AbsF(this.upgraded - other.upgraded) > 0.001 { result += "WasItemUpgraded "; }
+    if AbsF(this.plus - other.plus) > 0.001 { result += "IsItemPlus "; }
+    if AbsF(this.tier - other.tier) > 0.001 { result += "EffectiveTier "; }
+    return result;
+  }
+}
+
 // Save-local ledger. Never reconstruct items or use the player's shared stash.
 public class AAJCustodyEntry extends IScriptable {
   public persistent let item: ItemID;
@@ -40,6 +65,10 @@ public class AAJCustodyEntry extends IScriptable {
   public persistent let receivedStats: CName;
   public persistent let receivedParts: array<ref<AAJCustodyPart>>;
   public persistent let equippedAfterReturn: Bool;
+  public persistent let originalGameplayStats: ref<AAJCustodyStats>;
+  public persistent let returnedGameplayStats: ref<AAJCustodyStats>;
+  public persistent let originalInHands: Bool;
+  public persistent let returnedInHands: Bool;
   public persistent let vaultParts: array<ref<AAJCustodyPart>>;
   public persistent let returnedParts: array<ref<AAJCustodyPart>>;
 }
@@ -104,6 +133,14 @@ public class AAJCustodySystem extends ScriptableSystem {
       ArrayPush(result, s"item=\(e.item) name=\(e.itemName) quantity=\(e.quantity) state=\(e.state) slot=\(e.slot) beforePlayer=\(e.playerBefore) beforeVault=\(e.vaultBefore) observedPlayer=\(e.observedPlayer) observedVault=\(e.observedVault) partsRecorded=\(e.partsRecorded) attributeWarning=\(e.attributeWarning) structureWarning=\(e.structureWarning)");
       ArrayPush(result, s"  original=\(e.fingerprint)\n  depositSource=\(e.sourceFingerprint)\n  vaultDestination=\(e.targetFingerprint)\n  returnSource=\(e.returnSourceFingerprint)\n  returned=\(e.returnedFingerprint)");
       ArrayPush(result, s"  statsRecorded=\(e.statsRecorded) originalStats=\(e.originalStats) sourceStats=\(e.sourceStats) vaultStats=\(e.vaultStats) receivedStats=\(e.receivedStats) returnedStats=\(e.returnedStats) equippedAfterReturn=\(e.equippedAfterReturn)");
+      if IsDefined(e.originalGameplayStats) {
+        ArrayPush(result, "  originalGameplayStats " + e.originalGameplayStats.Describe());
+        if IsDefined(e.returnedGameplayStats) {
+          ArrayPush(result, "  returnedGameplayStats " + e.returnedGameplayStats.Describe());
+          ArrayPush(result, "  gameplayDifferences=" + e.originalGameplayStats.Differences(e.returnedGameplayStats));
+        }
+      }
+      ArrayPush(result, s"  originalInHands=\(e.originalInHands) returnedInHands=\(e.returnedInHands) bareStatsDiffer=\(e.statsRecorded && NotEquals(e.originalStats, e.returnedStats))");
       this.AppendPartsAudit(result, "originalPart", e.parts);
       this.AppendPartsAudit(result, "vaultPart", e.vaultParts);
       this.AppendPartsAudit(result, "receivedPart", e.receivedParts);
@@ -177,6 +214,26 @@ public class AAJCustodySystem extends ScriptableSystem {
     if !IsDefined(data) { return n"missing"; }
     // A bounded stats-only signature; internal part counters are not attributes.
     return StringToName(s"\(data.GetBareStatValueByType(gamedataStatType.Quality))|\(data.GetBareStatValueByType(gamedataStatType.ItemLevel))|\(data.GetBareStatValueByType(gamedataStatType.WasItemUpgraded))|\(data.GetBareStatValueByType(gamedataStatType.IsItemPlus))");
+  }
+
+  private final func PlayerStats(player: ref<GameObject>, data: wref<gameItemData>) -> ref<AAJCustodyStats> {
+    if !IsDefined(data) { return null; }
+    // Vanilla storage UI uses this to evaluate an item's stats for the player.
+    // Only call while the original item belongs to this player; never rewrite
+    // modifiers, force levels or refresh vault items against a fabricated owner.
+    data.ReinitializePlayerStats(player.GetGame(), player.GetEntityID());
+    let stats = new AAJCustodyStats();
+    stats.quality = data.GetStatValueByType(gamedataStatType.Quality);
+    stats.itemLevel = data.GetStatValueByType(gamedataStatType.ItemLevel);
+    stats.upgraded = data.GetStatValueByType(gamedataStatType.WasItemUpgraded);
+    stats.plus = data.GetStatValueByType(gamedataStatType.IsItemPlus);
+    stats.tier = data.GetStatValueByType(gamedataStatType.EffectiveTier);
+    return stats;
+  }
+
+  private final func InHands(player: ref<GameObject>, item: ItemID) -> Bool {
+    let weapon = GameObject.GetActiveWeapon(player);
+    return IsDefined(weapon) && weapon.GetItemID() == item;
   }
 
   private final func AppendPartsAudit(out result: array<String>, label: String, parts: array<ref<AAJCustodyPart>>) -> Void {
@@ -303,6 +360,8 @@ public class AAJCustodySystem extends ScriptableSystem {
           entry.fingerprint = this.Fingerprint(items[i]);
           entry.originalStats = this.StatsFingerprint(items[i]);
           entry.statsRecorded = true;
+          entry.originalInHands = this.InHands(player, entry.item);
+          entry.originalGameplayStats = this.PlayerStats(player, items[i]);
           entry.itemName = items[i].GetName();
           this.RecordParts(entry, items[i]);
           entry.slot = equipment.GetSlotIndex(entry.item);
@@ -522,7 +581,15 @@ public class AAJCustodySystem extends ScriptableSystem {
         e.equippedAfterReturn = equipment.IsEquipped(player, e.item);
         // Final player-to-player comparison, not a latched unequip/vault warning.
         // Preserve legacy warnings where no independent baseline was recorded.
-        if e.statsRecorded { e.attributeWarning = NotEquals(e.returnedStats, e.originalStats); }
+        e.returnedInHands = this.InHands(player, e.item);
+        if IsDefined(e.originalGameplayStats) {
+          e.returnedGameplayStats = this.PlayerStats(player, data);
+          e.attributeWarning = NotEquals(e.originalGameplayStats.Differences(e.returnedGameplayStats), "");
+        } else if e.statsRecorded {
+          // Old saves have no player-facing baseline. Do not invent one or
+          // retroactively label a completed old warning as a verified match.
+          e.attributeWarning = NotEquals(e.returnedStats, e.originalStats);
+        }
         if e.partsRecorded { e.structureWarning = !this.SameParts(e, data); }
       }
       i += 1;

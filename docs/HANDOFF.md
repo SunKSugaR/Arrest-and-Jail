@@ -1,5 +1,14 @@
 # 新会话交接：财物暂管之后
 
+
+最新已部署 **0.6.0-preview.11**，先读 `CUSTODY-STATS-preview.11.md`。preview.10 已实测静默批量归还，serial=4 64 条全部归还、所有配件一致；仅 Ajax bare ItemLevel 10→0、Grad 0→10，两件最终均已装备。用户明确本次未改装。之前已承认中途改装仅适用于 preview.9 的瞄准镜差异，不能用于解释本轮。
+
+preview.11 新条目新增 player-context RPG 属性快照，以原版 ReinitializePlayerStats + GetStatValueByType 对比 Quality／ItemLevel／WasItemUpgraded／IsItemPlus／EffectiveTier；旧 bare 四项值仍全程记日志，持枪状态也新增记录。配件／主 ID／数量仍严格检查；旧账本没有新基线时保留旧比较，不伪造历史快照。尚不能把 bare 变化精确归因为某个原生缓存或其他模组，也不能用离线编译证明新属性校验已实机通过。
+
+2026-12-04 preview.11 已在用户正常退出后自动部署，22 文件哈希校验通过。备份 `backups/deploy-20261204-223549-968830`；运行包 SHA-256 `0ae315ad63c3409d604e7ffdcdfc7a9a228c5f34ffb6f82a0b2a4bd1c3146ce8`。73 项核心及其余 Lua 回归、12 项部署测试、REDscript 双配置及 30 个相关依赖脚本隔离编译通过。新的有效属性对比仍待用户新一轮收存／归还测试；不是已经证明两个旧警告都无害。
+
+以下保留上一版部署与实现记录。
+
 当前已部署 **0.6.0-preview.10**，先读 `CUSTODY-BATCH-preview.10.md`。工作区 `D:\WorkSpaces\Code\REDMod\Arrest and Jail`；游戏 `D:\SteamLibrary\steamapps\common\Cyberpunk 2077`；分支 `feat/inventory-custody`。本会话继续完成财物功能，不提前开始下一大功能。
 
 preview.9 已实际部署且被本次游戏加载。最新 serial=3：64 条收存、64 条归还、held=0、returnPending=0、phase=0、error=None，保护物品 30 条未收存。两条差异为 Ajax 的 ItemLevel 0→10、瞄准镜槽增加一件；Grad 卸下时 ItemLevel 10→0，配件不变。无法仅据日志归因其他模组或玩家操作。现场备份 `backups/preview9-review/`；其中 custody-error.txt 是 serial=2 的旧失败，不是本次新失败。
