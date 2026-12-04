@@ -4,7 +4,8 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 MOD = ROOT / 'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail'
-target = ROOT / 'dist/Arrest-and-Jail-0.6.0-preview.4.zip'
+from release import SOURCE_PACKAGE
+target = SOURCE_PACKAGE
 target.parent.mkdir(exist_ok=True)
 scripts = sorted((ROOT/'r6/scripts/ArrestAndJail').rglob('*.reds'))
 files = list(MOD.rglob('*.lua')) + scripts + [ROOT/'docs/RUNTIME-FIX-preview.4.md', ROOT/'docs/KNOCKDOWN-FIX-0.6.md', ROOT/'docs/POLICE-AI-0.6.md', ROOT/'docs/KNOCKDOWN-0.6.md', ROOT/'archive/pc/mod/arrest_and_jail_native_lab.archive.xl',

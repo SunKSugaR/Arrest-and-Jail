@@ -10,8 +10,10 @@ ROOT = Path(__file__).resolve().parents[1]
 GAME = Path('D:/SteamLibrary/steamapps/common/Cyberpunk 2077')
 WORK = ROOT/'build/installed-compat'
 parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--game', type=Path, default=GAME)
 parser.add_argument('--all',action='store_true',help='Also attempt unrelated installed scripts; may require the in-game SCC compiler.')
 args=parser.parse_args()
+GAME=args.game
 # A new staging directory per run avoids accidentally retaining retired scripts.
 import tempfile
 WORK.mkdir(parents=True, exist_ok=True)

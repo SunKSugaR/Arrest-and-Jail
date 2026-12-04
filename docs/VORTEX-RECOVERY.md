@@ -1,5 +1,7 @@
 # Vortex 部署恢复记录 — 2026-12-03
 
+后续流程变更（2026-12-04）：用户授权从下一次更新开始自动直接部署 AAJ，前提是先从 Vortex 移除 AAJ 并部署移除操作。新脚本只阻止 AAJ 的 Vortex 管理记录和硬链接，允许其他 Vortex 模组共存。历史恢复结论保留，详见 [新部署流程](AUTO-DEPLOY.md)。
+
 ## 查实的影响
 
 直接部署 v0.2.0 / v0.2.1 时，游戏内 AAJ 的 `init.lua`、`modules/core.lua`、`modules/game.lua` 是 Vortex 暂存文件的 NTFS 硬链接。写入游戏目标同时修改了 `D:/Vortex Mods/cyberpunk2077/Arrest-and-Jail-0.1.0/` 中的同一文件，导致 Vortex 显示 0.1.0 而实际执行新版代码。
