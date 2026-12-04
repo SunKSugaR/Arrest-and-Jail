@@ -18,6 +18,7 @@ for file in sorted(MOD.rglob('*.lua')):
 print('LuaJIT 2.1: all mod files parse', flush=True)
 lua.execute((ROOT / 'tests/settings_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/core_spec.lua').read_text(encoding='utf-8'))
+lua.execute((ROOT / 'tests/custody_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/police_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/arrest_trace_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/adapter_spec.lua').read_text(encoding='utf-8'))

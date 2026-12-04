@@ -16,9 +16,12 @@ local function config()return dofile(MOD_PATH..'/config.lua')end
 local c=config(); local s=Settings.new(c)
 assert(c.finePerStar==1000 and not s.native)
 GetMod=function()return nil end;s:registerNative();assert(not s.native)
-local fine, seconds, distance=Settings.options[2],Settings.options[3],Settings.options[5]
-local automatic=Settings.options[1]
-local police=Settings.options[6]
+local options={};for _,option in ipairs(Settings.options) do options[option.key]=option end
+local fine, seconds, distance=options.finePerStar,options.secondsPerStar,options.officerDistance
+local automatic=options.knockdownArrest
+local police=options.policeControlAI
+assert(c.custodyEnabled==false)
+assert(s:set(options.custodyEnabled,true) and c.custodyEnabled and saved.custodyEnabled)
 assert(c.policeControlAI==false)
 assert(s:set(police,true) and c.policeControlAI and saved.policeControlAI)
 assert(not s:set(police,'true'))

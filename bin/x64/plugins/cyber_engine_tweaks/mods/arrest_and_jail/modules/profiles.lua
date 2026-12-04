@@ -27,7 +27,7 @@ function Profiles.resolve(config, stars)
     local f,s = found.fineScale or 1, found.sentenceScale or 1
     if type(f)~='number' or type(s)~='number' or f~=f or s~=s or f<0 or s<=0 or f>100 or s>100 then return nil, '刑期或罚款倍率无效。' end
     return {schema=2, profileId=found.id, facilityId=found.facility,
-        custodyPolicy=found.custody, restraintPolicy=found.restraint, stars=stars,
+        custodyPolicy=config.custodyEnabled and 1 or found.custody, restraintPolicy=found.restraint, stars=stars,
         fine=math.floor(stars*config.finePerStar*f),
         sentenceSeconds=math.floor(stars*config.secondsPerStar*s),
         sentenceHours=math.floor(stars*config.gameHoursPerStar*s)}

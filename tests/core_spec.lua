@@ -399,4 +399,66 @@ test('warning surrender uses verified nearby officer without requiring crosshair
     function a:warningOfficerNearby() return true end
     c:surrender();eq(a.state.phase,3);eq(a.wanted,0);eq(a.charges,0)
 end)
+local function custodyFixture()
+    local c,a=fixture()
+    c.config=copy(config);c.config.custodyEnabled=true
+    local v={held=false,storeResult=0,returnReady=false,aborted=0,stores=0,returns=0}
+    function v:pending()return self.held end
+    function v:store()self.stores=self.stores+1;self.held=true;return self.storeResult,'custody pending' end
+    function v:abort()self.aborted=self.aborted+1 end
+    function v:restore()self.returns=self.returns+1;if self.returnReady then self.held=false end;return self.returnReady,'return pending' end
+    function v:notice(t)self.noticeText=t end
+    a.custody=v
+    return c,a,v
+end
+test('custody collection delays fine and sentence until inventory confirmed',function()
+    local c,a,v=custodyFixture();book(c)
+    eq(a.state.phase,0);eq(a.charges,0);eq(v.stores,1)
+    v.storeResult=1;c:update(.25)
+    eq(a.state.phase,1);eq(a.state.custodyPolicy,1);eq(a.charges,1)
+end)
+test('custody policy is fixed at acceptance despite settings changing',function()
+    local c,a,v=custodyFixture();c:surrender();c.config.custodyEnabled=false
+    c:update(.25);c:update(.25);eq(v.stores,1);eq(a.charges,0)
+end)
+test('custody store failure rolls back without charge and blocks new arrest',function()
+    local c,a,v=custodyFixture();v.storeResult=-1;book(c)
+    eq(a.state.phase,0);eq(a.location.x,0);eq(a.charges,0);eq(v.aborted,1)
+    c:surrender();eq(c.pending,nil)
+end)
+test('charge failure after custody requests return',function()
+    local c,a,v=custodyFixture();v.storeResult=1;a.failCharge=true;book(c)
+    eq(v.aborted,1);eq(a.state.phase,0);eq(a.location.x,0)
+end)
+test('fact failure after custody restores cash and retains recoverable ledger',function()
+    local c,a,v=custodyFixture();v.storeResult=1;a.failSave=true
+    local ok=pcall(function()book(c)end);eq(ok,false)
+    eq(a.cash,5000);eq(a.state.phase,0);eq(v.held,true);eq(v.aborted,1)
+end)
+test('release waits for original items even if option is disabled',function()
+    local c,a,v=custodyFixture();v.storeResult=1;book(c);c.config.custodyEnabled=false
+    c:startRelease(true);c:update(.25)
+    eq(a.state.phase,2);eq(v.returns,1)
+    v.returnReady=true;c:update(.25);eq(a.state.phase,0);eq(v.held,false)
+    c:update(.25);eq(v.returns,2);eq(a.charges,1)
+end)
+test('release reload continues outstanding return once',function()
+    local c,a,v=custodyFixture();v.storeResult=1;book(c);c:startRelease(true);c:reset()
+    c:update(.25);c:update(.25);eq(a.state.phase,2)
+    v.returnReady=true;c:update(.25);eq(a.state.phase,0);eq(a.charges,1)
+end)
+test('old sentence does not retroactively collect items',function()
+    local c,a,v=custodyFixture();c.config.custodyEnabled=false;book(c)
+    c.config.custodyEnabled=true;c:update(.25);eq(v.stores,0)
+    c:startRelease(true);c:update(.25);eq(v.returns,0);eq(a.state.phase,0)
+end)
+test('enabled custody without module refuses admission before charging',function()
+    local c,a=custodyFixture();a.custody=nil;book(c)
+    eq(a.state.phase,0);eq(a.charges,0);eq(a.location.x,0)
+end)
+test('direct free admission also uses custody without charging',function()
+    local c,a,v=custodyFixture();a.wanted=0;c:directJail();c:update(.25)
+    eq(v.stores,1);eq(a.charges,0);v.storeResult=1;c:update(.25)
+    eq(a.state.phase,1);eq(a.state.custodyPolicy,1);eq(a.charges,0)
+end)
 print(('Core: %d tests passed'):format(count))

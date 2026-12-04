@@ -1,5 +1,6 @@
 -- Native Settings / CET persist overrides for exposed fields in settings.json.
 return {
+    custodyEnabled = false, -- Explicit test-save opt-in until native persistence is verified.
     finePerStar = 1000,
     secondsPerStar = 60,       -- Active, unpaused real seconds.
     gameHoursPerStar = 6,     -- Minimum world time served, including when skipped.

@@ -40,10 +40,18 @@ for part in ('cell_static','cell_door'):
     assert len(collision['colliders'])==(12 if part=='cell_static' else 1)
     assert collision['filterData']['Data']['preset']['$value']=='World Static'
     summary[part]={'submeshes':count,'colliders':len(collision['colliders']),'bounds':root['boundingBox']}
+vault=json.loads((OUT/'custody_vault.ent.json').read_text(encoding='utf-8-sig'))['Data']['RootChunk']
+chunks=vault['compiledData']['Data']['Chunks']
+assert len(chunks)==2 and chunks[0]['$type']=='gameObject'
+assert chunks[1]['$type']=='gameInventory' and chunks[1]['saveInventory']==1
+assert chunks[1]['noInitialization']==1
+assert chunks[1]['inventoryTag']=='None', 'Custody must never share the player stash'
+assert not vault['includes'] and not vault['appearances']
+summary['custody_vault']={'saveInventory':True,'interactive':False,'runtime_persistence_verified':False}
 archive=WORK/'packed/archive.archive'
 listing=run('archive',archive,'--list')
 paths=[p for p in listing.splitlines() if p.startswith('arrest_jail\\')]
-assert len(paths)==15 and len(set(paths))==15
+assert len(paths)==16 and len(set(paths))==16
 extracted=WORK/'unpack_check'
 extracted.mkdir(exist_ok=True)
 run('unbundle',archive,'-o',extracted)
@@ -51,7 +59,7 @@ for name in paths:
     rel=Path(name.replace('\\','/'))
     assert (COOKED/rel).read_bytes()==(extracted/rel).read_bytes(),name
 report={'status':'passed','checks':'CR2W round-trip, mesh buffers, materials, entity colliders, archive extraction byte comparison',
-        'resources':summary,'archive_file_count':15,'sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),
+        'resources':summary,'archive_file_count':16,'sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),
         'in_game_collision_and_visuals':'not yet tested'}
 (WORK/'validation.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
 print(json.dumps(report,indent=2))

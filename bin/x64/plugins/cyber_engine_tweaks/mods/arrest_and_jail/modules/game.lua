@@ -3,7 +3,7 @@ local Adapter = {}
 Adapter.__index = Adapter
 local PREFIX = 'arrest_jail_v1_'
 local fields = {'remaining', 'releaseTime', 'stars', 'fine', 'paid', 'emergency', 'prisonMode',
-    'schema','profileId','facilityId','custodyPolicy','restraintPolicy','sentenceSeconds','sentenceHours','automatic'}
+    'schema','profileId','facilityId','custodyPolicy','restraintPolicy','sentenceSeconds','sentenceHours','automatic','testFree'}
 local Layout = require('modules/layout')
 
 local function round(n)
@@ -78,7 +78,7 @@ function Adapter:writeState(state)
 end
 
 function Adapter:saveArrest(p)
-    local s={phase=3,stars=p.stars,jail=p.jail,release=p.release,origin=p.origin,automatic=p.automatic and 1 or 0}
+    local s={phase=3,stars=p.stars,jail=p.jail,release=p.release,origin=p.origin,automatic=p.automatic and 1 or 0,testFree=p.testFree and 1 or 0}
     for k,v in pairs(p.policy) do s[k]=v end
     if p.prison then
         s.prisonMode=1
@@ -89,11 +89,11 @@ end
 
 function Adapter:restoreArrest(s)
     local Core=require('modules/core')
-    if s.schema~=2 or s.profileId<1 or s.facilityId~=1 or s.custodyPolicy~=0 or s.restraintPolicy~=0
+    if s.schema~=2 or s.profileId<1 or s.facilityId~=1 or (s.custodyPolicy~=0 and s.custodyPolicy~=1) or s.restraintPolicy~=0
         or s.stars<1 or s.stars>5 or s.fine<0 or s.sentenceSeconds<=0 or s.sentenceHours<0
         or not Core.validPosition(s.jail) or not Core.validPosition(s.release) or not Core.validPosition(s.origin) then return nil end
     local p={kind='police',elapsed=0,stars=s.stars,jail=s.jail,release=s.release,origin=s.origin,
-        automatic=s.automatic==1,policy={}}
+        automatic=s.automatic==1,testFree=s.testFree==1,policy={}}
     for _,k in ipairs({'schema','profileId','facilityId','custodyPolicy','restraintPolicy','fine','sentenceSeconds','sentenceHours'}) do p.policy[k]=s[k] end
     if s.prisonMode==1 then
         if not Core.validPosition(s.roomOrigin) or not Core.validPosition(s.bed) or not Core.validPosition(s.gate) then return nil end
@@ -107,6 +107,9 @@ function Adapter:arrestBridge()
 end
 
 function Adapter:player() return Game.GetPlayer() end
+function Adapter:custodyBridge()
+    return Game.GetScriptableSystemsContainer():Get(CName.new('AAJCustodySystem'))
+end
 function Adapter:policeBridge()
     return Game.GetScriptableServiceContainer():GetService(CName.new('AAJPoliceAI'))
 end

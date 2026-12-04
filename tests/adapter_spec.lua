@@ -48,6 +48,9 @@ eq(restored.policy.fine,2000);eq(restored.policy.profileId,1);eq(restored.stars,
 eq(restored.origin.z,30);eq(restored.prison.roomOrigin.x,state.jail.x);eq(restored.automatic,true)
 local invalid=a:readState();invalid.facilityId=3;eq(a:restoreArrest(invalid),nil)
 invalid=a:readState();invalid.origin=nil;eq(a:restoreArrest(invalid),nil)
+arrest.policy.custodyPolicy=1;arrest.testFree=true;a:saveArrest(arrest)
+restored=a:restoreArrest(a:readState());eq(restored.policy.custodyPolicy,1);eq(restored.testFree,true)
+invalid=a:readState();invalid.custodyPolicy=99;eq(a:restoreArrest(invalid),nil)
 a:clearState();eq(a:readState().phase,0)
 print('Adapter: accepted arrest fact snapshot, recovery and invalid-data rejection passed')
 
@@ -131,6 +134,9 @@ a:teleport({x=-10,y=20,z=5,yaw=-95})
 print('Adapter: gameplay gates and officer line-of-sight/distance contracts passed')
 
 local callbacks, hotkeys, observers={},{},{}
+Game.GetScriptableSystemsContainer=function()return{Get=function(_,name)
+    eq(name,'AAJCustodySystem');return nil
+end}end
 Game.GetScriptableServiceContainer=function() return {GetService=function(_,name)
     assert(name~='AAJHudService','Retired custom HUD must not be accessed')
     if name=='AAJArrestBridge' then return arrestBridge end

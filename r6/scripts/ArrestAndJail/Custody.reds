@@ -1,0 +1,319 @@
+public class AAJCustodyProtected extends IScriptable {
+  public persistent let item: ItemID;
+  public persistent let reason: CName;
+}
+
+// Save-local ledger. Never reconstruct items or use the player's shared stash.
+public class AAJCustodyEntry extends IScriptable {
+  public persistent let item: ItemID;
+  public persistent let quantity: Int32;
+  public persistent let playerBefore: Int32;
+  public persistent let vaultBefore: Int32;
+  // 0 untouched, 1 deposit intent, 2 held, 3 return intent, 4 returned, 5 never moved.
+  public persistent let state: Int32;
+  public persistent let fingerprint: CName;
+  public persistent let slot: Int32;
+  public persistent let area: gamedataEquipmentArea;
+  public persistent let unequipRequested: Bool;
+  public persistent let equipRestored: Bool;
+  public persistent let observedPlayer: Int32;
+  public persistent let observedVault: Int32;
+}
+
+public class AAJCustodySystem extends ScriptableSystem {
+  private persistent let schema: Int32;
+  private persistent let serial: Int32;
+  private persistent let vaultID: EntityID;
+  private persistent let ownerID: EntityID;
+  private persistent let entries: array<ref<AAJCustodyEntry>>;
+  // 0 idle, 1 collecting, 2 held, 3 returning. Errors never erase ownership.
+  private persistent let phase: Int32;
+  private persistent let problem: CName;
+  private persistent let protectedItems: array<ref<AAJCustodyProtected>>;
+  private let waitTicks: Int32;
+
+  public final func Phase() -> Int32 { return this.phase; }
+  public final func Problem() -> String { return NameToString(this.problem); }
+  public final func Pending() -> Bool { return this.phase != 0; }
+  public final func Summary() -> String {
+    let held = 0;
+    let returned = 0;
+    let i = 0;
+    while i < ArraySize(this.entries) {
+      if this.entries[i].state == 2 { held += 1; }
+      if this.entries[i].state == 4 { returned += 1; }
+      i += 1;
+    }
+    return s"custody schema=\(this.schema) serial=\(this.serial) phase=\(this.phase) entries=\(ArraySize(this.entries)) held=\(held) returned=\(returned) protected=\(ArraySize(this.protectedItems)) error=\(this.problem)";
+  }
+  public final func Audit() -> array<String> {
+    let result: array<String>;
+    let i = 0;
+    while i < ArraySize(this.entries) {
+      let e = this.entries[i];
+      ArrayPush(result, s"item=\(e.item) quantity=\(e.quantity) state=\(e.state) slot=\(e.slot) beforePlayer=\(e.playerBefore) beforeVault=\(e.vaultBefore) observedPlayer=\(e.observedPlayer) observedVault=\(e.observedVault) fingerprint=\(e.fingerprint)");
+      i += 1;
+    }
+    i = 0;
+    while i < ArraySize(this.protectedItems) {
+      let p = this.protectedItems[i];
+      ArrayPush(result, s"protected=\(p.item) reason=\(p.reason)");
+      i += 1;
+    }
+    return result;
+  }
+
+  private final func Fail(reason: String) -> Int32 {
+    this.problem = StringToName(reason);
+    return -1;
+  }
+
+  private final func Vault(player: ref<GameObject>, create: Bool) -> ref<GameObject> {
+    let system = GameInstance.GetDynamicEntitySystem();
+    if !system.IsReady() || !system.IsRestored() { return null; }
+    if !EntityID.IsDefined(this.vaultID) {
+      if !create || this.phase != 0 { return null; }
+      // An unexplained existing vault is not adopted or destroyed.
+      let tagged = system.GetTaggedIDs(n"aaj_custody_vault_v1");
+      if ArraySize(tagged) > 0 {
+        this.Fail("unowned_vault_requires_recovery");
+        return null;
+      }
+      let spec = new DynamicEntitySpec();
+      spec.templatePath = r"arrest_jail\\cell\\custody_vault.ent";
+      spec.position = player.GetWorldPosition();
+      spec.position.Z -= 30.0;
+      spec.orientation = player.GetWorldOrientation();
+      spec.persistState = true;
+      spec.persistSpawn = true;
+      spec.alwaysSpawned = true;
+      spec.spawnInView = true;
+      spec.active = true;
+      ArrayPush(spec.tags, n"aaj_custody_vault_v1");
+      this.vaultID = system.CreateEntity(spec);
+      // Creation/registration may complete on the following engine tick.
+      return null;
+    }
+    // Never respawn an absent container: it may still own the original items.
+    if !system.IsManaged(this.vaultID) || !system.IsTagged(this.vaultID, n"aaj_custody_vault_v1") {
+      this.Fail("persistent_vault_missing_no_replacement_created");
+      return null;
+    }
+    let vault = system.GetEntity(this.vaultID) as GameObject;
+    if !IsDefined(vault) || !vault.IsAttached() || !system.IsSpawned(this.vaultID) { return null; }
+    return vault;
+  }
+
+  private final func Fingerprint(data: wref<gameItemData>) -> CName {
+    let parts: array<InnerItemData>;
+    if !IsDefined(data) { return n"missing"; }
+    let result = s"\(data.GetID())|\(data.GetBareStatValueByType(gamedataStatType.Quality))|\(data.GetBareStatValueByType(gamedataStatType.ItemLevel))|\(data.GetBareStatValueByType(gamedataStatType.WasItemUpgraded))|\(data.GetBareStatValueByType(gamedataStatType.IsItemPlus))";
+    data.GetItemParts(parts);
+    let i = 0;
+    while i < ArraySize(parts) {
+      result += s"|\(InnerItemData.GetSlotID(parts[i])):\(InnerItemData.GetItemID(parts[i]))";
+      i += 1;
+    }
+    return StringToName(result);
+  }
+
+  private final func Protection(player: ref<GameObject>, data: wref<gameItemData>) -> String {
+    let id = data.GetID();
+    let category = RPGManager.GetItemCategory(id);
+    let kind = data.GetItemType();
+    if ItemID.GetTDBID(id) == ItemID.GetTDBID(MarketSystem.Money()) { return "money"; }
+    if data.HasTag(n"Quest") || data.HasTag(n"UnequipBlocked") || data.HasTag(n"QuestItem") { return "quest_or_locked"; }
+    if Equals(category, gamedataItemCategory.Cyberware) || data.HasTag(n"Cyberware") || data.HasTag(n"CyberwareWeapon") || data.HasTag(n"Fists") || data.HasTag(n"BaseFists") { return "cyberware_or_body"; }
+    if Equals(EquipmentSystem.GetEquipAreaType(id), gamedataEquipmentArea.ArmsCW)
+      || Equals(EquipmentSystem.GetEquipAreaType(id), gamedataEquipmentArea.BaseFists)
+      || Equals(kind, gamedataItemType.Wea_Fists) { return "arms_cyberware_or_fists"; }
+    // Keep worn clothing until prison clothing / EquipmentEx restoration is available.
+    if EquipmentSystem.GetInstance(player).IsEquipped(player, id) && NotEquals(category, gamedataItemCategory.Weapon) { return "equipped_nonweapon"; }
+    if EquipmentSystem.GetInstance(player).IsItemInHotkey(player, id) { return "assigned_hotkey"; }
+    if Equals(category, gamedataItemCategory.Weapon) || Equals(category, gamedataItemCategory.Clothing)
+      || Equals(category, gamedataItemCategory.Consumable) || Equals(category, gamedataItemCategory.Gadget)
+      || Equals(category, gamedataItemCategory.Part) || Equals(category, gamedataItemCategory.WeaponMod) || Equals(kind, gamedataItemType.Gen_CraftingMaterial)
+      || Equals(kind, gamedataItemType.Gen_Junk) || Equals(kind, gamedataItemType.Gen_Jewellery)
+      || Equals(kind, gamedataItemType.Con_Ammo) { return ""; }
+    return "unsupported_category";
+  }
+
+  public final func Store(player: ref<GameObject>) -> Int32 {
+    let items: array<wref<gameItemData>>;
+    let emptyItems: array<wref<gameItemData>>;
+    if !IsDefined(player) { return 0; }
+    if this.phase != 0 && this.schema != 1 { return this.Fail("unsupported_ledger_schema"); }
+    if NotEquals(this.problem, n"") { return -1; }
+    if this.phase == 3 { return this.Fail("return_in_progress"); }
+    if this.phase != 0 && this.ownerID != player.GetEntityID() { return this.Fail("owner_mismatch"); }
+    let vault = this.Vault(player, true);
+    if !IsDefined(vault) {
+      this.waitTicks += 1;
+      if this.waitTicks > 80 { return this.Fail("vault_not_ready"); }
+      return 0;
+    }
+    let ts = GameInstance.GetTransactionSystem(player.GetGame());
+    if this.phase == 0 {
+      if !ts.GetItemList(vault, emptyItems) || ArraySize(emptyItems) != 0 { return this.Fail("vault_not_empty_or_unavailable"); }
+      if !ts.GetItemList(player, items) { return this.Fail("player_inventory_unavailable"); }
+      ArrayClear(this.entries);
+      ArrayClear(this.protectedItems);
+      let equipment = EquipmentSystem.GetInstance(player).GetPlayerData(player);
+      if !IsDefined(equipment) { return this.Fail("equipment_not_ready"); }
+      let i = 0;
+      while i < ArraySize(items) {
+        let reason = this.Protection(player, items[i]);
+        if Equals(reason, "") {
+          let entry = new AAJCustodyEntry();
+          entry.item = items[i].GetID();
+          entry.quantity = ts.GetItemQuantity(player, entry.item);
+          entry.playerBefore = entry.quantity;
+          entry.vaultBefore = 0;
+          entry.fingerprint = this.Fingerprint(items[i]);
+          entry.slot = equipment.GetSlotIndex(entry.item);
+          entry.area = EquipmentSystem.GetEquipAreaType(entry.item);
+          if entry.quantity > 0 { ArrayPush(this.entries, entry); }
+        } else {
+          let excluded = new AAJCustodyProtected();
+          excluded.item = items[i].GetID();
+          excluded.reason = StringToName(reason);
+          ArrayPush(this.protectedItems, excluded);
+        }
+        i += 1;
+      }
+      this.schema = 1;
+      this.serial += 1;
+      this.ownerID = player.GetEntityID();
+      this.phase = 1;
+      this.waitTicks = 0;
+    }
+    // One item per step; the caller bounds the batch. Reconcile saved intent first.
+    let i = 0;
+    while i < ArraySize(this.entries) {
+      let e = this.entries[i];
+      if e.state < 2 {
+        if ts.GetItemQuantity(player, e.item) == e.playerBefore && ts.GetItemQuantity(vault, e.item) == e.vaultBefore {
+          let current = ts.GetItemData(player, e.item);
+          if !IsDefined(current) || NotEquals(this.Protection(player, current), "") {
+            return this.Fail("item_became_protected");
+          }
+        }
+        let equipment = EquipmentSystem.GetInstance(player);
+        if equipment.IsEquipped(player, e.item) {
+          if !e.unequipRequested {
+            let request = new UnequipRequest();
+            request.owner = player;
+            request.areaType = e.area;
+            request.slotIndex = e.slot;
+            request.force = false;
+            equipment.QueueRequest(request);
+            e.unequipRequested = true;
+            this.waitTicks = 0;
+          }
+          this.waitTicks += 1;
+          if this.waitTicks > 40 { return this.Fail("unequip_timeout"); }
+          return 0;
+        }
+        this.waitTicks = 0;
+        if e.state == 0 { e.state = 1; }
+        return this.Move(player, vault, e, false);
+      }
+      if e.state != 2 || ts.GetItemQuantity(vault, e.item) != e.quantity
+        || NotEquals(this.Fingerprint(ts.GetItemData(vault, e.item)), e.fingerprint) { return this.Fail("held_item_verification_failed"); }
+      i += 1;
+    }
+    this.phase = 2;
+    return 1;
+  }
+
+  private final func Move(player: ref<GameObject>, vault: ref<GameObject>, e: ref<AAJCustodyEntry>, returning: Bool) -> Int32 {
+    let ts = GameInstance.GetTransactionSystem(player.GetGame());
+    let pq = ts.GetItemQuantity(player, e.item);
+    let vq = ts.GetItemQuantity(vault, e.item);
+    let expectedP = returning ? e.playerBefore + e.quantity : e.playerBefore - e.quantity;
+    let expectedV = returning ? e.vaultBefore - e.quantity : e.vaultBefore + e.quantity;
+    if pq == e.playerBefore && vq == e.vaultBefore {
+      let source = returning ? vault : player;
+      let target = returning ? player : vault;
+      if NotEquals(this.Fingerprint(ts.GetItemData(source, e.item)), e.fingerprint) { return this.Fail("source_fingerprint_mismatch"); }
+      // No force, no new dynamic tags; the complete ItemID moves with its parts.
+      ts.TransferItem(source, target, e.item, e.quantity);
+      pq = ts.GetItemQuantity(player, e.item);
+      vq = ts.GetItemQuantity(vault, e.item);
+    }
+    e.observedPlayer = pq;
+    e.observedVault = vq;
+    if pq != expectedP || vq != expectedV { return this.Fail("transfer_quantity_mismatch"); }
+    // Persist actual ownership even if the subsequent attribute check fails.
+    e.state = returning ? 4 : 2;
+    let target = returning ? player : vault;
+    if NotEquals(this.Fingerprint(ts.GetItemData(target, e.item)), e.fingerprint) { return this.Fail("target_fingerprint_mismatch"); }
+    return 2; // Progress; caller may perform another bounded step this tick.
+  }
+
+  public final func BeginReturn() -> Void {
+    if this.phase != 0 { this.phase = 3; }
+    this.problem = n"";
+    this.waitTicks = 0;
+  }
+
+  public final func Return(player: ref<GameObject>) -> Int32 {
+    let items: array<wref<gameItemData>>;
+    if this.phase == 0 { return 1; }
+    if this.schema != 1 { return this.Fail("unsupported_ledger_schema"); }
+    if NotEquals(this.problem, n"") { return -1; }
+    if this.phase != 3 { return this.Fail("return_not_requested"); }
+    if this.ownerID != player.GetEntityID() { return this.Fail("owner_mismatch"); }
+    let vault = this.Vault(player, false);
+    if !IsDefined(vault) { return 0; }
+    let ts = GameInstance.GetTransactionSystem(player.GetGame());
+    let i = 0;
+    while i < ArraySize(this.entries) {
+      let e = this.entries[i];
+      if e.state == 1 {
+        // Reconcile a saved deposit intent; never complete a fresh deposit on rollback.
+        let pq = ts.GetItemQuantity(player, e.item);
+        let vq = ts.GetItemQuantity(vault, e.item);
+        if pq == e.playerBefore && vq == e.vaultBefore { e.state = 5; }
+        else if pq == e.playerBefore - e.quantity && vq == e.vaultBefore + e.quantity { e.state = 2; }
+        else { return this.Fail("deposit_intent_ambiguous"); }
+      }
+      if e.state == 0 { e.state = 5; }
+      if e.state == 2 {
+        if ts.GetItemQuantity(vault, e.item) != e.quantity { return this.Fail("return_inventory_mismatch"); }
+        e.playerBefore = ts.GetItemQuantity(player, e.item);
+        e.vaultBefore = e.quantity;
+        e.state = 3;
+      }
+      if e.state == 3 { return this.Move(player, vault, e, true); }
+      if e.state == 4 && NotEquals(this.Fingerprint(ts.GetItemData(player, e.item)), e.fingerprint) {
+        return this.Fail("returned_item_fingerprint_mismatch");
+      }
+      i += 1;
+    }
+    if !ts.GetItemList(vault, items) || ArraySize(items) != 0 { return this.Fail("unexpected_vault_contents"); }
+    // Inventory return is authoritative; equipment restoration is best effort only.
+    let equipment = EquipmentSystem.GetInstance(player);
+    i = 0;
+    while i < ArraySize(this.entries) {
+      let e = this.entries[i];
+      if e.slot >= 0 && e.unequipRequested && !e.equipRestored && ts.HasItem(player, e.item) {
+        e.equipRestored = true;
+        if !ItemID.IsValid(equipment.GetItemInEquipSlot(player, e.area, e.slot))
+          && equipment.IsEquippable(player, ts.GetItemData(player, e.item)) {
+          let request = new EquipRequest();
+          request.owner = player;
+          request.itemID = e.item;
+          request.slotIndex = e.slot;
+          request.addToInventory = false;
+          equipment.QueueRequest(request);
+        }
+      }
+      i += 1;
+    }
+    this.phase = 0;
+    this.problem = n"";
+    // Keep the completed audit until the next transaction; phase=0 prevents re-return.
+    return 1;
+  }
+}

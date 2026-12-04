@@ -5,6 +5,7 @@ local Sleep = require('modules/native_sleep')
 local Settings = require('modules/settings')
 local Police = require('modules/police')
 local Trace = require('modules/arrest_trace')
+local Custody = require('modules/custody')
 local config = require('config')
 local api, core, sleep, settings
 local overlay, accumulator, fault = false, 0, nil
@@ -28,6 +29,7 @@ end
 local function reset()
     accumulator,fault=0,nil
     if core then core:reset() end
+    if api and api.custody then api.custody.lastNotice=nil end
     if api and api.police then api.police:reset(true) end
     if api and api.prison then api.prison:reset() end
     if sleep then sleep.wait=0 end
@@ -35,6 +37,7 @@ end
 
 local function emergency()
     if sleep:active() then sleep:abort()
+    elseif api.custody and api:readState().phase==0 and api.custody:pending() then api.custody:retry()
     elseif api:readState().phase==0 and not core.pending and api.prison then api.prison:returnFromPreview()
     else core:startRelease(true) end
 end
@@ -42,6 +45,7 @@ end
 registerForEvent('onInit',function()
     settings=Settings.new(config)
     api=Adapter.new(); api.nativePrison=true
+    api.custody=Custody.new(api)
     api.police=Police.new(api,config)
     core=Core.new(api,config)
     api.trace=Trace.new(api,core,config)
@@ -58,7 +62,7 @@ registerForEvent('onInit',function()
         if api.loading then reset() end
     end)
     Observe('QuestTrackerGameController','OnInitialize',function() api.loading=false end)
-    print('[Arrest and Jail] v0.6.0-preview.6 loaded. Arrest retries, stable warning pause and prison recovery.')
+    print('[Arrest and Jail] v0.6.0-preview.7 loaded. Save-local inventory custody and verified return workflow (opt-in).')
 end)
 
 registerHotkey('arrest_jail_surrender','Arrest and Jail: Surrender (1-2 stars)',function()
@@ -114,6 +118,8 @@ registerForEvent('onUpdate',function(dt)
             local elapsed=accumulator;accumulator=0
             stage='state_read'
             local state=api:readState()
+            stage='custody_recovery'
+            api.custody:update(state)
             api.booking=core.pending and core.pending.prison~=nil and core.pending.kind~='release' or false
             stage='prison_update'
             if api.prison and (api.prison:configured() or state.prisonMode==1) then api.prison:update(elapsed,state) end
@@ -134,7 +140,7 @@ registerForEvent('onDraw',function()
     safe(function()
         local player=Game.GetPlayer()
         if not player or not player:IsAttached() then return end
-local expanded=ImGui.Begin('Arrest and Jail | 0.6.0-preview.6')
+local expanded=ImGui.Begin('Arrest and Jail | 0.6.0-preview.7')
         safe(function()
             if not expanded then return end
             local state=api:readState()
@@ -148,6 +154,9 @@ local expanded=ImGui.Begin('Arrest and Jail | 0.6.0-preview.6')
             if ImGui.CollapsingHeader('牢房与维护') then
                 ImGui.Text(('近战控制：%s | 倒地逮捕：%s'):format(config.policeControlAI and '开' or '关',config.knockdownArrest and '开' or '关'))
                 if core.arrestStatus then ImGui.TextWrapped('最近逮捕检查：'..core.arrestStatus) end
+                ImGui.TextWrapped(api.custody:status())
+                if ImGui.Button('重试归还暂管财物') then api.custody:retry() end
+                if ImGui.Button('导出财物诊断') then api.custody:export() end
                 ImGui.TextWrapped('床和门使用游戏原版交互。放置需要前方 8×8 米平坦空地。')
                 if api.prison then
                     ImGui.Text('床门就绪：'..tostring(api.prison.ready))

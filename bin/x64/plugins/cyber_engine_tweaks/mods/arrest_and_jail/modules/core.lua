@@ -39,6 +39,7 @@ function Core:surrender(automatic)
     if self.pending or self.api:readState().phase ~= 0 then
         return self:message('已有逮捕或服刑流程。')
     end
+    if self.api.custody and self.api.custody:pending() then return self:message('上次暂管财物尚未归还，暂不接受新收监。') end
     local allowed, reason = self.api:canAct()
     if not allowed then return self:message(reason) end
     local stars = self.api:stars()
@@ -87,6 +88,7 @@ function Core:pollArrest()
 end
 
 function Core:cancelArrest()
+    if self.api.custody then self.api.custody:abort() end
     if self.api:readState().phase==3 then self.api:clearState() end
     self.pending=nil
 end
@@ -96,6 +98,7 @@ function Core:directJail()
     if self.pending or self.api:readState().phase ~= 0 then
         return self:message('已有逮捕或服刑流程，不能重复测试入狱。')
     end
+    if self.api.custody and self.api.custody:pending() then return self:message('请先领回上次暂管财物。') end
     local allowed, reason = self.api:canAct()
     if not allowed then return self:message(reason) end
     local jail, release, prison = self.api:locations()
@@ -104,7 +107,9 @@ function Core:directJail()
     if prison and not self.api:prisonReady() then return self:message('牢房实体尚未就绪。') end
     local origin = self.api:position()
     self.pending = {kind='police', elapsed=0, stars=1, jail=jail,
-        origin=origin, release=release or origin, prison=prison, testFree=true}
+        origin=origin, release=release or origin, prison=prison, testFree=true,
+        policy=assert(Profiles.resolve(self.config,1))}
+    if self.api.saveArrest then self.api:saveArrest(self.pending) end
     -- No officer or heat requirement; outstanding pursuit must still end before transfer.
     if self.api:stars() == 0 then
         self.pending.kind = 'booking'
@@ -128,9 +133,10 @@ function Core:startRelease(emergency)
                 and not (self.api.isKnockedDown and self.api:isKnockedDown()) then self.api:teleport(accepted.origin) end
         end
         self:cancelArrest()
-        return self:message('已取消待转移逮捕；未扣款、未收存财物。')
+        return self:message('已取消待转移逮捕；未扣款。若有暂管财物，将继续办理归还。')
     end
     if state.phase == 0 then
+        if emergency and self.api.custody and self.api.custody:pending() then return self.api.custody:retry() end
         if emergency and self.pending and self.pending.origin then
             self.api:teleport(self.pending.origin)
             self.pending = nil
@@ -155,6 +161,7 @@ function Core:startRelease(emergency)
     state.phase = 2
     state.emergency = emergency and 1 or state.emergency
     self.api:writeState(state)
+    if emergency and self.api.custody then self.api.custody:abort() end
     if state.prisonMode == 1 and not emergency then
         self.api:openPrisonDoor()
         self:message(self.api.nativePrison and '牢门已解锁，请使用原版交互开门，再走到门外走廊。' or '牢门已打开，请走到门外走廊完成释放。')
@@ -209,6 +216,18 @@ end
 
 function Core:finishBooking(p)
     local policy = p.policy or assert(Profiles.resolve(self.config,p.stars))
+    if policy.custodyPolicy==1 then
+        if not self.api.custody then
+            self.api:teleport(p.origin);self:cancelArrest()
+            return self:message('财物保管模块不可用，未扣款、未开始刑期。')
+        end
+        local result,message=self.api.custody:store()
+        if result<0 then
+            self.api:teleport(p.origin);self:cancelArrest()
+            return self:message(message)
+        end
+        if result==0 then self.api.custody:notice(message);return end
+    end
     local fine = p.testFree and 0 or policy.fine
     local paid = p.testFree and 0 or math.min(fine, self.api:money())
     local oldDebt = self.api:debt()
@@ -238,6 +257,7 @@ function Core:finishBooking(p)
     if not ok then
         if not p.testFree then self.api:setDebt(oldDebt) end
         if paid > 0 then self.api:giveMoney(paid) end
+        if self.api.custody then self.api.custody:abort() end
         self.api:clearState()
         self.api:teleport(p.origin)
         self.pending = nil
@@ -308,6 +328,11 @@ function Core:update(dt)
                 if state.emergency ~= 1 then
                     -- Absolute target prevents adding the sentence again after reload/failure.
                     self.api:advanceTimeTo(state.releaseTime)
+                end
+                if state.custodyPolicy==1 or (self.api.custody and self.api.custody:pending()) then
+                    if not self.api.custody then return self:message('财物保管模块未加载，保留待归还和释放状态。') end
+                    local done,message=self.api.custody:restore()
+                    if not done then self.api.custody:notice(message);return end
                 end
                 self.api:clearState()
                 self.pending = nil

@@ -177,5 +177,20 @@ for part in ('cell_static','cell_door'):
                 'CruidDict':{str(i): ('0' if i==0 else c['id']) for i,c in enumerate(chunks)}, 'Chunks':chunks}}
     write_resource(part+'.ent',root)
 
+# Invisible, non-interactive, independent inventory. No shared stash tag or loot UI.
+root = copy.deepcopy(template)
+for key in ('includes','appearances','resolvedDependencies','inplaceResources','backendDataOverrides','bindingOverrides','componentResolveSettings'):
+    root[key] = []
+root['localData'] = root['includeInstanceBuffer'] = None
+entity = {'$type':'gameObject'}
+inventory = {'$type':'gameInventory','name':cname('inventory'),'id':'70000100',
+    'saveInventory':1,'noInitialization':1}
+root['entity'] = {'HandleId':'10000','Data':copy.deepcopy(entity)}
+root['components'] = [copy.deepcopy(inventory)]
+root['compiledData'] = {'BufferId':'0','Flags':7471104,
+    'Type':'WolvenKit.RED4.Archive.Buffer.RedPackage, WolvenKit.RED4, Version=9.1.1.0, Culture=neutral, PublicKeyToken=null',
+    'Data':{'Version':4,'Sections':7,'CruidIndex':0,'CruidDict':{'0':'0','1':'70000100'},'Chunks':[entity,inventory]}}
+write_resource('custody_vault.ent',root)
+
 wkit('pack','pack',ARCHIVE,'-o',WORK/'packed')
 print('GAME_RESOURCES_BUILT', str(WORK/'packed'))

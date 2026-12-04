@@ -2,6 +2,8 @@
 local Settings = {}
 Settings.__index = Settings
 Settings.options = {
+    {key='custodyEnabled',label='收监暂存财物（试验）',boolean=true,
+        description='对下次收监生效。首次请使用独立存档验证收存、读档与归还。保护任务物品、义体及已装备非武器；关闭不影响已有财物归还。'},
     {key='knockdownArrest',label='倒地自动逮捕',boolean=true},
     {key='finePerStar', label='每星罚款', min=0, max=100000, step=100},
     {key='secondsPerStar', label='每星服刑秒数', min=10, max=3600, step=10},
