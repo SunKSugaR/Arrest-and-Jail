@@ -1,8 +1,8 @@
 # Arrest and Jail — 逮捕与服刑
 
-当前构建 **0.9.10**（反铐时双肘微弯，双腕间加入随动铰链，待实机验收），适用于《赛博朋克 2077》Windows PC 版。提供投降与倒地逮捕、普通牢房与重刑禁闭室、原版床门交互、罚款与刑期、财物暂管，以及可配置的服刑限制。
+当前构建 **0.9.11**（反铐时大臂更贴近身体，小臂向背后中线靠拢，待实机验收），适用于《赛博朋克 2077》Windows PC 版。提供投降与倒地逮捕、普通牢房与重刑禁闭室、原版床门交互、罚款与刑期、财物暂管，以及可配置的服刑限制。
 
-安装包：`dist/Arrest-and-Jail-0.9.10-Vortex.zip`。发布说明见 [0.9.10 修订版](docs/RELEASE-0.9.10.md)。
+安装包：`dist/Arrest-and-Jail-0.9.11-Vortex.zip`。发布说明见 [0.9.11 修订版](docs/RELEASE-0.9.11.md)。
 
 ## 安装与升级
 
@@ -14,7 +14,7 @@
 
 从旧版升级保留存档、旧位置和配置；新收押改用圣多明戈原版监狱外侧的固定附属区。旧刑期继续在原位置完成，释放并离开后切换。安装包不携带个人 `prison.json`、`locations.json`、`settings.json`、Mod Settings 配置或存档；手动管理文件时请保留它们。配置键与存档字段保持兼容，已有开关和按键继续沿用。
 
-启动后 CET 日志显示 `[Arrest and Jail] v0.9.10 loaded`，面板标题为 **Arrest and Jail | 0.9.10**。
+启动后 CET 日志显示 `[Arrest and Jail] v0.9.11 loaded`，面板标题为 **Arrest and Jail | 0.9.11**。
 
 ## 开始使用
 
@@ -91,4 +91,4 @@
 
 默认发布：`python tools/build_and_deploy.py`。只打包时使用 `python tools/build.py` 和 `python tools/package_vortex.py`；修改资源后先构建并运行对应资源验证。
 
-[发布说明](docs/RELEASE-0.9.10.md) · [交接记录](docs/HANDOFF.md) · [后续计划](docs/ROADMAP.md) · [验收记录](docs/ACCEPTANCE.md) · [预览阶段历史](docs/PREVIEW-HISTORY-0.6.md)
+[发布说明](docs/RELEASE-0.9.11.md) · [交接记录](docs/HANDOFF.md) · [后续计划](docs/ROADMAP.md) · [验收记录](docs/ACCEPTANCE.md) · [预览阶段历史](docs/PREVIEW-HISTORY-0.6.md)

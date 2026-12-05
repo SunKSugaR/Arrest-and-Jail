@@ -121,6 +121,7 @@ def main():
             for side, offset in mounts.items():
                 pos, rot, _ = world[actual.names[side+'Hand']]
                 pivots.append(add(pos, rotate(rot, offset)))
+            assert pivots[0][0] < pivots[1][0], (gender, 'cuff locks cross', t)
             max_hinge_span = max(max_hinge_span, math.dist(*pivots))
         assert max_hinge_span < .40, (gender, 'hinge extension', max_hinge_span)
         # Conservative reference-pose clearance: finger origins must be behind
@@ -137,6 +138,13 @@ def main():
         hinges = [angle(p[side+'Arm'], p[side+'ForeArm'], p[side+'Hand'])
                   for p in samples for side in ('Left', 'Right')]
         distances = [math.dist(p['LeftHand'], p['RightHand']) for p in samples]
+        pitches = []
+        for p in samples:
+            for side, inward in [('Left', 1), ('Right', -1)]:
+                shoulder, elbow, wrist = [p[side+n] for n in ('Arm', 'ForeArm', 'Hand')]
+                pitches.append(math.degrees(math.atan2(shoulder[1]-elbow[1], shoulder[2]-elbow[2])))
+                assert inward*(wrist[0]-elbow[0]) > .07, (gender, side, 'forearm must converge')
+        assert 15 < min(pitches) and max(pitches) < 28, (gender, 'upper arm rearward pitch', min(pitches), max(pitches))
         assert min(hinges) > 155 and max(hinges) < 165, (min(hinges), max(hinges))
         lengths = {}
         for side in ('Left', 'Right'):
@@ -149,6 +157,7 @@ def main():
         report['genders'][gender] = {'samples': len(samples), 'elbow_interior_degrees': [min(hinges), max(hinges)],
                                     'decoded_bone_error_metres': max_error,
                                     'max_hinge_span_metres': max_hinge_span,
+                                    'upper_arm_rearward_degrees': [min(pitches), max(pitches)],
                                     'rear_torso_envelope_clearance_metres': clearance,
                                     'max_finger_distance_from_wrist_metres': max(finger_distances),
                                     'wrist_distance_metres': [min(distances), max(distances)],
