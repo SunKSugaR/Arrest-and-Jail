@@ -109,14 +109,15 @@ def decode(document):
 
 def positions(header, data, chunk):
     offset = chunk['chunkVertices']['byteOffsets']['Elements'][0]
-    return [tuple(struct.unpack_from('<4h', data, offset + i * 8)[k] / 32767 *
+    stride = chunk['chunkVertices']['vertexLayout']['slotStrides']['Elements'][0]
+    return [tuple(struct.unpack_from('<4h', data, offset + i * stride)[k] / 32767 *
                   header['quantizationScale'][axis] + header['quantizationOffset'][axis]
                   for k, axis in enumerate('XYZ')) for i in range(chunk['numVertices'])]
 
 
 def triangle_sides(vertices, indices):
     # Weld coincident positions across UV seams to classify whole islands.
-    # Assign the central hinge (an island straddling X=0) to the left half.
+    # Islands straddling X=0 form the separate two-hand hinge.
     parent = {}
     def root(v):
         while v != parent.setdefault(v, v):
@@ -127,12 +128,63 @@ def triangle_sides(vertices, indices):
         first = root(vertices[a])
         for v in (vertices[b], vertices[c]):
             parent[root(v)] = first
-    minimum = {}
+    bounds = {}
     for v in parent:
         island = root(v)
-        minimum[island] = min(v[0], minimum.get(island, v[0]))
-    return [(triangle, -1 if minimum[root(vertices[triangle[0]])] < 0 else 1)
-            for triangle in triangles]
+        lo, hi = bounds.get(island, (v[0], v[0]))
+        bounds[island] = min(lo, v[0]), max(hi, v[0])
+    sides = {island: -1 if hi < 0 else 1 if lo > 0 else 0
+             for island, (lo, hi) in bounds.items()}
+    return [(triangle, sides[root(vertices[triangle[0]])]) for triangle in triangles]
+
+
+def skin_hinge(root, header, data):
+    # Reuse the prop's central steel hinge. Its two end barrels follow the
+    # hand bones directly, with interpolated skin weights on the bridge.
+    rotation = [-.5, .5, -.5, .5]  # Same mesh-to-hand rotation as Ring().
+    def vec(xyz, w):
+        return {'$type': 'Vector4', 'X': xyz[0], 'Y': xyz[1], 'Z': xyz[2], 'W': w}
+
+    for side, sign in [('Left', 1), ('Right', -1)]:
+        root['boneNames'].append({'$type':'CName', '$storage':'string', '$value':side+'Hand'})
+        origin = handcuff_pose.add([sign * handcuff_pose.WRIST_OFFSET, 0, 0],
+                                   handcuff_pose.rotate(rotation, [sign * handcuff_pose.RING_CENTER * handcuff_pose.RING_SCALE, 0, 0]))
+        matrix = {'$type':'Matrix', 'W':vec(origin, 1)}
+        for i, axis in enumerate('XYZ'):
+            basis = [float(k == i) for k in range(3)]
+            matrix[axis] = vec(handcuff_pose.rotate(rotation, basis), 0)
+        root['boneRigMatrices'].append(matrix)
+        root['boneVertexEpsilons'].append(.13)
+        root['lodBoneMask'].append(7)
+        bind_pos = handcuff_pose.rotate(handcuff_pose.inverse(rotation), [-x for x in origin])
+        header['bonePositions'].append(vec(bind_pos, 1))
+
+    index_start = header['indexBufferOffset']
+    vertices = bytearray(data[:index_start])
+    for chunk in header['renderChunkInfos']:
+        desc = chunk['chunkVertices']
+        offsets = desc['byteOffsets']['Elements']
+        old_start = offsets[0]
+        coords = positions(header, data, chunk)
+        offsets[0] = len(vertices)
+        for i, (x, _, _) in enumerate(coords):
+            right = round(255 * max(0, min(1, .5 + x / .020)))
+            vertices.extend(data[old_start+i*8:old_start+i*8+8])
+            vertices.extend((0, 1, 0, 0, 255-right, right, 0, 0))
+        vertices.extend(bytes(-len(vertices) % 16))
+        layout = desc['vertexLayout']
+        elements = layout['elements']['Elements']
+        elements[1:1] = [dict(elements[0], usage=usage, type=kind) for usage, kind in
+                          [('PS_SkinIndices', 'PT_UByte4'), ('PS_SkinWeights', 'PT_UByte4N')]]
+        elements.insert(-1, dict(elements[-2], usage='PS_InstanceSkinningData', type='PT_UInt4', usageIndex=0))
+        layout['hash'] = 0
+        layout['slotStrides']['Elements'][0] = 16
+        layout['slotStrides']['Elements'][7] = 64
+        chunk['vertexFactory'] = 3
+    header['vertexBufferSize'] = len(vertices)
+    vertices.extend(bytes(-len(vertices) % 1024))
+    header['indexBufferOffset'] = len(vertices)
+    return vertices + data[index_start:]
 
 
 def split(document, sign):
@@ -164,6 +216,8 @@ def split(document, sign):
     for k, axis in enumerate('XYZ'):
         mesh['boundingBox']['Min'][axis] = min(p[k] for p in selected)
         mesh['boundingBox']['Max'][axis] = max(p[k] for p in selected)
+    if sign == 0:
+        data = skin_hinge(mesh, header, data)
     blob['renderBuffer']['Bytes'] = base64.b64encode(data).decode()
     return result, counts
 
@@ -251,7 +305,7 @@ def main():
         (WORK / name).mkdir(parents=True, exist_ok=True)
     source = json.loads(SOURCE.read_text(encoding='utf-8-sig'))
     records = {}
-    for side, sign in [('left', -1), ('right', 1)]:
+    for side, sign in [('left', -1), ('right', 1), ('hinge', 0)]:
         document, counts = split(source, sign)
         name = f'cuff_{side}.mesh'
         json_path = WORK / 'json' / (name + '.json')

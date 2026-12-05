@@ -65,6 +65,26 @@ public class AAJHandcuffAnimation extends ScriptableService {
     return mesh;
   }
 
+  private final func Hinge() -> ref<entSkinnedMeshComponent> {
+    let mesh = new entSkinnedMeshComponent();
+    let skin = new entSkinningBinding();
+    let parent = new entHardTransformBinding();
+    parent.bindName = n"root";
+    parent.enabled = true;
+    skin.bindName = n"root";
+    skin.enabled = true;
+    mesh.parentTransform = parent;
+    mesh.skinning = skin;
+    mesh.name = n"aaj_cuff_hinge";
+    mesh.mesh *= r"aaj\\restraints\\cuff_hinge.mesh";
+    mesh.meshAppearance = n"default";
+    mesh.chunkMask = 18446744073709551615ul;
+    mesh.LODMode = entMeshComponentLODMode.AlwaysVisible;
+    mesh.boundingBoxLocalBoundsOverride = 2.0;
+    mesh.isEnabled = false;
+    return mesh;
+  }
+
   private cb func OnPlayer(event: ref<EntityBuilderEvent>) {
     let builder = event.GetEntityBuilder();
     let template: ref<EntityBuilderTemplateWrapper>;
@@ -74,6 +94,7 @@ public class AAJHandcuffAnimation extends ScriptableService {
     let slots: ref<SlotComponent>;
     let hasLeft: Bool;
     let hasRight: Bool;
+    let hasHinge: Bool;
     let hasAnimation: Bool;
     let female: Bool;
     if !IsDefined(builder) || !builder.HasEntity() { return; }
@@ -86,6 +107,7 @@ public class AAJHandcuffAnimation extends ScriptableService {
       }
       if Equals(component.name, n"aaj_cuff_left") { hasLeft = true; }
       if Equals(component.name, n"aaj_cuff_right") { hasRight = true; }
+      if Equals(component.name, n"aaj_cuff_hinge") { hasHinge = true; }
       animated = component as AnimatedComponent;
       if IsDefined(animated) && ResourceRef.GetPath(animated.graph) == r"base\\gameplay\\anim_graphs\\player_base.animgraph" {
         animated.graph *= r"aaj\\restraints\\back_cuffs.animgraph";
@@ -104,6 +126,7 @@ public class AAJHandcuffAnimation extends ScriptableService {
         }
       }
     }
+    if !hasHinge { template.AddComponent(this.Hinge()); }
     if !hasLeft { template.AddComponent(this.Ring(n"LeftHand", 0.008)); }
     if !hasRight { template.AddComponent(this.Ring(n"RightHand", -0.008)); }
   }

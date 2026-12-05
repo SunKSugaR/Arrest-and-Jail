@@ -42,7 +42,7 @@ record_report = json.loads((ROOT/'build/handcuffs/record-validation.json').read_
 assert record_report['status'] == 'passed'
 for name, digest in record_report['sources'].items():
     assert hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == digest, name
-files.extend([ROOT/'docs/RELEASE-0.9.1.md', ROOT/'docs/RELEASE-0.9.2.md', ROOT/'docs/RELEASE-0.9.3.md', ROOT/'docs/RELEASE-0.9.4.md', ROOT/'docs/RELEASE-0.9.5.md', ROOT/'docs/RELEASE-0.9.6.md', ROOT/'docs/RELEASE-0.9.7.md', ROOT/'docs/RELEASE-0.9.8.md', ROOT/'docs/RELEASE-0.9.9.md'])
+files.extend([ROOT/'docs/RELEASE-0.9.1.md', ROOT/'docs/RELEASE-0.9.2.md', ROOT/'docs/RELEASE-0.9.3.md', ROOT/'docs/RELEASE-0.9.4.md', ROOT/'docs/RELEASE-0.9.5.md', ROOT/'docs/RELEASE-0.9.6.md', ROOT/'docs/RELEASE-0.9.7.md', ROOT/'docs/RELEASE-0.9.8.md', ROOT/'docs/RELEASE-0.9.9.md', ROOT/'docs/RELEASE-0.9.10.md'])
 with ZipFile(target, 'w', compression=ZIP_DEFLATED) as archive:
     for file in sorted(files):
         entry = ZipInfo(file.relative_to(ROOT).as_posix(), (2026, 12, 3, 0, 0, 0))

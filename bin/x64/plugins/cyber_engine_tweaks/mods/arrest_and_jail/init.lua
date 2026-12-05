@@ -83,7 +83,7 @@ registerForEvent('onInit',function()
         if api.loading then reset() end
     end)
     Observe('QuestTrackerGameController','OnInitialize',function() api.loading=false end)
-    print('[Arrest and Jail] v0.9.9 loaded. Handcuff inventory, manual wear and reusable key controls.')
+    print('[Arrest and Jail] v0.9.10 loaded. Handcuff inventory, manual wear and reusable key controls.')
 end)
 
 registerForEvent('onOverlayOpen',function() overlay=true end)
@@ -154,7 +154,7 @@ registerForEvent('onDraw',function()
     safe(function()
         local player=Game.GetPlayer()
         if not player or not player:IsAttached() then return end
-local expanded=ImGui.Begin('Arrest and Jail | 0.9.9')
+local expanded=ImGui.Begin('Arrest and Jail | 0.9.10')
         safe(function()
             if not expanded then return end
             local state=api:readState()

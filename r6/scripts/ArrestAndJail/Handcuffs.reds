@@ -59,6 +59,7 @@ public class AAJHandcuffEquipment extends IScriptable {
       ts.RemoveItemFromSlot(player, t"AttachmentSlots.AAJHandcuffs", true);
     }
     AAJHandcuffEquipment.SetRingsVisible(player, false);
+    AAJHandcuffEquipment.SetHingeVisible(player, false);
     // Unequip retains the inventory item, including across load/release.
     // Never delete a loose item or another occupant of our slot.
     AnimationControllerComponent.SetInputFloat(player, n"aaj_back_cuffs", 0.0);
@@ -71,8 +72,14 @@ public class AAJHandcuffEquipment extends IScriptable {
     if IsDefined(right) && NotEquals(right.isEnabled, visible) { right.Toggle(visible); }
   }
 
+  private static func SetHingeVisible(player: ref<PlayerPuppet>, visible: Bool) {
+    let hinge = player.FindComponentByName(n"aaj_cuff_hinge") as entSkinnedMeshComponent;
+    if IsDefined(hinge) && NotEquals(hinge.isEnabled, visible) { hinge.Toggle(visible); }
+  }
+
   public final func SuspendPose() {
     if IsDefined(this.player) && this.enabled {
+      AAJHandcuffEquipment.SetHingeVisible(this.player, false);
       AnimationControllerComponent.SetInputFloat(this.player, n"aaj_back_cuffs", 0.0);
     }
     this.enabled = false;
@@ -143,6 +150,7 @@ public class AAJHandcuffEquipment extends IScriptable {
     if suspended { this.SuspendPose(); } else {
       AnimationControllerComponent.SetInputFloat(player, n"aaj_back_cuffs", 1.0);
       this.enabled = true;
+      AAJHandcuffEquipment.SetHingeVisible(player, true);
     }
     this.status = "equipped_pose_requested";
     if suspended { this.status = "equipped_pose_suspended"; }

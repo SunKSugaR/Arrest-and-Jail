@@ -3,9 +3,11 @@ import hashlib
 import json
 import math
 import re
+import struct
 import subprocess
 from pathlib import Path
 from retarget_handcuffs import CLIP
+from build_handcuffs import decode
 from handcuff_pose import Pose, corrected_locals, RING_CENTER, RING_SCALE
 from sleep_pose import add, rotate
 from release import DEFAULT_GAME
@@ -57,6 +59,25 @@ def main():
         offset = float(re.search(rf'this\.Ring\(n"{side}Hand", ([-.0-9]+)\)', script)[1])
         hinge = add([offset, 0, 0], rotate(rotation, [sign*RING_CENTER*RING_SCALE, 0, 0]))
         mounts[side] = [hinge[0], hinge[2], -hinge[1]]  # RED to glTF
+    hinge_mesh = json.loads((ROOT / 'build/handcuffs/verify/cuff_hinge.mesh.json').read_text(encoding='utf-8-sig'))
+    root = hinge_mesh['Data']['RootChunk']
+    assert [b['$value'] for b in root['boneNames']] == ['LeftHand', 'RightHand']
+    for side, matrix in zip(mounts, root['boneRigMatrices']):
+        t = matrix['W']
+        assert math.dist([t['X'], t['Z'], -t['Y']], mounts[side]) < 1e-6
+        for i, axis in enumerate('XYZ'):
+            basis = [float(k == i) for k in range(3)]
+            assert math.dist(rotate(rotation, basis), [matrix[axis][k] for k in 'XYZ']) < 1e-6
+    _, header, buf = decode(hinge_mesh)
+    for chunk in header['renderChunkInfos']:
+        assert chunk['vertexFactory'] == 3
+        start = header['indexBufferOffset'] + chunk['chunkIndices']['teOffset']
+        indices = struct.unpack_from('<'+'H'*chunk['numIndices'], buf, start)
+        stream = chunk['chunkVertices']['byteOffsets']['Elements'][0]
+        weights = [struct.unpack_from('4B', buf, stream+i*16+12) for i in indices]
+        assert all(sum(w) == 255 for w in weights)
+        if chunk['lodMask'] == 1 and len(indices) > 100:
+            assert (255,0,0,0) in weights and (0,255,0,0) in weights
     for gender in ('female', 'male'):
         path = next((ROOT / 'build/sleep-alignment/raw').rglob(f'*player_{gender}.anims.glb'))
         paths.append(path)
@@ -80,8 +101,7 @@ def main():
         max_error = max(math.dist(a[n], b[n]) for a,b in zip(samples,expected) for n in branches)
         assert max_error < .0002, (gender, 'decoded animation differs from authored rotations', max_error)
         # Verify proportions directly against the player's rig, not the NPC.
-        max_hinge_gap = 0
-        max_elbow_delta = 0
+        max_hinge_span = 0
         for t in times:
             source = native.local_transforms(clip['name'], t)
             local = actual.local_transforms(CLIP, t)
@@ -90,21 +110,19 @@ def main():
                 position, rotation, scale = local[actual.names[name]]
                 assert math.dist(position, ref.get('translation', [0,0,0])) < 1e-6, (gender, name, 'bone translated')
                 assert math.dist(scale, ref.get('scale', [1,1,1])) < 1e-6, (gender, name, 'bone scaled')
-                if name.endswith(('ForeArm', 'Hand')):
+                if name.endswith('Hand'):
                     src = source[native.names[name]][1]
                     cosine = abs(sum(a*b for a,b in zip(rotation, src))) / math.sqrt(
                         sum(a*a for a in rotation)*sum(b*b for b in src))
                     delta = math.degrees(2 * math.acos(min(1, cosine)))
                     assert delta < .02, (gender, name, 'native local rotation changed', delta)
-                    if name.endswith('ForeArm'):
-                        max_elbow_delta = max(delta, max_elbow_delta)
             world = actual.world_transforms(local)
             pivots = []
             for side, offset in mounts.items():
                 pos, rot, _ = world[actual.names[side+'Hand']]
                 pivots.append(add(pos, rotate(rot, offset)))
-            max_hinge_gap = max(max_hinge_gap, math.dist(*pivots))
-        assert max_hinge_gap < .001, (gender, 'cuff hinge gap', max_hinge_gap)
+            max_hinge_span = max(max_hinge_span, math.dist(*pivots))
+        assert max_hinge_span < .40, (gender, 'hinge extension', max_hinge_span)
         # Conservative reference-pose clearance: finger origins must be behind
         # a 14 cm rear torso plane relative to Spine3. This is not clothing mesh
         # collision and cannot certify custom body shapes, coats or crouching.
@@ -119,9 +137,7 @@ def main():
         hinges = [angle(p[side+'Arm'], p[side+'ForeArm'], p[side+'Hand'])
                   for p in samples for side in ('Left', 'Right')]
         distances = [math.dist(p['LeftHand'], p['RightHand']) for p in samples]
-        # Reject straight/singular arms and wrist targets far beyond a cuff span.
-        assert min(hinges) > 20 and max(hinges) < 170, hinges
-        assert min(distances) > .04 and max(distances) < .25, (min(distances), max(distances))
+        assert min(hinges) > 155 and max(hinges) < 165, (min(hinges), max(hinges))
         lengths = {}
         for side in ('Left', 'Right'):
             for a,b in [('Arm', 'ForeArm'), ('ForeArm', 'Hand')]:
@@ -132,8 +148,7 @@ def main():
             assert all(math.dist(samples[0][bone], p[bone]) < 1e-7 for p in samples)
         report['genders'][gender] = {'samples': len(samples), 'elbow_interior_degrees': [min(hinges), max(hinges)],
                                     'decoded_bone_error_metres': max_error,
-                                    'max_native_elbow_rotation_delta_degrees': max_elbow_delta,
-                                    'max_hinge_gap_metres': max_hinge_gap,
+                                    'max_hinge_span_metres': max_hinge_span,
                                     'rear_torso_envelope_clearance_metres': clearance,
                                     'max_finger_distance_from_wrist_metres': max(finger_distances),
                                     'wrist_distance_metres': [min(distances), max(distances)],

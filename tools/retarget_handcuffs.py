@@ -69,7 +69,7 @@ def build(gender):
     blocks = {}
     present = set()
     remapped = 0
-    shoulder_pivots = ('LeftArm', 'RightArm')
+    authored_joints = ('LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm')
     for field, keys in key_blocks(buffer, original):
         blocks[field] = []
         for index, component, raw, header in keys:
@@ -78,8 +78,8 @@ def build(gender):
                 continue
             target = mapping[index]
             # All local translations/scales are supplied by the player rig.
-            # Preserve the original compressed elbow, wrist and clavicle keys.
-            if component != 1 or source_bones[index] in shoulder_pivots:
+            # Preserve the original compressed wrist and clavicle keys.
+            if component != 1 or source_bones[index] in authored_joints:
                 continue
             bits = struct.unpack_from('<H', raw, header)[0]
             struct.pack_into('<H', raw, header, (bits & 0xe000) | target)
@@ -90,7 +90,7 @@ def build(gender):
     for frame in range(503):
         tick = round(frame * 65535 / 502)
         pose, _ = corrected_locals(native, player, duration * tick / 65535)
-        for name in shoulder_pivots:
+        for name in authored_joints:
             index = target_bones.index(name)
             q = pose[player.names[name]][1]
             raw = const_key(index, 1, [q[0], -q[2], q[1], q[3]])

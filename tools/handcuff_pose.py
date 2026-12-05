@@ -68,6 +68,14 @@ def corrected_locals(native, player, time):
         shoulder = player.parents[arm]
         swing = between(sub(hinge, start), sub(target, start))
         pose[arm][1][:] = qmul(inverse(world[shoulder][1]), qmul(swing, world[arm][1]))
+    # The shoulder solve above is the 0.9.9 pose. Open each elbow afterwards
+    # along its own hinge axis, keeping the upper arm and wrist keys intact.
+    for side in sides:
+        elbow = pose[player.names[side+'ForeArm']][1]
+        if elbow[3] < 0:
+            elbow[:] = scale(elbow, -1)
+        half_angle = math.acos(max(-1, min(1, elbow[3]))) * .35
+        elbow[:] = [*scale(unit(elbow[:3]), math.sin(half_angle)), math.cos(half_angle)]
     return pose, branches
 
 
