@@ -44,8 +44,14 @@ def main():
         branches.add(native.g['nodes'][i]['name'])
         for child in native.g['nodes'][i].get('children', []):
             branch(child)
-    branch(native.names['LeftArm'])
-    branch(native.names['RightArm'])
+    graph = json.loads((ROOT / 'build/handcuffs/verify/back_cuffs.animgraph.json').read_text(encoding='utf-8-sig'))
+    graph = graph['Data']['RootChunk']
+    root = next(n['Data'] for n in graph['nodesToInit'] if n.get('HandleId') == graph['rootNode']['HandleRefId'])
+    overlay = root['nodes'][0]['Data']['node']['node']['Data']
+    roots = [bone['transformIndex']['name']['$value'] for bone in overlay['blendMethod']['Data']['bones']]
+    assert roots == ['LeftShoulder', 'RightShoulder']
+    for name in roots:
+        branch(native.names[name])
     report = {'status': 'passed', 'runtime_verified': False, 'duration': duration, 'genders': {},
               'limitations': ['Bone origins only, not skin or clothing clearance.',
                               'Does not prove graph loading, bone-slot binding, locomotion or third-person mod compatibility.']}
@@ -143,10 +149,10 @@ def main():
             for side, inward in [('Left', 1), ('Right', -1)]:
                 shoulder, elbow, wrist = [p[side+n] for n in ('Arm', 'ForeArm', 'Hand')]
                 pitches.append(math.degrees(math.atan2(shoulder[1]-elbow[1], shoulder[2]-elbow[2])))
-                assert inward*(elbow[0]-shoulder[0]) > .08, (gender, side, 'elbow must sit inboard of shoulder')
-                assert 0 <= inward*(elbow[0]-wrist[0]) < .01, (gender, side, 'wrist must sit below elbow in rear view')
+                assert .05 < inward*(elbow[0]-shoulder[0]) < .065, (gender, side, 'upper arm adduction')
+                assert .01 < inward*(wrist[0]-elbow[0]) < .025, (gender, side, 'forearm taper')
         assert 15 < min(pitches) and max(pitches) < 28, (gender, 'upper arm rearward pitch', min(pitches), max(pitches))
-        assert min(hinges) > 155 and max(hinges) < 165, (min(hinges), max(hinges))
+        assert min(hinges) > 168 and max(hinges) < 175, (min(hinges), max(hinges))
         lengths = {}
         for side in ('Left', 'Right'):
             for a,b in [('Arm', 'ForeArm'), ('ForeArm', 'Hand')]:

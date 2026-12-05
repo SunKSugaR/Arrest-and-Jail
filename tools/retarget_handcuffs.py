@@ -78,8 +78,9 @@ def build(gender):
                 continue
             target = mapping[index]
             # All local translations/scales are supplied by the player rig.
-            # Preserve the original compressed wrist and clavicle keys.
-            if component != 1 or source_bones[index] in authored_joints:
+            # Emit the player's reference clavicles below so running cannot
+            # swing the wrists apart through the upper arms' parent bones.
+            if component != 1 or source_bones[index] in (*authored_joints, 'LeftShoulder', 'RightShoulder'):
                 continue
             bits = struct.unpack_from('<H', raw, header)[0]
             struct.pack_into('<H', raw, header, (bits & 0xe000) | target)

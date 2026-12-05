@@ -270,7 +270,7 @@ def graph_overlay():
                 increaseSpeedNode=copy.deepcopy(empty_float), decreaseSpeedNode=copy.deepcopy(empty_float))
     mask = {'HandleId': str(next_id), 'Data': {'$type': 'animPoseBlendMethod_BoneBranch', 'bones': [
         {'$type': 'animOverrideBlendBoneInfo', 'transformIndex': {'$type': 'animTransformIndex', 'name': name(bone)}, 'weight': 1}
-        for bone in ('LeftArm', 'RightArm')]}}
+        for bone in ('LeftShoulder', 'RightShoulder')]}}
     next_id += 1
     root = nodes[graph['rootNode']['HandleRefId']]
     output = root['nodes'][0]['Data']
