@@ -20,6 +20,11 @@ public class AAJPrisonRestrictions extends ScriptableService {
   private let delay: DelayID;
   private let ready: Bool;
   private let lastScopeReason: String;
+  private let handcuffs: Bool;
+  private let manualCuffs: Bool;
+  private let cuffs: ref<AAJHandcuffEquipment>;
+  private let nextHolster: Float;
+  private let cuffError: String;
 
   public static func Get() -> ref<AAJPrisonRestrictions> {
     return GameInstance.GetScriptableServiceContainer().GetService(n"AAJPrisonRestrictions") as AAJPrisonRestrictions;
@@ -56,8 +61,15 @@ public class AAJPrisonRestrictions extends ScriptableService {
     return Equals(this.ScopeReason(), "eligible");
   }
 
+  private final func PlayerAvailable() -> Bool {
+    return IsDefined(this.player) && this.player.IsAttached() && !this.player.IsDeadNoStatPool()
+      && !this.player.IsReplacer() && !this.player.IsJohnnyReplacer();
+  }
+
   public final func CombatBlocked(target: ref<GameObject>) -> Bool {
-    return target == this.player && this.combat && this.ready && this.Now() <= this.pulseUntil && this.InScope();
+    return AAJHandcuffEquipment.IsEquipped(target)
+      || (target == this.player && this.combat && this.Now() <= this.pulseUntil
+        && (this.InScope() || (this.manualCuffs && this.PlayerAvailable())));
   }
 
   public final func PoliceBlocked() -> Bool {
@@ -87,6 +99,11 @@ public class AAJPrisonRestrictions extends ScriptableService {
   }
 
   public final func Reset(player: ref<PlayerPuppet>) {
+    this.handcuffs = false;
+    this.manualCuffs = false;
+    if IsDefined(this.cuffs) { this.cuffs.Reset(); }
+    AAJHandcuffEquipment.Cleanup(player);
+    this.nextHolster = 0.0;
     this.combat = false;
     this.police = false;
     this.ready = false;
@@ -131,7 +148,55 @@ public class AAJPrisonRestrictions extends ScriptableService {
       if !valid { this.RemoveEffects(this.player); }
     }
     this.SetPolice(this.player, this.police);
+    if this.handcuffs {
+      if !IsDefined(this.cuffs) { this.cuffs = new AAJHandcuffEquipment(); }
+      if NotEquals(this.cuffError, "") {
+        valid = false;
+      } else {
+        if !this.cuffs.Update(this.player, this.PoseSuspended()) { valid = false; }
+        if this.cuffs.Failed() {
+          this.cuffError = "spawn_failed";
+          GameInstance.GetQuestsSystem(this.player.GetGame()).SetFactStr("aaj_cuff_manual", 0);
+          this.manualCuffs = false;
+          this.handcuffs = false;
+          // A failed personal wear request must not leave combat locked.
+          // Prison combat restrictions remain owned by their existing scope.
+          if !this.InScope() { this.combat = false; this.RemoveEffects(this.player); }
+        }
+      }
+    } else {
+      if IsDefined(this.cuffs) { this.cuffs.Reset(); }
+    }
+    this.EnforceEmptyHands();
     return valid;
+  }
+
+  public final func SuspendHandcuffs() {
+    if IsDefined(this.cuffs) { this.cuffs.SuspendPose(); }
+  }
+
+  private final func EnforceEmptyHands() {
+    if !this.CombatBlocked(this.player) || this.Now() < this.nextHolster { return; }
+    let ts = GameInstance.GetTransactionSystem(this.player.GetGame());
+    if !ts.IsSlotEmpty(this.player, t"AttachmentSlots.WeaponRight")
+      || !ts.IsSlotEmpty(this.player, t"AttachmentSlots.WeaponLeft") {
+      let request = new EquipmentSystemWeaponManipulationRequest();
+      request.requestType = EquipmentManipulationAction.UnequipAll;
+      request.equipAnimType = gameEquipAnimationType.Instant;
+      EquipmentSystem.GetData(this.player).OnEquipmentSystemWeaponManipulationRequest(request);
+      this.nextHolster = this.Now() + 0.5;
+    }
+  }
+
+  private final func PoseSuspended() -> Bool {
+    let quests = GameInstance.GetQuestsSystem(this.player.GetGame());
+    let bb = GameInstance.GetBlackboardSystem(this.player.GetGame()).GetLocalInstanced(this.player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+    if !IsDefined(bb) || bb.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) >= 3 { return true; }
+    if GameInstance.GetWorkspotSystem(this.player.GetGame()).IsActorInWorkspot(this.player) { return true; }
+    return quests.GetFact(n"aaj_lab_sleep_request") == 1 || quests.GetFact(n"aaj_lab_sleep_busy") == 1
+      || quests.GetFact(n"aaj_lab_sleep_abort") == 1
+      || (quests.GetFact(n"aaj_lab_sleep_done") == 1 && quests.GetFact(n"aaj_lab_sleep_settled") != 1
+        && quests.GetFact(n"aaj_lab_sleep_sentenceTarget") > 0);
   }
 
   private final func Schedule() {
@@ -139,19 +204,25 @@ public class AAJPrisonRestrictions extends ScriptableService {
     let callback = new AAJRestrictionWatchdog();
     callback.service = this;
     callback.generation = this.generation;
-    this.delay = GameInstance.GetDelaySystem(this.player.GetGame()).DelayCallback(callback, 0.5, false);
+    this.delay = GameInstance.GetDelaySystem(this.player.GetGame()).DelayCallback(callback, 0.1, false);
     this.pending = true;
   }
 
-  public final func Pulse(player: ref<PlayerPuppet>, combat: Bool, police: Bool, radius: Float) -> Bool {
+  public final func Pulse(player: ref<PlayerPuppet>, combat: Bool, police: Bool, radius: Float, handcuffs: Bool) -> Bool {
     if this.player != player { this.Reset(player); }
     this.player = player;
     this.radius = radius;
     this.lastScopeReason = this.ScopeReason();
-    if !combat && !police { this.lastScopeReason = "disabled"; }
-    if NotEquals(this.lastScopeReason, "eligible") { this.Reset(player); return true; }
-    this.combat = combat;
-    this.police = police;
+    this.manualCuffs = this.ManualRequested(player);
+    let prisonScope = this.InScope();
+    if !this.PlayerAvailable() || (!prisonScope && !this.manualCuffs) { this.Reset(player); return true; }
+    this.combat = (combat && prisonScope) || this.manualCuffs;
+    this.police = police && prisonScope;
+    let quests = GameInstance.GetQuestsSystem(player.GetGame());
+    this.handcuffs = this.manualCuffs || (handcuffs && prisonScope && combat
+      && !this.CustodyUnlocked(player) && quests.GetFactStr("arrest_jail_v1_schema") == 2
+      && quests.GetFactStr("arrest_jail_v1_restraintPolicy") == 1);
+    if !this.combat && !this.police && !this.handcuffs { this.Reset(player); return true; }
     this.pulseUntil = this.Now() + 1.5;
     let valid = this.Reconcile();
     this.Schedule();
@@ -162,10 +233,115 @@ public class AAJPrisonRestrictions extends ScriptableService {
     if generation != this.generation { return; }
     this.pending = false;
     this.lastScopeReason = this.ScopeReason();
-    if this.Now() > this.pulseUntil { this.lastScopeReason = "lease_expired"; }
-    if NotEquals(this.lastScopeReason, "eligible") { this.Reset(this.player); return; }
+    if this.Now() > this.pulseUntil || !this.PlayerAvailable() { this.Reset(this.player); return; }
+    if !this.InScope() {
+      if !this.manualCuffs { this.Reset(this.player); return; }
+      // Personal cuffs must never extend the prison police lock beyond its radius.
+      this.police = false;
+    }
     this.Reconcile();
     this.Schedule();
+  }
+
+  // Personal ownership lives in inventory; only the wear intent and the current
+  // sentence's unlock override are saved as facts. No global cross-save state.
+  public final func ManualRequested(player: ref<PlayerPuppet>) -> Bool {
+    if !IsDefined(player) { return false; }
+    return GameInstance.GetQuestsSystem(player.GetGame()).GetFact(n"aaj_cuff_manual") == 1
+      && GameInstance.GetTransactionSystem(player.GetGame()).HasItem(player, ItemID.CreateQuery(t"Items.AAJHandcuffs"));
+  }
+
+  public final func CustodyUnlocked(player: ref<PlayerPuppet>) -> Bool {
+    if !IsDefined(player) { return false; }
+    let quests = GameInstance.GetQuestsSystem(player.GetGame());
+    let phase = quests.GetFactStr("arrest_jail_v1_phase");
+    if (phase != 1 && phase != 2) || quests.GetFactStr("arrest_jail_v1_emergency") == 1
+      || quests.GetFactStr("arrest_jail_v1_releaseArrived") == 1 {
+      quests.SetFact(n"aaj_cuff_unlocked", 0);
+      return false;
+    }
+    return quests.GetFact(n"aaj_cuff_unlocked") == 1;
+  }
+
+  public final func CuffInventory(player: ref<PlayerPuppet>) -> String {
+    if !IsDefined(player) { return "请先载入存档。"; }
+    let ts = GameInstance.GetTransactionSystem(player.GetGame());
+    let cuffs = ts.HasItem(player, ItemID.CreateQuery(t"Items.AAJHandcuffs"));
+    let key = ts.HasItem(player, ItemID.CreateQuery(t"Items.AAJHandcuffKey"));
+    let text = "手铐：未领取";
+    if cuffs { text = "手铐：在背包中"; }
+    if AAJHandcuffEquipment.IsEquipped(player) { text = "手铐：已装备"; }
+    if this.ManualRequested(player) && !AAJHandcuffEquipment.IsEquipped(player) { text = "手铐：等待装备"; }
+    text += " | 钥匙：";
+    if key { text += "持有（可重复使用）"; } else { text += "未持有"; }
+    if this.CustodyUnlocked(player) { text += " | 本次刑期已解锁"; }
+    let data = ts.GetItemData(player, ItemID.CreateQuery(t"Items.AAJHandcuffs"));
+    if IsDefined(data) {
+      let ui = UIInventoryScriptableSystem.GetInstance(player.GetGame());
+      let listed = IsDefined(ui) && IsDefined(ui.GetPlayerItem(data.GetID()));
+      let hidden = InventoryDataManagerV2.IsItemBlacklisted(data) || data.HasTag(n"HideInBackpackUI");
+      text += s" | 手铐数量=\(data.GetQuantity()) 背包条目=\(listed) 隐藏=\(hidden)";
+    }
+    if IsDefined(this.cuffs) { text += " | " + this.cuffs.status; }
+    if NotEquals(this.cuffError, "") { text += " | 手铐模型加载失败，已停止重试；可重新点击佩戴。"; }
+    text += " | " + AAJHandcuffEquipment.SlotDiagnostic(player);
+    return text;
+  }
+
+  public final func CuffAction(player: ref<PlayerPuppet>, action: Int32) -> String {
+    if !IsDefined(player) || !player.IsAttached() || player.IsDeadNoStatPool()
+      || player.IsReplacer() || player.IsJohnnyReplacer() { return "player_unavailable"; }
+    if action < 1 || action > 5 { return "invalid_action"; }
+    let quests = GameInstance.GetQuestsSystem(player.GetGame());
+    let ts = GameInstance.GetTransactionSystem(player.GetGame());
+    let id = t"Items.AAJHandcuffs";
+    let bb = player.GetPlayerStateMachineBlackboard();
+    // Recovery can remove cuffs during an owned scene; other actions wait until
+    // ordinary player control returns. No queued clicks replay after a scene.
+    if action != 5 && (!IsDefined(bb) || bb.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) >= 3
+      || GameInstance.GetWorkspotSystem(player.GetGame()).IsActorInWorkspot(player)) { return "scene_busy"; }
+    if action == 1 || action == 2 {
+      if action == 2 { id = t"Items.AAJHandcuffKey"; }
+      if !IsDefined(TweakDBInterface.GetItemRecord(id)) { return "record_missing"; }
+      let owned = ts.HasItem(player, ItemID.CreateQuery(id));
+      if !owned && !ts.GiveItem(player, ItemID.FromTDBID(id), 1) { return "give_failed"; }
+      let data = ts.GetItemData(player, ItemID.CreateQuery(id));
+      if !IsDefined(data) || data.GetQuantity() < 1 { return "give_failed"; }
+      let ui = UIInventoryScriptableSystem.GetInstance(player.GetGame());
+      if !IsDefined(ui) || !ui.AAJRefreshCuffItem(player, data) { return "inventory_hidden"; }
+      if owned { return "already_owned"; }
+      return "received";
+    }
+    if action == 3 {
+      if !ts.HasItem(player, ItemID.CreateQuery(id)) { return "need_cuffs"; }
+      if AAJHandcuffEquipment.IsEquipped(player) { return "already_equipped"; }
+      let slotState = AAJHandcuffEquipment.SlotState(player);
+      if NotEquals(slotState, "ready") { return slotState; }
+      this.cuffError = "";
+      if IsDefined(this.cuffs) { this.cuffs.Reset(); }
+      quests.SetFact(n"aaj_cuff_manual", 1);
+      this.Pulse(player, this.combat, this.police, this.radius, true);
+      if AAJHandcuffEquipment.IsEquipped(player) { return "equipped"; }
+      if IsDefined(this.cuffs) && Equals(this.cuffs.status, "equip_failed") {
+        quests.SetFact(n"aaj_cuff_manual", 0);
+        this.Reset(player);
+        return "equip_failed";
+      }
+      return "equip_requested";
+    }
+    if action == 4 && !ts.HasItem(player, ItemID.CreateQuery(t"Items.AAJHandcuffKey")) { return "need_key"; }
+    if action == 4 && !AAJHandcuffEquipment.IsEquipped(player) && !this.ManualRequested(player)
+      && !this.handcuffs { return "not_equipped"; }
+    // Preserve both items. A key unlock remains effective for this sentence;
+    // the next custody pulse must not immediately reapply the same cuffs.
+    quests.SetFactStr("aaj_cuff_manual", 0);
+    let phase = quests.GetFactStr("arrest_jail_v1_phase");
+    if phase == 1 || phase == 2 { quests.SetFact(n"aaj_cuff_unlocked", 1); }
+    this.Reset(player);
+    this.cuffError = "";
+    if quests.GetFactStr("aaj_cuff_manual") != 0 { return "unlock_failed"; }
+    if action == 5 { return "emergency_removed"; }
+    return "unlocked";
   }
 
   public final func Diagnostic() -> String {
@@ -186,8 +362,48 @@ public class AAJPrisonRestrictions extends ScriptableService {
       policeEnabled = IsDefined(system) && system.IsSystemEnabled();
       chasing = IsDefined(system) && system.IsChasingPlayer();
     }
-    return s"scope=\(this.InScope()) lastScope=\(this.lastScopeReason) combat=\(this.combat) effectsReady=\(this.ready) effectCount=\(count) police=\(this.police) policeLockOwned=\(owned) policeSystemEnabled=\(policeEnabled) chasing=\(chasing) leaseLive=\(this.Now() <= this.pulseUntil)";
+    let cuffStatus = "inactive";
+    if IsDefined(this.cuffs) { cuffStatus = this.cuffs.status; }
+    return s"scope=\(this.InScope()) lastScope=\(this.lastScopeReason) combat=\(this.combat) effectsReady=\(this.ready) effectCount=\(count) police=\(this.police) policeLockOwned=\(owned) policeSystemEnabled=\(policeEnabled) chasing=\(chasing) leaseLive=\(this.Now() <= this.pulseUntil) handcuffs=\(this.handcuffs) manualCuffs=\(this.manualCuffs) cuffVisual=\(cuffStatus)";
   }
+}
+
+// Gate the actual equipment and PSM entry points. A status-effect clone alone
+// does not cover every wheel, hotkey, queued draw or already-held weapon path.
+@wrapMethod(EquipmentSystemPlayerData)
+public final func CheckWeaponAgainstGameplayRestrictions(weaponItem: ItemID, opt suppressDriverWarnings: Bool, opt isLeftWeapon: Bool) -> Bool {
+  let service = AAJPrisonRestrictions.Get();
+  if IsDefined(service) && service.CombatBlocked(this.m_owner) { return false; }
+  return wrappedMethod(weaponItem, suppressDriverWarnings, isLeftWeapon);
+}
+
+@wrapMethod(EquipmentSystemPlayerData)
+public final func OnEquipmentSystemWeaponManipulationRequest(request: ref<EquipmentSystemWeaponManipulationRequest>) {
+  let service = AAJPrisonRestrictions.Get();
+  if IsDefined(service) && service.CombatBlocked(this.m_owner)
+    && !this.IsEquipmentManipulationAnUnequipRequest(request.requestType) { return; }
+  wrappedMethod(request);
+}
+
+@wrapMethod(EquipmentSystemPlayerData)
+private final func DrawItem(itemToDraw: ItemID, drawAnimationType: gameEquipAnimationType) {
+  let service = AAJPrisonRestrictions.Get();
+  if IsDefined(service) && service.CombatBlocked(this.m_owner) { return; }
+  wrappedMethod(itemToDraw, drawAnimationType);
+}
+
+@wrapMethod(DefaultTransition)
+public const final func IsEmptyHandsForced(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
+  let service = AAJPrisonRestrictions.Get();
+  if IsDefined(service) && service.CombatBlocked(scriptInterface.executionOwner) { return true; }
+  return wrappedMethod(stateContext, scriptInterface);
+}
+
+@wrapMethod(DefaultTransition)
+protected const final func IsNoCombatActionsForced(const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
+  let service = AAJPrisonRestrictions.Get();
+  if IsDefined(service) && service.CombatBlocked(scriptInterface.executionOwner) { return true; }
+  return wrappedMethod(scriptInterface);
 }
 
 @addMethod(PreventionSystem)

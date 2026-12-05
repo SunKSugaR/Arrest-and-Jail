@@ -54,10 +54,56 @@ eq(restored.policy.fine,2000);eq(restored.policy.profileId,1);eq(restored.stars,
 eq(restored.origin.z,30);eq(restored.prison.roomOrigin.x,state.jail.x);eq(restored.automatic,true)
 local invalid=a:readState();invalid.facilityId=3;eq(a:restoreArrest(invalid),nil)
 invalid=a:readState();invalid.origin=nil;eq(a:restoreArrest(invalid),nil)
-arrest.policy.custodyPolicy=1;arrest.testFree=true;a:saveArrest(arrest)
-restored=a:restoreArrest(a:readState());eq(restored.policy.custodyPolicy,1);eq(restored.testFree,true)
+arrest.staged=true;arrest.staged=true;arrest.policy.custodyPolicy=1;arrest.testFree=true;a:saveArrest(arrest)
+restored=a:restoreArrest(a:readState());eq(restored.policy.custodyPolicy,1);eq(restored.testFree,true);eq(restored.staged,true);eq(restored.staged,true)
 invalid=a:readState();invalid.custodyPolicy=99;eq(a:restoreArrest(invalid),nil)
 a:clearState();eq(a:readState().phase,0)
+-- Accepted severe arrests retain their saved facility/coordinates independently
+-- of the feature toggle and the user's later placement choices.
+arrest.policy.facilityId=2;arrest.policy.profileId=2;arrest.stars=4;arrest.policy.stars=4
+a:saveArrest(arrest);restored=a:restoreArrest(a:readState())
+eq(restored.policy.facilityId,2);eq(restored.policy.custodyPolicy,1);eq(restored.stars,4)
+eq(restored.prison.roomOrigin.x,arrest.prison.roomOrigin.x)
+eq(restored.policy.restraintPolicy,0) -- pre-handcuff sentence remains unchanged
+facts.aaj_cuff_unlocked=1;facts.aaj_cuff_manual=1
+arrest.policy.restraintPolicy=1;a:saveArrest(arrest)
+eq(facts.aaj_cuff_unlocked,0);eq(facts.aaj_cuff_manual,1)
+restored=a:restoreArrest(a:readState());eq(restored.policy.restraintPolicy,1)
+invalid=a:readState();invalid.restraintPolicy=2;eq(a:restoreArrest(invalid),nil)
+invalid=a:readState();invalid.prisonMode=0;eq(a:restoreArrest(invalid),nil)
+a:clearState()
+local actualPrison=require('modules/prison')
+a.prison=setmetatable({layout={origin=state.jail,severeOrigin=state.release},facilityId=1,ready=true},actualPrison)
+local severeJail,_,severeSnapshot=a:locations(2)
+eq(severeSnapshot.facilityId,2);eq(severeSnapshot.roomOrigin.x,state.release.x)
+eq(a:prisonReady(2),false);eq(a:prisonReady(1),true)
+eq(a:prisonReady(1,state.jail),false)
+a.prison.origin=state.jail;eq(a:prisonReady(1,state.jail),true);eq(a:prisonReady(1,state.release),false)
+a.prison.layout.severeOrigin=nil;eq(a:locations(2),nil)
+a.prison=nil
+-- Exercise the real staged-transfer adapter, including durable intent before
+-- movement, wrong-facility gates, and no repeated exterior teleport.
+local worldLayout=require('modules/world_layout')
+a.prison=setmetatable({world=worldLayout,devicesReady=true,fixedWorld=true,facilityId=2},actualPrison)
+arrest.prison.roomOrigin=worldLayout.origins[2];arrest.staged=nil
+local moves=0
+local oldTeleport=a.teleport
+function a:teleport(target)
+    moves=moves+1;eq(target,worldLayout.approach)
+    eq(self:readState().transferStaged,1,'Stage must be durable before teleport')
+end
+function a:notify()end
+a.prison.facilityId=1;eq(a:preparePrisonTransfer(arrest),false);eq(moves,0)
+a.prison.facilityId=2;a.prison.devicesReady=false;eq(a:preparePrisonTransfer(arrest),false)
+a.prison.devicesReady=true;eq(a:preparePrisonTransfer(arrest),true);eq(moves,1)
+local staged=a:restoreArrest(a:readState());eq(staged.staged,true);eq(staged.origin.x,10)
+eq(a:preparePrisonTransfer(staged),true);eq(moves,1)
+arrest.staged=nil
+local oldSave=a.saveArrest
+function a:saveArrest()error('injected stage persistence failure')end
+local ok=pcall(function()a:preparePrisonTransfer(arrest)end)
+eq(ok,false);eq(moves,1);eq(arrest.staged,nil)
+a.saveArrest=oldSave;a.teleport=oldTeleport;a.notify=nil;a.prison=nil;a:clearState()
 print('Adapter: accepted arrest fact snapshot, recovery and invalid-data rejection passed')
 
 local flags={attached=true,highLevel=1,sceneTier=1}
@@ -140,6 +186,9 @@ a:teleport({x=-10,y=20,z=5,yaw=-95})
 print('Adapter: gameplay gates and officer line-of-sight/distance contracts passed')
 
 local callbacks, hotkeys, observers={},{},{}
+-- Fixed facilities are configured immediately. Before world restoration the
+-- real adapter must safely wait, rather than relying on an unplaced cell.
+Game.GetDynamicEntitySystem=function()return{IsReady=function()return false end}end
 Game.GetScriptableSystemsContainer=function()return{Get=function(_,name)
     eq(name,'AAJCustodySystem');return nil
 end}end

@@ -1,0 +1,159 @@
+{
+  "asset": "AAJ Severe Confinement Cell",
+  "interior_size_xyz_m": [
+    4,
+    3.6,
+    3.1
+  ],
+  "collision_proxies": [
+    {
+      "name": "COL_Floor_Cell",
+      "shape": "box",
+      "center_blender_m": [
+        0,
+        0,
+        -0.12
+      ],
+      "size_m": [
+        4.56,
+        4.16,
+        0.24
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Floor_Corridor",
+      "shape": "box",
+      "center_blender_m": [
+        0,
+        -2.99,
+        -0.12
+      ],
+      "size_m": [
+        4.56,
+        2.1,
+        0.24
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Wall_Left",
+      "shape": "box",
+      "center_blender_m": [
+        -2.14,
+        0,
+        1.55
+      ],
+      "size_m": [
+        0.28,
+        4.16,
+        3.1
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Wall_Right",
+      "shape": "box",
+      "center_blender_m": [
+        2.14,
+        0,
+        1.55
+      ],
+      "size_m": [
+        0.28,
+        4.16,
+        3.1
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Wall_Back",
+      "shape": "box",
+      "center_blender_m": [
+        0,
+        1.94,
+        1.55
+      ],
+      "size_m": [
+        4,
+        0.28,
+        3.1
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Wall_FrontLeft",
+      "shape": "box",
+      "center_blender_m": [
+        -1.375,
+        -1.94,
+        1.55
+      ],
+      "size_m": [
+        1.25,
+        0.28,
+        3.1
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Wall_FrontRight",
+      "shape": "box",
+      "center_blender_m": [
+        1.375,
+        -1.94,
+        1.55
+      ],
+      "size_m": [
+        1.25,
+        0.28,
+        3.1
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Wall_DoorLintel",
+      "shape": "box",
+      "center_blender_m": [
+        0,
+        -1.94,
+        2.8
+      ],
+      "size_m": [
+        1.5,
+        0.28,
+        0.6
+      ],
+      "moving_with": null
+    },
+    {
+      "name": "COL_Ceiling",
+      "shape": "box",
+      "center_blender_m": [
+        0,
+        0,
+        3.22
+      ],
+      "size_m": [
+        4.56,
+        4.16,
+        0.24
+      ],
+      "moving_with": null
+    }
+  ],
+  "door_clear_width_m": 1.5,
+  "native_bed_anchor": [
+    -1,
+    0.45,
+    0.04,
+    180
+  ],
+  "native_door_anchor": [
+    0.75,
+    -1.97,
+    0.04,
+    0
+  ],
+  "furniture": "One native bed; no table, shelf, bench or sanitary fixtures"
+}

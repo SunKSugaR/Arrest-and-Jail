@@ -7,6 +7,7 @@ local Police = require('modules/police')
 local Trace = require('modules/arrest_trace')
 local Custody = require('modules/custody')
 local Restrictions = require('modules/restrictions')
+local HandcuffItem = require('modules/handcuff_item')
 local config = require('config')
 local api, core, sleep, settings
 local overlay, accumulator, fault = false, 0, nil
@@ -45,9 +46,10 @@ local function emergency()
     else core:startRelease(true) end
 end
 
-registerForEvent('onTweak',function() Restrictions.registerRecords() end)
+registerForEvent('onTweak',function() Restrictions.registerRecords();HandcuffItem.registerRecords() end)
 registerForEvent('onInit',function()
     if not Restrictions.recordsReady then Restrictions.registerRecords() end
+    if not HandcuffItem.ready then HandcuffItem.registerRecords() end
     settings=Settings.new(config)
     api=Adapter.new(); api.nativePrison=true
     api.restrictions=Restrictions.new(api,config)
@@ -81,7 +83,7 @@ registerForEvent('onInit',function()
         if api.loading then reset() end
     end)
     Observe('QuestTrackerGameController','OnInitialize',function() api.loading=false end)
-    print('[Arrest and Jail] v0.6.0 loaded. Stable release.')
+    print('[Arrest and Jail] v0.9.9 loaded. Handcuff inventory, manual wear and reusable key controls.')
 end)
 
 registerForEvent('onOverlayOpen',function() overlay=true end)
@@ -133,6 +135,7 @@ registerForEvent('onUpdate',function(dt)
             api.booking=core.pending and core.pending.prison~=nil and core.pending.kind~='release' or false
             stage='prison_update'
             if api.prison and (api.prison:configured() or state.prisonMode==1) then api.prison:update(elapsed,state) end
+            if api.prison then api.prison:updateVisit(elapsed) end
             stage='arrest_poll'
             core:pollArrest()
             stage='police_update'
@@ -151,7 +154,7 @@ registerForEvent('onDraw',function()
     safe(function()
         local player=Game.GetPlayer()
         if not player or not player:IsAttached() then return end
-local expanded=ImGui.Begin('Arrest and Jail | 0.6.0')
+local expanded=ImGui.Begin('Arrest and Jail | 0.9.9')
         safe(function()
             if not expanded then return end
             local state=api:readState()
@@ -162,6 +165,7 @@ local expanded=ImGui.Begin('Arrest and Jail | 0.6.0')
             if ImGui.Button('紧急释放 / 中止睡眠 / 返回参观前') then emergency() end
             if fault then ImGui.TextWrapped(fault) end
             if ImGui.CollapsingHeader('玩法配置') then settings:draw() end
+            if ImGui.CollapsingHeader('手铐与钥匙') then HandcuffItem.draw(api) end
             if ImGui.CollapsingHeader('牢房与维护') then
                 ImGui.Text(('近战控制：%s | 倒地逮捕：%s'):format(config.policeControlAI and '开' or '关',config.knockdownArrest and '开' or '关'))
                 if core.arrestStatus then ImGui.TextWrapped('最近逮捕检查：'..core.arrestStatus) end
@@ -169,12 +173,14 @@ local expanded=ImGui.Begin('Arrest and Jail | 0.6.0')
                 ImGui.TextWrapped('服刑限制：'..api.restrictions:status())
                 if ImGui.Button('重试归还暂管财物') then api.custody:retry() end
                 if ImGui.Button('导出财物诊断') then api.custody:export() end
-                ImGui.TextWrapped('床和门使用游戏原版交互。放置需要前方 8×8 米平坦空地。')
+                ImGui.TextWrapped('固定监狱位于圣多明戈原版监狱外侧。选择设施后可参观或测试入狱；床和门使用原版交互。')
                 if api.prison then
-                    ImGui.Text('床门就绪：'..tostring(api.prison.ready))
-                    if ImGui.Button('前方 12 米放置 / 移动牢房') and not core.pending then api.prison:place() end
+                    ImGui.Text('当前设施：'..(api.prison:selectedFacility()==2 and '重刑禁闭室' or '普通牢房'))
+                    if ImGui.Button('选择普通牢房') and not core.pending then api.prison:select(1) end
+                    if ImGui.Button('选择重刑禁闭室') and not core.pending then api.prison:select(2) end
+                    ImGui.Text(api.prison:statusText())
                     if ImGui.Button('参观牢房') and not core.pending then api.prison:visit() end
-                    if ImGui.Button('测试入狱（不罚款）') then core:directJail() end
+                    if ImGui.Button('测试入狱（不罚款）') then core:directJail(api.prison:selectedFacility()==2 and 3 or 1) end
                 end
                 if ImGui.Button('补缴罚款') then core:payDebt() end
                 if ImGui.Button('主动投降') then core:surrender() end

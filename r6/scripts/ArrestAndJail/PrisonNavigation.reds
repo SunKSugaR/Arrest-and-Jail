@@ -18,6 +18,9 @@ public class AAJPrisonNavigation extends ScriptableService {
   private let generation: Int32;
   private let origin: Vector4;
   private let yaw: Float;
+  private let facilityId: Int32;
+  private let fixedWorld: Bool;
+  private let frame: WorldTransform;
 
   public static func Get() -> ref<AAJPrisonNavigation> {
     return GameInstance.GetScriptableServiceContainer().GetService(n"AAJPrisonNavigation") as AAJPrisonNavigation;
@@ -56,7 +59,7 @@ public class AAJPrisonNavigation extends ScriptableService {
     while i <= steps {
       offset = -length / 2.0 + radius + (length - 2.0 * radius) * Cast<Float>(i) / Cast<Float>(steps);
       local = new Vector4(x + dx * offset, y + dy * offset, 0.0, 1.0);
-      world = WorldPosition.ToVector4(WorldTransform.TransformPoint(this.owner.GetWorldTransform(), local));
+      world = WorldPosition.ToVector4(WorldTransform.TransformPoint(this.frame, local));
       obstacle = this.navigation.AddObstacle(world, radius, height, NavGenAgentSize.Human);
       if !IsDefined(obstacle) { return false; }
       ArrayPush(this.obstacles, obstacle);
@@ -73,18 +76,35 @@ public class AAJPrisonNavigation extends ScriptableService {
     this.pending = true;
   }
 
-  public final func Ensure(owner: ref<Entity>) -> Bool {
+  public final func Ensure(owner: ref<Entity>, opt facilityId: Int32, opt fixedWorld: Bool) -> Bool {
     if !IsDefined(owner) || !owner.IsAttached() { this.Clear(); return false; }
-    if this.owner == owner && ArraySize(this.obstacles) > 0
-      && Vector4.Distance(this.origin, owner.GetWorldPosition()) < 0.01
-      && AbsF(this.yaw - owner.GetWorldYaw()) < 0.01 { return true; }
+    let frame = owner.GetWorldTransform();
+    if fixedWorld {
+      let world = GameInstance.GetScriptableServiceContainer().GetService(n"AAJPrisonWorld") as AAJPrisonWorld;
+      let nodeFrame: Transform;
+      if !IsDefined(world) || !world.Frame(facilityId, nodeFrame) { this.Clear(); return false; }
+      WorldTransform.SetPosition(frame, Transform.GetPosition(nodeFrame));
+      WorldTransform.SetOrientation(frame, Transform.GetOrientation(nodeFrame));
+    }
+    let origin = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(frame));
+    let angles = Quaternion.ToEulerAngles(WorldTransform.GetOrientation(frame));
+    let yaw = angles.Yaw;
+    if this.owner == owner && this.facilityId == facilityId && Equals(this.fixedWorld, fixedWorld) && ArraySize(this.obstacles) > 0
+      && Vector4.Distance(this.origin, origin) < 0.01
+      && AbsF(this.yaw - yaw) < 0.01 { return true; }
     this.Clear();
     this.owner = owner;
-    this.origin = owner.GetWorldPosition();
-    this.yaw = owner.GetWorldYaw();
+    this.facilityId = facilityId;
+    this.origin = origin;
+    this.yaw = yaw;
+    this.frame = frame;
+    this.fixedWorld = fixedWorld;
     this.navigation = GameInstance.GetNavigationSystem(GetGameInstance());
     if !IsDefined(this.navigation) { this.Clear(); return false; }
     // Kept in sync with the five full-height COL_Wall_* boxes by validation.
+    if facilityId == 2 {
+      if !this.SevereWalls() { this.Clear(); return false; }
+    } else {
     if !this.AddWall(-3.14, 0.0, 0.0, 1.0, 5.56, 3.1)
       || !this.AddWall(3.14, 0.0, 0.0, 1.0, 5.56, 3.1)
       || !this.AddWall(0.0, 2.64, 1.0, 0.0, 6.0, 3.1)
@@ -92,6 +112,7 @@ public class AAJPrisonNavigation extends ScriptableService {
       || !this.AddWall(1.875, -2.64, 1.0, 0.0, 2.25, 3.1) {
       this.Clear();
       return false;
+    }
     }
     this.Schedule();
     return true;
@@ -106,12 +127,20 @@ public class AAJPrisonNavigation extends ScriptableService {
       return;
     }
     // Also follows a transform change when CET is paused during a scene.
-    if Vector4.Distance(this.origin, this.owner.GetWorldPosition()) >= 0.01
-      || AbsF(this.yaw - this.owner.GetWorldYaw()) >= 0.01 {
-      this.Ensure(this.owner);
+    if !this.fixedWorld && (Vector4.Distance(this.origin, this.owner.GetWorldPosition()) >= 0.01
+      || AbsF(this.yaw - this.owner.GetWorldYaw()) >= 0.01) {
+      this.Ensure(this.owner, this.facilityId);
       return;
     }
     this.Schedule();
+  }
+
+  private final func SevereWalls() -> Bool {
+    return this.AddWall(-2.14, 0.0, 0.0, 1.0, 4.16, 3.1)
+      && this.AddWall(2.14, 0.0, 0.0, 1.0, 4.16, 3.1)
+      && this.AddWall(0.0, 1.94, 1.0, 0.0, 4.0, 3.1)
+      && this.AddWall(-1.375, -1.94, 1.0, 0.0, 1.25, 3.1)
+      && this.AddWall(1.375, -1.94, 1.0, 0.0, 1.25, 3.1);
   }
 }
 

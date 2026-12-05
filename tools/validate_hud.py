@@ -13,6 +13,7 @@ args = parser.parse_args()
 source = ROOT/'r6/scripts/ArrestAndJail'
 bundle = args.game/'r6/cache/final.redscripts'
 codeware = args.game/'red4ext/plugins/Codeware/Scripts'
+tweakxl = args.game/'red4ext/plugins/TweakXL/Scripts'
 output = ROOT/'build/native-devices/AAJ-validation.redscripts'
 output.parent.mkdir(parents=True, exist_ok=True)
 report = output.parent/'validation.json'
@@ -26,13 +27,13 @@ empty.mkdir(exist_ok=True)
 subprocess.run([str(ROOT/'.tools/redscript-cli-1.0.4.exe'), 'compile', '-s', str(empty),
                 '-b', str(bundle), '-o', str(baseline)], check=True, capture_output=True)
 output.unlink(missing_ok=True)  # v0.5 CLI can return zero even on a compile error.
-subprocess.run([str(args.compiler), 'compile', '-s', str(codeware), '-s', str(source), '-b', str(baseline), '-o', str(output)], check=True)
+subprocess.run([str(args.compiler), 'compile', '-s', str(codeware), '-s', str(tweakxl), '-s', str(source), '-b', str(baseline), '-o', str(output)], check=True)
 if not output.is_file() or output.stat().st_size == 0:
     raise SystemExit('Compiler did not produce a bundle; see diagnostics above.')
 mod_settings = args.game/'red4ext/plugins/mod_settings'
 with_settings = output.parent/'AAJ-with-mod-settings.redscripts'
 with_settings.unlink(missing_ok=True)
-subprocess.run([str(args.compiler), 'compile', '-s', str(codeware), '-s', str(mod_settings),
+subprocess.run([str(args.compiler), 'compile', '-s', str(codeware), '-s', str(tweakxl), '-s', str(mod_settings),
                 '-s', str(source), '-b', str(baseline), '-o', str(with_settings)], check=True)
 assert with_settings.is_file() and with_settings.stat().st_size>0, 'Mod Settings compilation failed'
 assert hashlib.sha256(bundle.read_bytes()).hexdigest() == baseline_hash

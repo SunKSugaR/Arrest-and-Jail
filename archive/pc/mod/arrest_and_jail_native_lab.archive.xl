@@ -1,6 +1,38 @@
+factories:
+  - aaj\restraints\items.csv
+
+localization:
+  onscreens:
+    en-us:
+      - aaj\restraints\en-us.json
+    zh-cn:
+      - aaj\restraints\zh-cn.json
+
 quest:
   phases:
     - path: arrest_jail\native_lab\launcher_v2.questphase
       parent: base\quest\cyberpunk2077.quest
     - path: arrest_jail\native_lab\launcher_v2.questphase
       parent: ep1\quest\ep1_standalone.quest
+
+streaming:
+  blocks:
+    - arrest_jail\cell\prison_world.streamingblock
+  sectors:
+    - path: base\worlds\03_night_city\_compiled\default\exterior_-9_-11_0_0.streamingsector
+      expectedNodes: 1157
+      nodeDeletions:
+        - index: 108
+          type: worldCrowdParkingSpaceNode
+        - index: 110
+          type: worldCrowdParkingSpaceNode
+        - index: 111
+          type: worldCrowdParkingSpaceNode
+        - index: 112
+          type: worldCrowdParkingSpaceNode
+        - index: 125
+          type: worldCrowdParkingSpaceNode
+        - index: 126
+          type: worldCrowdParkingSpaceNode
+        - index: 131
+          type: worldCrowdParkingSpaceNode

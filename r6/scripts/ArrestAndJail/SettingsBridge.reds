@@ -2,6 +2,18 @@
 public class AAJGameplaySettings extends IScriptable {
   @runtimeProperty("ModSettings.mod", "AAJ 逮捕与服刑")
   @runtimeProperty("ModSettings.category", "服刑限制")
+  @runtimeProperty("ModSettings.displayName", "重刑手铐")
+  @runtimeProperty("ModSettings.description", "新重刑刑期装备手铐并禁止拔枪、攻击。睡觉时暂停背手动作，手铐仍装备；出狱、紧急释放或关闭本项卸下。使用独立附件槽，保留现有衣物和义体。旧刑期不补加手铐。")
+  public let severeHandcuffsEnabled: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "AAJ 逮捕与服刑")
+  @runtimeProperty("ModSettings.category", "收押设施")
+  @runtimeProperty("ModSettings.displayName", "重刑收押（三至四星）")
+  @runtimeProperty("ModSettings.description", "对新逮捕生效。先在牢房与维护中选择并测试固定重刑禁闭室，再开启。重刑收押暂管财物；缺少设施时不转送普通牢房。")
+  public let severeArrestEnabled: Bool = false;
+
+  @runtimeProperty("ModSettings.mod", "AAJ 逮捕与服刑")
+  @runtimeProperty("ModSettings.category", "服刑限制")
   @runtimeProperty("ModSettings.displayName", "服刑期间禁战")
   @runtimeProperty("ModSettings.description", "立即生效。限制武器、拳击、投掷、主动义体和快速破解；保留移动、视角、扫描及床门交互。出狱／紧急释放后解除 AAJ 限制，不拆除义体。")
   public let prisonCombatRestriction: Bool = false;
@@ -15,7 +27,7 @@ public class AAJGameplaySettings extends IScriptable {
   @runtimeProperty("ModSettings.mod", "AAJ 逮捕与服刑")
   @runtimeProperty("ModSettings.category", "按键绑定")
   @runtimeProperty("ModSettings.displayName", "主动投降")
-  @runtimeProperty("ModSettings.description", "一至二星时面向附近可见警员投降。默认未绑定；请选用不与原版或其他模组冲突的键。床、睡觉和开门使用原版交互，无需另绑。")
+  @runtimeProperty("ModSettings.description", "有可用收押设施时向附近可见警员投降。默认未绑定；请选用不与原版或其他模组冲突的键。床、睡觉和开门使用原版交互，无需另绑。")
   public let surrenderKey: EInputKey = EInputKey.IK_None;
 
   @runtimeProperty("ModSettings.mod", "AAJ 逮捕与服刑")

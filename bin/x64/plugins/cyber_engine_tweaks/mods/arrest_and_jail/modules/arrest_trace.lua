@@ -7,7 +7,7 @@ end
 local function checkpointKey(row)
     local prison=type(row.prison)=='table' and row.prison or {}
     return json.encode({kind=row.kind,phase=row.phase,message=row.message,fault=row.fault,error=row.error,custody=row.custody,restrictions=row.restrictions,
-        prison={ready=prison.ready,failed=prison.failed,reason=prison.reason,parts=prison.parts},
+        prison={ready=prison.ready,failed=prison.failed,reason=prison.reason,parts=prison.parts,facilityId=prison.facilityId},
         downEntries=type(row.player)=='string' and row.player:match('entries=(%d+)') or nil,
         warning=type(row.ai)=='string' and row.ai:match('warningReason=([^ ]+)') or nil})
 end
@@ -25,7 +25,7 @@ function Trace:append(row)
     end
     local file,err=io.open('arrest-debug.json','w')
     if not file then error(err) end
-    local ok,writeErr=file:write(json.encode({schema=3,version='0.6.0',events=self.history,checkpoints=self.checkpoints}))
+    local ok,writeErr=file:write(json.encode({schema=3,version='0.8.1',events=self.history,checkpoints=self.checkpoints}))
     local closed,closeErr=file:close();assert(ok,writeErr);assert(closed,closeErr)
     self.last=signature
 end

@@ -14,6 +14,7 @@ class NavigationGeometry(unittest.TestCase):
         cls.proxies = {p['name']: p for p in json.loads(
             (ROOT/'assets/prison_cell/manifest.json').read_text())['collision_proxies']}
         source = (ROOT/'r6/scripts/ArrestAndJail/PrisonNavigation.reds').read_text()
+        source=source.split('private final func SevereWalls()')[0]
         cls.walls = [tuple(map(float, args.split(','))) for args in
                      re.findall(r'this\.AddWall\(([-\d.,\s]+)\)', source)]
         cls.radius = float(re.search(r'let radius = ([\d.]+);', source)[1])
@@ -57,6 +58,43 @@ class NavigationGeometry(unittest.TestCase):
         for actual, expected in zip(p['size_m'],(1.3,.55,.07)):
             self.assertAlmostEqual(actual,expected,places=5)
         self.assertIsNone(p['moving_with'])
+
+
+class SevereGeometry(unittest.TestCase):
+    def test_navigation_covers_severe_walls_and_keeps_door_open(self):
+        manifest=json.loads((ROOT/'assets/severe_cell/manifest.json').read_text())
+        source=(ROOT/'r6/scripts/ArrestAndJail/PrisonNavigation.reds').read_text().split('private final func SevereWalls()')[1]
+        walls=[tuple(map(float,a.split(','))) for a in re.findall(r'this\.AddWall\(([-\d.,\s]+)\)',source)]
+        expected=[]
+        for p in manifest['collision_proxies']:
+            if p['name'].startswith('COL_Wall_') and p['size_m'][2]>3:
+                x,y,z=p['center_blender_m'];sx,sy,sz=p['size_m']
+                expected.append((x,y,float(sx>sy),float(sy>sx),max(sx,sy),sz))
+        self.assertCountEqual(walls,expected)
+        circles=[]
+        for x,y,dx,dy,length,height in walls:
+            steps=math.ceil((length-.4)/.25)
+            for i in range(steps+1):
+                d=-length/2+.2+(length-.4)*i/steps;px=x+dx*d;py=y+dy*d
+                circles.append((px,py))
+                self.assertGreaterEqual(math.hypot(px-max(-.75,min(.75,px)),py-max(-2.2,min(-1.7,py)))+1e-6,.2)
+        self.assertEqual(len(circles),60)
+        for x,y in ((.15,.35),(.7,-.25),(0,-1.02)):
+            self.assertTrue(all(math.hypot(x-a,y-b)>.55 for a,b in circles))
+
+    def test_bed_and_player_clearance_inside_small_room(self):
+        manifest=json.loads((ROOT/'assets/severe_cell/manifest.json').read_text())
+        self.assertEqual(manifest['interior_size_xyz_m'],[4,3.6,3.1])
+        self.assertEqual(len(manifest['collision_proxies']),9)
+        self.assertFalse(any(any(word in p['name'] for word in ('Shelf','Toilet','Basin','Bench','Bed')) for p in manifest['collision_proxies']))
+        # The native bed remains separate. Its validated scene exits at this
+        # transformed point with enough radius for the player's capsule.
+        alignment=json.loads((ROOT/'resources/native-lab/sleep_alignment.json').read_text())
+        x,y,z,yaw=manifest['native_bed_anchor'];a=math.radians(yaw)
+        dx,dy,dz=alignment['exit']['position']
+        landing=(x+dx*math.cos(a)-dy*math.sin(a),y+dx*math.sin(a)+dy*math.cos(a),z+dz)
+        self.assertAlmostEqual(landing[0],.15);self.assertAlmostEqual(landing[1],.35)
+        self.assertLess(abs(landing[0])+.35,2);self.assertLess(abs(landing[1])+.35,1.8)
 
 
 if __name__ == '__main__':

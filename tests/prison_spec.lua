@@ -2,6 +2,10 @@ local Layout=require('modules/layout')
 local Prison=require('modules/prison')
 local function near(a,b)assert(math.abs(a-b)<.0001,tostring(a)..' != '..tostring(b))end
 local function point(x,y,z,yaw)return{x=x,y=y or 0,z=z or 0,yaw=yaw or 0}end
+for i,key in ipairs({'x','y','z','yaw'}) do
+    near(Layout.severeAnchors.nativeBed[key],SEVERE_BED_ANCHOR[i])
+    near(Layout.severeAnchors.nativeDoor[key],SEVERE_DOOR_ANCHOR[i])
+end
 local entities,tags,created,deleted={},{},0,0
 local system={}
 function system:IsReady()return true end
@@ -41,7 +45,7 @@ function bridge:SetSentenceLocked(id,value)
 end
 Game.GetDynamicEntitySystem=function()return system end
 local navigation={count=0,cleared=0}
-function navigation:Ensure(owner)self.owner=owner;self.count=owner and owner.attached and 86 or 0;return self.count>0 end
+function navigation:Ensure(owner,id)self.owner=owner;self.facilityId=id;self.count=owner and owner.attached and (id==2 and 60 or 86) or 0;return self.count>0 end
 function navigation:Count()return self.count end
 function navigation:Clear()self.owner=nil;self.count=0;self.cleared=self.cleared+1 end
 Game.GetScriptableServiceContainer=function()return{GetService=function(_,name)
@@ -55,6 +59,7 @@ NewObject=function()return{}end
 local api={}
 function api:notify(t)self.message=t end
 local p=setmetatable({api=api,layout={origin=point(100)},timer=0,ready=false},Prison)
+function p:save()self.saved=(self.saved or 0)+1 end
 assert(not p:update(.25,{phase=0}) and created==3)
 assert(p:update(.75,{phase=0}) and bridge.request==false)
 assert(p:diagnostic().navigationReady and navigation.owner==entities[p.staticID])
@@ -98,6 +103,7 @@ p:retry();assert(not p.failed)
 assert(p:update(1,{phase=3,prisonMode=1,roomOrigin=point(300)}))
 assert(created==previousCreated and p:diagnostic().reason=='ready')
 -- Only missing entities are rebuilt, at the same origin; healthy entities stay.
+p.layout.activeFacility=nil
 p:update(1,{phase=0})
 local oldBody,oldDoor=p.staticID,p.doorID
 system:DeleteEntity(p.bedID)
@@ -116,6 +122,7 @@ assert(created==stableCreated,'Never rebuild a bed during sleep')
 api.nativeSleep=nil
 -- Rotating an existing placement must replace the old oriented entities too.
 local beforeRotation=created
+p.layout.activeFacility=nil
 p.layout.origin.yaw=p.layout.origin.yaw+90
 p:update(1,{phase=0})
 assert(created==beforeRotation+3)
@@ -142,4 +149,143 @@ assert(created==beforeInitCreated and deleted==beforeInitDeleted)
 local initRequests=bridge.initRequests[p.bedID]+bridge.initRequests[p.doorID]
 p:update(3,{phase=0})
 assert(bridge.initRequests[p.bedID]+bridge.initRequests[p.doorID]==initRequests,'Do not reinitialize ready devices')
+-- Keep independent placements while only one native scene anchor is live.
+function api:position()return self.point or point(-999)end
+function api:readState()return self.state or {phase=0}end
+function api:canAct()return true end
+function p:save()self.saved=(self.saved or 0)+1 end -- Never write user placement in tests.
+local ordinaryOrigin=p.layout.origin
+p.layout.severeOrigin=point(700,30,12,90)
+p:select(2)
+assert(p:selectedFacility()==2 and not p.ready)
+local beforeSwitch=created
+assert(not p:update(1,{phase=0}) and p.reason=='switching_facility')
+assert(created==beforeSwitch,'Wait for old native bed removal before spawning its replacement')
+assert(p:update(1,{phase=0}) and p.facilityId==2)
+assert(p.layout.origin==ordinaryOrigin and created==beforeSwitch+3)
+assert(entities[p.staticID].path=='arrest_jail\\cell\\severe_static.ent')
+assert(navigation.facilityId==2)
+local severeBed=Layout.world(p.origin,Layout.severeAnchors.nativeBed)
+near(entities[p.bedID].point.x,severeBed.x);near(entities[p.bedID].point.y,severeBed.y)
+local severeLanding=Layout.world(severeBed,point(-1.15,.1,0,-90))
+local severeExpected=Layout.world(p.origin,point(.15,.35,.04,90))
+near(severeLanding.x,severeExpected.x);near(severeLanding.y,severeExpected.y)
+local countBeds=0
+for _,entity in pairs(entities) do if entity.tag=='aaj_lab_bed_anchor_v1' then countBeds=countBeds+1 end end
+assert(countBeds==1)
+-- A serving snapshot overrides subsequent configuration, even when feature is off.
+local snapshot=point(800,60,20,180)
+p:update(1,{phase=1,prisonMode=1,facilityId=2,roomOrigin=snapshot,remaining=100})
+near(p.origin.x,800);assert(p.facilityId==2)
+api.state={phase=1};p:select(1);assert(p:selectedFacility()==2)
+api.state={phase=0};api.point=p.origin;p:select(1);assert(p:selectedFacility()==2)
+api.point=point(-999)
+-- After release the active building must not switch under the player.
+local configuredSevere=p.layout.severeOrigin
+p:update(1,{phase=0});assert(p.facilityId==2);near(p.origin.x,800)
+assert(p.layout.severeOrigin==configuredSevere)
+p:reset();p:update(1,{phase=0});near(p.origin.x,800)
+p:select(1);assert(not p:update(1,{phase=0}));assert(p:update(1,{phase=0}))
+assert(p.facilityId==1 and p.layout.origin==ordinaryOrigin and p.layout.severeOrigin==configuredSevere)
+-- Simulate asynchronous deletion: old devices must vanish before a new tagged
+-- bed is created, even if the body is already removed from the tag index.
+local realDelete=system.DeleteEntity
+local queued={}
+function system:DeleteEntity(id)queued[#queued+1]=id end
+p:select(2);local beforeAsync=created
+assert(not p:update(1,{phase=0}));assert(not p:update(1,{phase=0}))
+assert(created==beforeAsync and p.reason=='waiting_facility_detach')
+for _,id in ipairs(queued) do realDelete(system,id) end
+system.DeleteEntity=realDelete
+assert(p:update(1,{phase=0}) and created==beforeAsync+3)
+-- Resetting Lua does not permit switching a live building under the player.
+api.point=p.origin;p:reset();p.layout.selectedFacility=1;p.layout.activeFacility=nil
+local beforeNear=created
+assert(not p:update(1,{phase=0}) and p.reason=='leave_current_facility_before_switch')
+assert(created==beforeNear)
 print('Prison: three native entities, tag reuse, rotated bed landing, booking lock, asynchronous lock/open receipts and missing-bed gate passed')
+
+-- Fixed-world migration: the sector owns both building anchors. Codeware owns
+-- only the active native devices; missing physical walls must stop admission.
+api.point=point(-999);p.world=require('modules/world_layout');p:reset()
+local oldOrdinary,oldSevere=p.layout.origin,p.layout.severeOrigin
+local worldBodies={}
+for id,origin in pairs(p.world.origins) do
+    local body={attached=true,origin=origin}
+    function body:IsAttached()return self.attached end
+    function body:GetWorldPosition()return self.origin end
+    function body:GetWorldYaw()return self.origin.yaw end
+    worldBodies[id]=body
+end
+local worldBridge={npc=5,player=5}
+function worldBridge:Registered(id)return worldBodies[id].attached end
+function worldBridge:Body()error("World scene must not require an entity lookup")end
+function worldBridge:WallHits(_,group)return group=='NPCBlocker' and self.npc or self.player end
+Game.GetScriptableServiceContainer=function()return{GetService=function(_,name)
+    if name=='AAJPrisonNavigation' then return navigation end
+    if name=='AAJPrisonWorld' then return worldBridge end
+    return bridge
+end}end
+local beforeWorld=created
+assert(not p:update(1,{phase=0})) -- retires legacy body and devices
+assert(p:update(2,{phase=0}) and p.fixedWorld and p.staticID==nil)
+assert(created==beforeWorld+2,'World shells must never be dynamically spawned')
+assert(navigation.owner==entities[p.doorID],'Fixed navigation uses a device lifetime, not a missing world entity')
+assert(p.layout.origin==oldOrdinary and p.layout.severeOrigin==oldSevere,'Keep old placements intact')
+near(p.origin.x,p.world.origins[1].x)
+worldBridge.npc=4
+assert(not p:update(2,{phase=0}) and p.reason=='world_collision_not_ready')
+assert(p:diagnostic().wallNPC==4 and p:diagnostic().wallPlayer==5)
+worldBridge.npc=5;assert(p:update(2,{phase=0}))
+worldBodies[1].attached=false
+assert(not p:update(2,{phase=0}))
+worldBodies[1].attached=true;assert(p:update(2,{phase=0}))
+local beforeDevices=created
+p:select(2);assert(not p:update(1,{phase=0}))
+assert(p:update(2,{phase=0}) and p.facilityId==2 and created==beforeDevices+2)
+assert(worldBodies[1].attached and worldBodies[2].attached,'Switching cannot delete world buildings')
+-- Reset/restore a fixed sentence: reuse devices and retain the world origin.
+local fixedSnapshot=p.world.origins[2];local beforeReload=created
+p:reset();assert(p:update(2,{phase=1,remaining=100,prisonMode=1,facilityId=2,roomOrigin=fixedSnapshot}))
+assert(created==beforeReload and p.fixedWorld)
+-- Pre-migration saves retain old serving position and keep their floor after
+-- release until the player leaves. New bookings use the fixed facility.
+local legacySnapshot=point(1200,40,10,30)
+api.point=legacySnapshot
+p:reset()
+assert(not p:update(2,{phase=1,remaining=100,prisonMode=1,facilityId=2,roomOrigin=legacySnapshot}))
+assert(p:update(2,{phase=1,remaining=100,prisonMode=1,facilityId=2,roomOrigin=legacySnapshot}))
+assert(not p.fixedWorld and p.origin.x==1200)
+p:update(2,{phase=0});assert(p.origin.x==1200)
+near(p:placement(2).x,p.world.origins[2].x)
+api.point=point(-999)
+assert(not p:update(2,{phase=0}));assert(p:update(2,{phase=0}) and p.fixedWorld)
+local saved=p.saved;p:place();assert(p.saved==saved and p.layout.severeOrigin==oldSevere)
+print('Fixed world: owned-device switching, five-wall collision gate, reload and old-sentence migration passed')
+
+-- Remote devices stay usable for staged transfer when the physics region is
+-- absent. No healthy device churn, no false ready, and no navigation receipts.
+worldBridge.npc,worldBridge.player=0,0
+local stable=created
+assert(not p:update(30,{phase=0}))
+assert(p.devicesReady and not p.ready and not p.failed)
+assert(p.reason=='world_collision_not_ready' and p.navigationCount==0)
+assert(not p:update(30,{phase=0}) and created==stable and not p.failed)
+function api:teleport(target)self.point=target;self.teleports=(self.teleports or 0)+1 end
+local visitOrigin=api:position()
+p:visit();assert(p.visitPending and api.point==p.world.approach)
+local selected=p:selectedFacility();p:select(selected==1 and 2 or 1)
+assert(p:selectedFacility()==selected,'Do not switch during a visit transfer')
+p:updateVisit(5);assert(p.visitPending and api.point==p.world.approach)
+worldBridge.npc,worldBridge.player=5,5
+p:update(2,{phase=0});p:updateVisit(1)
+assert(not p.visitPending and p.ready)
+near(api.point.x,Layout.world(p.origin,Layout.forFacility(p.facilityId).jail).x)
+p:returnFromPreview();assert(api.point==visitOrigin)
+-- A failed physics load and manual return both cancel the pending visit.
+worldBridge.npc,worldBridge.player=0,0;p:update(2,{phase=0})
+p:visit();p:updateVisit(30);assert(not p.visitPending and api.point==visitOrigin)
+p:visit();p:returnFromPreview();local before=api.teleports
+worldBridge.npc,worldBridge.player=5,5;p:update(2,{phase=0});p:updateVisit(1)
+assert(api.teleports==before,'Cancelled visit must not teleport later')
+print('Fixed world: registered-node readiness, remote device initialization, staged visits, timeout and cancellation passed')

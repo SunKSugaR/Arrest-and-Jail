@@ -1,0 +1,86 @@
+{
+  "source": "engine/physics/collision_presets.json, extracted from installed basegame_1_engine.archive",
+  "presets": {
+    "NPC Collision": {
+      "CollisionType": [
+        "AI"
+      ],
+      "CollisionMask": [
+        "Static",
+        "Dynamic",
+        "Destructible",
+        "Terrain",
+        "Collider",
+        "Ragdoll",
+        "Ragdoll Inner"
+      ],
+      "QueryDetect": [
+        "AI",
+        "PhotoModeCamera",
+        "NPCCollision"
+      ]
+    },
+    "World Static": {
+      "CollisionType": [
+        "Static",
+        "VehicleBlocker",
+        "TankBlocker",
+        "PlayerBlocker",
+        "NPCBlocker"
+      ],
+      "CollisionMask": [
+        "AI",
+        "Static",
+        "Dynamic",
+        "Destructible",
+        "Terrain",
+        "Collider",
+        "Particle",
+        "Debris"
+      ],
+      "QueryDetect": [
+        "Static",
+        "Visibility",
+        "Shooting",
+        "VehicleBlocker",
+        "PhotoModeCamera",
+        "VehicleBlocker",
+        "TankBlocker",
+        "PlayerBlocker"
+      ]
+    },
+    "Simple Environment Collision": {
+      "CollisionType": [
+        "Static",
+        "VehicleBlocker",
+        "TankBlocker",
+        "PlayerBlocker",
+        "NPCBlocker"
+      ],
+      "CollisionMask": [
+        "Ragdoll",
+        "Ragdoll Inner",
+        "Dynamic",
+        "Destructible",
+        "Debris",
+        "Particle"
+      ],
+      "QueryDetect": [
+        "Static",
+        "VehicleBlocker",
+        "TankBlocker",
+        "PlayerBlocker",
+        "NPCBlocker",
+        "PhotoModeCamera"
+      ]
+    },
+    "Complex Environment Collision": {
+      "CollisionType": [],
+      "CollisionMask": [],
+      "QueryDetect": [
+        "Shooting",
+        "Visibility"
+      ]
+    }
+  }
+}

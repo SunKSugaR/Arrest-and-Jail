@@ -1,5 +1,7 @@
 -- Native Settings / CET persist overrides for exposed fields in settings.json.
 return {
+    severeArrestEnabled = false, -- Enable after placing and checking the separate confinement cell.
+    severeHandcuffsEnabled = true, -- Saved restraint policy 1; old sentences remain unchanged.
     prisonCombatRestriction = false, -- Optional combat restrictions while confined.
     prisonPoliceSuppression = false, -- Independent named police lock while confined.
     custodyEnabled = false, -- Optional property storage on admission; release returns held items.

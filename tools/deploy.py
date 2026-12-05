@@ -17,6 +17,7 @@ from release import DEFAULT_GAME, ROOT, RUNTIME_PACKAGE
 MOD = 'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail/'
 SCRIPTS = 'r6/scripts/ArrestAndJail/'
 ASSETS = {'archive/pc/mod/arrest_and_jail_cell.archive',
+          'archive/pc/mod/arrest_and_jail_handcuffs.archive',
           'archive/pc/mod/arrest_and_jail_native_lab.archive',
           'archive/pc/mod/arrest_and_jail_native_lab.archive.xl'}
 STATE = '.aaj-deployment.json'

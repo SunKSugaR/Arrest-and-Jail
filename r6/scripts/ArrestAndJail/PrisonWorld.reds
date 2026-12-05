@@ -1,0 +1,45 @@
+// World-streamed building anchors are never owned/deleted by DynamicEntitySystem.
+public class AAJPrisonWorld extends ScriptableService {
+  // A registered world node is not necessarily an entity in FindEntityByID.
+  // Read its authored transform even when the local physics region is unloaded.
+  public final func Frame(facilityId: Int32, out frame: Transform) -> Bool {
+    let node: GlobalNodeRef;
+    if facilityId == 2 { node.hash = 5810502820999060616ul; }
+    else { node.hash = 16103400703163909935ul; }
+    return GameInstance.GetNodeTransform(GetGameInstance(), node, frame);
+  }
+
+  public final func Registered(facilityId: Int32) -> Bool {
+    let frame: Transform;
+    return this.Frame(facilityId, frame);
+  }
+
+  private final func WallHit(frame: Transform, x: Float, y: Float, dx: Float, dy: Float, group: CName) -> Bool {
+    let center = Transform.TransformPoint(frame, new Vector4(x, y, 1.4, 1.0));
+    let start = Transform.TransformPoint(frame, new Vector4(x-dx*0.6, y-dy*0.6, 1.4, 1.0));
+    let end = Transform.TransformPoint(frame, new Vector4(x+dx*0.6, y+dy*0.6, 1.4, 1.0));
+    let hit: TraceResult;
+    if !GameInstance.GetSpatialQueriesSystem(GetGameInstance()).SyncRaycastByCollisionGroup(start, end, group, hit, true, false) {
+      return false;
+    }
+    return Vector4.Distance(center, Cast<Vector4>(hit.position)) < 0.24;
+  }
+
+  // Physical queries, independent of AddObstacle handles. Never report ready
+  // from an attached visual anchor alone; require all five wall segments.
+  public final func WallHits(facilityId: Int32, group: CName) -> Int32 {
+    let frame: Transform;
+    if !this.Frame(facilityId, frame) { return 0; }
+    let halfX = 3.14;
+    let halfY = 2.64;
+    let frontX = 1.875;
+    let count = 0;
+    if facilityId == 2 { halfX = 2.14; halfY = 1.94; frontX = 1.375; }
+    if this.WallHit(frame, -halfX, 0.0, 1.0, 0.0, group) { count += 1; }
+    if this.WallHit(frame, halfX, 0.0, 1.0, 0.0, group) { count += 1; }
+    if this.WallHit(frame, 0.0, halfY, 0.0, 1.0, group) { count += 1; }
+    if this.WallHit(frame, -frontX, -halfY, 0.0, 1.0, group) { count += 1; }
+    if this.WallHit(frame, frontX, -halfY, 0.0, 1.0, group) { count += 1; }
+    return count;
+  }
+}

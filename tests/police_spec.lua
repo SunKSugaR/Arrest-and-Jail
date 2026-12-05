@@ -11,7 +11,7 @@ local function fixture()
     function api:canAct() return self.allowed end
     function api:readState() return {phase=self.phase} end
     function api:stars() return self.heat end
-    function api:locations() if not self.noJail then return {x=0,y=0,z=0,yaw=0} end end
+    function api:locations(id) if not self.noJail and (id~=2 or self.severePlaced) then return {x=0,y=0,z=0,yaw=0} end end
     function api:policeBridge() if not self.missing then return bridge end end
     function api:player() return self end
     function api:notify(t) self.notices[#self.notices+1]=t end
@@ -71,4 +71,11 @@ test('menu reset preserves encounter, no heat and lifecycle reset allow a new wa
     a.allowed=true;a.heat=0;p:update();assert(b.ended==1)
     p:reset(true);assert(b.ended==2)
 end)
+test('severe pursuit requires both enabled policy and separate placement',function()
+    local p,a,b,c=fixture();a.heat=4;c.severeArrestEnabled=true
+    p:update();assert(#b.calls==0)
+    a.severePlaced=true;p:update();assert(#b.calls==1 and b.calls[1].enabled)
+    c.severeArrestEnabled=false;p:update();assert(#b.calls==1 and b.resets>0)
+end)
+
 print(('Police: %d lifecycle/policy contract tests passed; engine behavior requires in-game verification'):format(count))

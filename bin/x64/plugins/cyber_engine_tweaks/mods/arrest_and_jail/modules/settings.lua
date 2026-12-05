@@ -2,6 +2,10 @@
 local Settings = {}
 Settings.__index = Settings
 Settings.options = {
+    {key='severeHandcuffsEnabled',label='重刑手铐',boolean=true,
+        description='新重刑刑期装备手铐并禁止拔枪、攻击。睡觉时暂停背手动作，手铐仍装备；出狱、紧急释放或关闭本项卸下。使用独立附件槽，保留现有衣物和义体。旧刑期不补加手铐。'},
+    {key='severeArrestEnabled',label='重刑收押（三至四星）',boolean=true,
+        description='对新逮捕生效。先在牢房与维护中选择并测试固定重刑禁闭室，再开启。重刑收押暂管财物；缺少设施时不转送普通牢房。'},
     {key='prisonCombatRestriction',label='服刑期间禁战',boolean=true,
         description='立即生效。限制武器、拳击、投掷、主动义体和快速破解；保留移动、视角、扫描及床门交互。出狱／紧急释放后解除 AAJ 限制，不拆除义体。'},
     {key='prisonPoliceSuppression',label='服刑期间暂停警方追捕',boolean=true,

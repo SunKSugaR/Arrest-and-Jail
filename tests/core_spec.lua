@@ -18,7 +18,10 @@ local function fixture(stars, money)
     function a:writeRemaining(n) self.state.remaining=n end
     function a:clearState() self.state={phase=0} end
     function a:stars() return self.wanted end
-    function a:locations() return copy(self.cell), copy(self.exit), copy(self.prisonMeta) end
+    function a:locations(id)
+        if id==2 then return copy(self.severeCell),copy(self.severeExit),copy(self.severeMeta) end
+        return copy(self.cell), copy(self.exit), copy(self.prisonMeta)
+    end
     function a:prisonReady() return self.prisonLoaded end
     function a:openPrisonDoor() self.doorRequests=(self.doorRequests or 0)+1 end
     function a:officerNearby() return self.officer end
@@ -60,7 +63,7 @@ test('two stars: 2000 fine, 120 seconds and 12 game hours', function()
     local c,a=fixture(2); book(c)
     eq(a.cash,3000); eq(a.state.remaining,120); eq(a.state.releaseTime,53200)
 end)
-test('zero, three, four, five stars do not arrest', function()
+test('zero, five stars and unplaced severe facility do not arrest', function()
     for _,stars in ipairs({0,3,4,5}) do
         local c,a=fixture(stars); book(c); eq(a.state.phase,0); eq(a.charges,0); eq(a.teleports,0)
     end
@@ -520,6 +523,130 @@ test('emergency return also clears restrictions before restoring equipment',func
     a.restrictions={sync=function(_,state)eq(state.emergency,1);eq(state.releaseArrived,1);cleaned=true end}
     function v:restore()assert(cleaned);self.held=false;return true end
     c:startRelease(true);c:update(.25);eq(cleaned,true);eq(a.state.phase,0)
+end)
+
+local function severeFixture(stars)
+    local c,a=nativeFixture();c.config=copy(config);c.config.severeArrestEnabled=true
+    a.wanted=stars or 3;a.severeCell=pos(500);a.severeExit=pos(496)
+    a.severeMeta={roomOrigin=pos(500),bed=pos(501),gate=pos(498)}
+    a.activeFacility=2;a.secure=true
+    function a:prisonReady(id)return self.prisonLoaded and (not id or id==self.activeFacility)end
+    local v={held=false,stores=0,returns=0}
+    function v:pending()return self.held end
+    function v:store()self.stores=self.stores+1;self.held=true;return 1 end
+    function v:restore()self.returns=self.returns+1;self.held=false;return true end
+    function v:abort()self.aborted=true end
+    a.custody=v
+    return c,a,v
+end
+
+test('three and four stars use severe facility and forced custody, five remains unavailable',function()
+    for _,stars in ipairs({3,4}) do
+        local c,a,v=severeFixture(stars);book(c)
+        eq(a.state.phase,1);eq(a.state.facilityId,2);eq(a.state.profileId,2)
+        eq(a.state.jail.x,500);eq(a.state.returnPoint.x,0);eq(a.state.restraintPolicy,1)
+        eq(a.state.remaining,stars*60);eq(a.state.fine,stars*1000);eq(v.stores,1)
+        eq(a.state.custodyPolicy,1);eq(c.config.custodyEnabled,false)
+    end
+    local c,a,v=severeFixture(5);book(c);eq(a.charges,0);eq(v.stores,0);eq(a.wanted,5)
+end)
+
+test('severe feature off or missing location refuses before police clearing or custody',function()
+    local c,a,v=severeFixture();c.config.severeArrestEnabled=false;book(c)
+    eq(a.wanted,3);eq(a.teleports,0);eq(v.stores,0)
+    c.config.severeArrestEnabled=true;a.severeCell=nil;book(c)
+    eq(a.wanted,3);eq(a.teleports,0);eq(a.charges,0);eq(v.stores,0)
+end)
+
+test('wrong active facility cannot satisfy severe booking readiness',function()
+    local c,a,v=severeFixture();a.activeFacility=1;book(c)
+    eq(a.teleports,0);eq(v.stores,0);eq(a.charges,0)
+    a.activeFacility=2;c:update(.25);c:update(.25)
+    eq(a.state.phase,1);eq(a.state.facilityId,2)
+end)
+
+test('severe sentence retains snapshot after config changes and completes native rest and walk-out',function()
+    local c,a,v=severeFixture();book(c)
+    local releaseTime=a.state.releaseTime
+    c.config.severeArrestEnabled=false;a.severeCell=pos(999);a.severeExit=pos(995)
+    c:reset();a.location=pos(700);c:update(.25);eq(a.location.x,500)
+    assert(c:completeNativeRest(releaseTime));a.open=true;c:update(.25)
+    eq(a.state.phase,2);eq(v.returns,0)
+    a.location=pos(496);c:update(.25);eq(a.state.phase,0);eq(v.returns,1);eq(v.held,false)
+end)
+
+test('severe emergency release returns to arrest origin with original property',function()
+    local c,a,v=severeFixture(4);book(c);c:startRelease(true);c:update(.25)
+    eq(a.location.x,0);eq(a.state.phase,0);eq(v.returns,1);eq(a.timeChanges,0)
+end)
+
+test('free severe admission permits facility checks before enabling real arrest',function()
+    local c,a,v=severeFixture();c.config.severeArrestEnabled=false;a.wanted=0
+    c:directJail(3);c:update(.25)
+    eq(a.state.phase,1);eq(a.state.facilityId,2);eq(a.state.remaining,180)
+    eq(a.charges,0);eq(a.cash,5000);eq(v.stores,1)
+end)
+
+local function stagedFixture()
+    local c,a=nativeFixture();a.prisonLoaded=false;a.secure=true
+    function a:saveArrest(p)self.accepted=copy(p);self.state={phase=3}end
+    function a:restoreArrest()local p=copy(self.accepted);p.kind='police';p.elapsed=0;return p end
+    function a:canPreparePrison()return true end
+    function a:preparePrisonTransfer(p)
+        if not p.staged then p.staged=true;self:saveArrest(p);self:teleport(pos(90)) end
+        return true
+    end
+    return c,a
+end
+
+test('fixed admission waits outside without charge then verifies walls and lock',function()
+    local c,a=stagedFixture();c:surrender();c:update(.25)
+    eq(a.location.x,90);eq(a.charges,0);eq(a.state.phase,3)
+    c:update(5);eq(a.teleports,1);eq(a.charges,0)
+    a.prisonLoaded=true;c:update(.25);eq(a.location.x,100);eq(a.charges,0)
+    a.secure=false;c:update(.25);eq(a.charges,0)
+    a.secure=true;c:update(.25);eq(a.state.phase,1);eq(a.charges,1)
+end)
+
+test('fixed admission timeout and police escalation return to the arrest position',function()
+    for _,escalation in ipairs({false,true}) do
+        local c,a=stagedFixture();c:surrender();c:update(.25);eq(a.location.x,90)
+        if escalation then a.wanted=2;c:update(.25) else c:update(30) end
+        eq(a.location.x,0);eq(a.charges,0);eq(c.pending,nil)
+    end
+end)
+
+test('free fixed admission can load remotely and still never charge',function()
+    local c,a=stagedFixture();a.wanted=0;c:directJail();assert(c.pending)
+    c:update(.25);eq(a.location.x,90);eq(a.charges,0)
+    a.prisonLoaded=true;c:update(.25);c:update(.25)
+    eq(a.state.phase,1);eq(a.charges,0);eq(a.state.fine,0)
+end)
+
+test('physics lost after entry cannot commit a sentence',function()
+    local c,a=stagedFixture();c:surrender();c:update(.25)
+    a.prisonLoaded=true;c:update(.25);eq(a.location.x,100)
+    a.prisonLoaded=false;c:update(.25);eq(a.charges,0)
+    c:update(13);eq(a.location.x,0);eq(c.pending,nil)
+end)
+
+test('visit transfer blocks concurrent arrests and direct bookings',function()
+    local c,a=stagedFixture();a.prison.visitPending={}
+    c:surrender();eq(c.pending,nil);c:directJail();eq(c.pending,nil);eq(a.teleports,0)
+end)
+
+test('reload outside preserves rollback origin and resumes without repeat staging',function()
+    local c,a=stagedFixture();c:surrender();c:update(.25);eq(a.location.x,90)
+    c:reset();c:update(.25);eq(a.teleports,1);eq(a.charges,0)
+    eq(c.pending.origin.x,0);eq(c.pending.staged,true)
+    a.prisonLoaded=true;c:update(.25);c:update(.25)
+    eq(a.state.phase,1);eq(a.charges,1);eq(a.state.returnPoint.x,0)
+end)
+
+test('emergency cancellation after staged reload returns without charging',function()
+    local c,a=stagedFixture();c:surrender();c:update(.25);c:reset()
+    c:startRelease(true);eq(a.location.x,0);eq(a.state.phase,0);eq(a.charges,0)
+    c:update(.25);eq(c.pending,nil)
 end)
 
 print(('Core: %d tests passed'):format(count))

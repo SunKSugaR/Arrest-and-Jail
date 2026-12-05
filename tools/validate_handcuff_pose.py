@@ -1,0 +1,148 @@
+"""Check the native arm overlay on both player skeletons, without claiming live acceptance."""
+import hashlib
+import json
+import math
+import re
+import subprocess
+from pathlib import Path
+from retarget_handcuffs import CLIP
+from handcuff_pose import Pose, corrected_locals, RING_CENTER, RING_SCALE
+from sleep_pose import add, rotate
+from release import DEFAULT_GAME
+
+ROOT = Path(__file__).resolve().parents[1]
+WORK = ROOT / 'build/restraint-correction'
+
+
+def angle(a, b, c):
+    u = [x-y for x,y in zip(a,b)]
+    v = [x-y for x,y in zip(c,b)]
+    return math.degrees(math.acos(max(-1, min(1, sum(x*y for x,y in zip(u,v)) /
+                           math.sqrt(sum(x*x for x in u)*sum(x*x for x in v))))))
+
+
+def main():
+    binary_dir = ROOT / 'build/handcuffs/archive/aaj/restraints'
+    raw_dir = ROOT / 'build/handcuffs/raw'
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    for gender in ('female', 'male'):
+        for stale in raw_dir.rglob(f'back_cuffs_{gender}.anims.glb'):
+            stale.unlink()
+    subprocess.run([str(ROOT / '.tools/dotnet/dotnet.exe'),
+                    str(ROOT / '.tools/wolvenkit10/WolvenKit.CLI.dll'), 'export',
+                    *[str(binary_dir / f'back_cuffs_{g}.anims') for g in ('female', 'male')],
+                    '-o', str(raw_dir), '-gp', str(DEFAULT_GAME)], check=True, capture_output=True)
+    source_path = next((WORK / 'raw').rglob('q003*.anims.glb'))
+    native = Pose(source_path)
+    clip = next(a for a in native.g['animations'] if a['name'] == 'stand__2h_cuffed_back__01')
+    duration = max(native.accessor(s['input'])[-1][0] for s in clip['samplers'])
+    branches = set()
+
+    def branch(i):
+        branches.add(native.g['nodes'][i]['name'])
+        for child in native.g['nodes'][i].get('children', []):
+            branch(child)
+    branch(native.names['LeftArm'])
+    branch(native.names['RightArm'])
+    report = {'status': 'passed', 'runtime_verified': False, 'duration': duration, 'genders': {},
+              'limitations': ['Bone origins only, not skin or clothing clearance.',
+                              'Does not prove graph loading, bone-slot binding, locomotion or third-person mod compatibility.']}
+    paths = [source_path, Path(__file__), ROOT/'tools/handcuff_pose.py', ROOT/'tools/sleep_pose.py']
+    binding = ROOT / 'r6/scripts/ArrestAndJail/HandcuffAnimation.reds'
+    paths.append(binding)
+    script = binding.read_text(encoding='utf-8')
+    rotation = [float(x) for x in re.search(r'mesh\.SetLocalOrientation\(new Quaternion\(([^)]+)\)', script)[1].split(',')]
+    mounts = {}
+    for side, sign in [('Left', 1), ('Right', -1)]:
+        offset = float(re.search(rf'this\.Ring\(n"{side}Hand", ([-.0-9]+)\)', script)[1])
+        hinge = add([offset, 0, 0], rotate(rotation, [sign*RING_CENTER*RING_SCALE, 0, 0]))
+        mounts[side] = [hinge[0], hinge[2], -hinge[1]]  # RED to glTF
+    for gender in ('female', 'male'):
+        path = next((ROOT / 'build/sleep-alignment/raw').rglob(f'*player_{gender}.anims.glb'))
+        paths.append(path)
+        player = Pose(path)
+        # Test the emitted CR2W after WolvenKit decodes its actual joint indices.
+        # Never rename/remap these channels: that hid the original runtime bug.
+        actual_path = next(raw_dir.rglob(f'back_cuffs_{gender}.anims.glb'))
+        actual = Pose(actual_path)
+        assert actual.g['skins'][0]['extras']['boneNames'] == player.g['skins'][0]['extras']['boneNames']
+        actual_clip = next(a for a in actual.g['animations'] if a['name'] == CLIP)
+        actual_clip['channels'] = [c for c in actual_clip['channels']
+                                   if actual.g['nodes'][c['target']['node']]['name'] in branches]
+        times = [duration*round(i*65535/502)/65535 for i in range(503)]
+        samples = [actual.sample(CLIP, t) for t in times]
+        expected = []
+        for t in times:
+            local, _ = corrected_locals(native, player, t)
+            world = player.world_transforms(local)
+            expected.append({n:[p[0],-p[2],p[1]] for n,i in player.names.items()
+                             for p,_,_ in [world[i]]})
+        max_error = max(math.dist(a[n], b[n]) for a,b in zip(samples,expected) for n in branches)
+        assert max_error < .0002, (gender, 'decoded animation differs from authored rotations', max_error)
+        # Verify proportions directly against the player's rig, not the NPC.
+        max_hinge_gap = 0
+        max_elbow_delta = 0
+        for t in times:
+            source = native.local_transforms(clip['name'], t)
+            local = actual.local_transforms(CLIP, t)
+            for name in branches:
+                ref = player.g['nodes'][player.names[name]]
+                position, rotation, scale = local[actual.names[name]]
+                assert math.dist(position, ref.get('translation', [0,0,0])) < 1e-6, (gender, name, 'bone translated')
+                assert math.dist(scale, ref.get('scale', [1,1,1])) < 1e-6, (gender, name, 'bone scaled')
+                if name.endswith(('ForeArm', 'Hand')):
+                    src = source[native.names[name]][1]
+                    cosine = abs(sum(a*b for a,b in zip(rotation, src))) / math.sqrt(
+                        sum(a*a for a in rotation)*sum(b*b for b in src))
+                    delta = math.degrees(2 * math.acos(min(1, cosine)))
+                    assert delta < .02, (gender, name, 'native local rotation changed', delta)
+                    if name.endswith('ForeArm'):
+                        max_elbow_delta = max(delta, max_elbow_delta)
+            world = actual.world_transforms(local)
+            pivots = []
+            for side, offset in mounts.items():
+                pos, rot, _ = world[actual.names[side+'Hand']]
+                pivots.append(add(pos, rotate(rot, offset)))
+            max_hinge_gap = max(max_hinge_gap, math.dist(*pivots))
+        assert max_hinge_gap < .001, (gender, 'cuff hinge gap', max_hinge_gap)
+        # Conservative reference-pose clearance: finger origins must be behind
+        # a 14 cm rear torso plane relative to Spine3. This is not clothing mesh
+        # collision and cannot certify custom body shapes, coats or crouching.
+        hand_bones = [n for n in branches if 'Hand' in n]
+        clearance = min(p['Spine3'][1] - p[n][1] - .14 for p in samples for n in hand_bones)
+        assert clearance > .005, (gender, 'hand penetrates rear torso envelope', clearance)
+        finger_distances = [math.dist(p[name], p[side+'Hand']) for p in samples
+                            for side in ('Left','Right') for name in branches
+                            if name.startswith(side+'Hand') and name not in (side+'Hand', side+'HandEnd')]
+        assert max(finger_distances) < .22, (gender, 'stretched fingers', max(finger_distances))
+        paths.append(binary_dir / f'back_cuffs_{gender}.anims')
+        hinges = [angle(p[side+'Arm'], p[side+'ForeArm'], p[side+'Hand'])
+                  for p in samples for side in ('Left', 'Right')]
+        distances = [math.dist(p['LeftHand'], p['RightHand']) for p in samples]
+        # Reject straight/singular arms and wrist targets far beyond a cuff span.
+        assert min(hinges) > 20 and max(hinges) < 170, hinges
+        assert min(distances) > .04 and max(distances) < .25, (min(distances), max(distances))
+        lengths = {}
+        for side in ('Left', 'Right'):
+            for a,b in [('Arm', 'ForeArm'), ('ForeArm', 'Hand')]:
+                ds = [math.dist(p[side+a],p[side+b]) for p in samples]
+                assert max(ds)-min(ds) < .001
+                lengths[side+a] = [min(ds), max(ds)]
+        for bone in ('Hips', 'LeftFoot', 'RightFoot', 'Head'):
+            assert all(math.dist(samples[0][bone], p[bone]) < 1e-7 for p in samples)
+        report['genders'][gender] = {'samples': len(samples), 'elbow_interior_degrees': [min(hinges), max(hinges)],
+                                    'decoded_bone_error_metres': max_error,
+                                    'max_native_elbow_rotation_delta_degrees': max_elbow_delta,
+                                    'max_hinge_gap_metres': max_hinge_gap,
+                                    'rear_torso_envelope_clearance_metres': clearance,
+                                    'max_finger_distance_from_wrist_metres': max(finger_distances),
+                                    'wrist_distance_metres': [min(distances), max(distances)],
+                                    'bone_lengths_metres': lengths,
+                                    'loop_wrist_delta_metres': {s: math.dist(samples[0][s+'Hand'], samples[-1][s+'Hand']) for s in ('Left','Right')}}
+    report['sources'] = {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+    (WORK / 'pose-validation.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+    print(json.dumps({k:v for k,v in report.items() if k != 'sources'}, indent=2))
+
+
+if __name__ == '__main__':
+    main()

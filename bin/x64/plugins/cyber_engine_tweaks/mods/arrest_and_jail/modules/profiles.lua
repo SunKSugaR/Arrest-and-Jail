@@ -3,13 +3,13 @@ local Profiles = {}
 Profiles.defaults = {
     {id=1, name='ordinary', stars={1,2}, facility=1, enabled=true,
         fineScale=1, sentenceScale=1, custody=0, restraint=0},
-    {id=2, name='severe', stars={3,4}, facility=2, enabled=false,
+    {id=2, name='severe', stars={3,4}, facility=2, enabled=true,
         fineScale=1, sentenceScale=1, custody=1, restraint=1},
     {id=3, name='special', stars={5}, facility=3, enabled=false,
         fineScale=1, sentenceScale=1, custody=1, restraint=2},
 }
 
-function Profiles.resolve(config, stars)
+function Profiles.resolve(config, stars, facilityTest)
     local found, ids, mapped = nil, {}, {}
     for _, p in ipairs(config.offenderProfiles or Profiles.defaults) do
         if type(p.id)~='number' or p.id<1 or p.id%1~=0 or ids[p.id] then return nil, '罪犯档案 ID 无效或重复。' end
@@ -22,8 +22,12 @@ function Profiles.resolve(config, stars)
     end
     if not found then return nil, '当前通缉等级没有可用收押档案。' end
     if not found.enabled then return nil, '对应收押设施尚未开放，未执行逮捕。' end
+    if found.facility==2 and not config.severeArrestEnabled and not facilityTest then
+        return nil, '重刑收押尚未开启，请先参观并检查禁闭室，再在模组设置启用。'
+    end
     -- Explicit capabilities: configuration alone cannot enable an unimplemented service.
-    if found.facility~=1 or found.custody~=0 or found.restraint~=0 then return nil, '收押档案需要的设施或保管服务尚未就绪。' end
+    if (found.facility~=1 and found.facility~=2) or (found.custody~=0 and found.custody~=1)
+        or (found.restraint~=0 and found.restraint~=1) then return nil, '收押档案需要的设施或约束服务尚未就绪。' end
     local f,s = found.fineScale or 1, found.sentenceScale or 1
     if type(f)~='number' or type(s)~='number' or f~=f or s~=s or f<0 or s<=0 or f>100 or s>100 then return nil, '刑期或罚款倍率无效。' end
     return {schema=2, profileId=found.id, facilityId=found.facility,

@@ -23,7 +23,8 @@ run('convert','serialize',COOKED,'-o',OUT,'--regex','(mesh|ent)$')
 summary = {}
 materials=json.loads((WORK/'raw/arrest_jail/cell/materials.json').read_text())
 manifest=json.loads((ROOT/'assets/prison_cell/manifest.json').read_text())
-for part in ('cell_static','cell_door'):
+severe_manifest=json.loads((ROOT/'assets/severe_cell/manifest.json').read_text())
+for part in ('cell_static','cell_door','severe_static'):
     count=len(materials[part]['materials'])
     root=json.loads((OUT/(part+'.mesh.json')).read_text(encoding='utf-8-sig'))['Data']['RootChunk']
     header=root['renderResourceBlob']['Data']['header']
@@ -50,10 +51,10 @@ for part in ('cell_static','cell_door'):
     collision=next(c for c in chunks if c['$type']=='entColliderComponent')
     assert visual['mesh']['DepotPath']['$value']==f'arrest_jail\\cell\\{part}.mesh'
     assert collision['simulationType']=='Kinematic'
-    expected={p['name']:p for p in manifest['collision_proxies']
+    expected={p['name']:p for p in (severe_manifest if part=='severe_static' else manifest)['collision_proxies']
               if (part=='cell_door') == (p['moving_with'] is not None)
               and not (part=='cell_static' and p['name']=='COL_Bed')}
-    assert len(collision['colliders'])==len(expected)==(13 if part=='cell_static' else 1)
+    assert len(collision['colliders'])==len(expected)==({'cell_static':13,'cell_door':1,'severe_static':9}[part])
     assert collision['filterData']['Data']['preset']['$value']=='World Static'
     # Validate actual cooked shapes, including the previously missing shelf,
     # in both entity representations. A correct count alone can hide duplicates.
@@ -83,7 +84,7 @@ summary['custody_vault']={'saveInventory':True,'interactive':False,'runtime_pers
 archive=WORK/'packed/archive.archive'
 listing=run('archive',archive,'--list')
 paths=[p for p in listing.splitlines() if p.startswith('arrest_jail\\')]
-assert len(paths)==16 and len(set(paths))==16
+assert len(paths)==21 and len(set(paths))==21
 extracted=WORK/'unpack_check'
 extracted.mkdir(exist_ok=True)
 run('unbundle',archive,'-o',extracted)
@@ -92,8 +93,8 @@ for name in paths:
     assert (COOKED/rel).read_bytes()==(extracted/rel).read_bytes(),name
 report={'status':'passed','checks':'CR2W round-trip, mesh buffers, materials, entity colliders, archive extraction byte comparison',
         'sources':{p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in
-            ('assets/prison_cell/manifest.json','tools/build_cell_game.py','tools/export_cell_game.py')},
-        'resources':summary,'archive_file_count':16,'sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),
+            ('assets/prison_cell/manifest.json','assets/severe_cell/manifest.json','resources/fixed-world/layout.json','tools/build_prison_world.py','tools/build_severe_cell.py','tools/build_cell_game.py','tools/export_cell_game.py')},
+        'resources':summary,'archive_file_count':21,'sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),
         'in_game_collision_and_visuals':'not yet tested'}
 (WORK/'validation.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
 print(json.dumps(report,indent=2))

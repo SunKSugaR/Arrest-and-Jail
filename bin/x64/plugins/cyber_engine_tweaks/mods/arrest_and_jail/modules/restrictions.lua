@@ -1,5 +1,6 @@
 -- Own cloned effects only; never remove a vanilla/quest effect or a shared police lock.
 local Restrictions={}
+local HandcuffItem=require('modules/handcuff_item')
 Restrictions.__index=Restrictions
 Restrictions.effects={'NoCombat','NoWeapons','NoCyberware','NoGrenadeOrGadget'}
 
@@ -51,11 +52,14 @@ function Restrictions:sync(state)
         return false
     end
     local player=self.api:player()
+    local unlocked=player and bridge:CustodyUnlocked(player) or false
+    local manual=player and bridge:ManualRequested(player) or false
     state=state or self.api:readState()
     local serving=(state.phase==1 or state.phase==2) and state.emergency~=1 and state.releaseArrived~=1
-    local combat=serving and self.config.prisonCombatRestriction==true
+    local handcuffs=serving and not unlocked and state.schema==2 and state.restraintPolicy==1 and self.config.severeHandcuffsEnabled==true
+    local combat=serving and (self.config.prisonCombatRestriction==true or handcuffs)
     local police=serving and self.config.prisonPoliceSuppression==true
-    if self.api.loading or not player or (not combat and not police) then
+    if self.api.loading or not player or (not combat and not police and not manual) then
         bridge:Reset(player);self.error=nil;return true
     end
     -- Native scope also verifies save facts, player identity and distance. Menu
@@ -64,10 +68,12 @@ function Restrictions:sync(state)
     if not radius or radius~=radius or radius<1 or radius>100 then
         bridge:Reset(player);self.error='服刑限制范围配置无效。';return false
     end
-    local ready=bridge:Pulse(player,combat and Restrictions.recordsReady==true,police,radius+2)
-    if combat and not Restrictions.recordsReady then
+    local ready=bridge:Pulse(player,combat,police,radius+2,handcuffs and HandcuffItem.ready==true)
+    if (combat or manual) and not Restrictions.recordsReady then
         self.error='禁战资源未就绪：'..tostring(Restrictions.recordError)
-    elseif not ready then self.error='服刑禁战效果未确认，已撤销本次禁战；请检查诊断。'
+    elseif (handcuffs or manual) and not HandcuffItem.ready then
+        self.error='手铐装备资源未就绪：'..tostring(HandcuffItem.error)
+    elseif not ready then self.error='服刑限制或手铐装备尚未就绪；请检查诊断。'
     else self.error=nil end
     if self.error and self.warned~=self.error then
         self.warned=self.error;self.api:notify(self.error)

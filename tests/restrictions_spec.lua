@@ -1,4 +1,7 @@
 local Restrictions=require('modules/restrictions')
+local HandcuffItem=require('modules/handcuff_item')
+local oldItemReady=HandcuffItem.ready
+HandcuffItem.ready=true
 local oldGame,oldCName,oldTweakDB=Game,CName,TweakDB
 local oldReady,oldError=Restrictions.recordsReady,Restrictions.recordError
 local function eq(a,b)assert(a==b,tostring(a)..' ~= '..tostring(b))end
@@ -21,12 +24,13 @@ records['GameplayRestriction.NoCyberware']={source='NoCyberware'}
 assert(Restrictions.registerRecords())
 
 local pulses,resets,notices=0,0,{}
-local last,failed,missing
+local last,failed,missing,manual,unlocked
 local player={}
-local bridge={Pulse=function(_,p,combat,police,radius)
-    eq(p,player);pulses=pulses+1;last={combat=combat,police=police,radius=radius};return not failed
+local bridge={Pulse=function(_,p,combat,police,radius,handcuffs)
+    eq(p,player);pulses=pulses+1;last={combat=combat,police=police,radius=radius,handcuffs=handcuffs};return not failed
 end,Reset=function(_,p)assert(p==nil or p==player);resets=resets+1;last=nil end,
-Diagnostic=function()return 'native diagnostic' end}
+Diagnostic=function()return 'native diagnostic' end,
+ManualRequested=function()return manual==true end,CustodyUnlocked=function()return unlocked==true end}
 Game={GetScriptableServiceContainer=function()return {GetService=function(_,name)
     eq(name,'AAJPrisonRestrictions');if not missing then return bridge end
 end}end}
@@ -63,7 +67,7 @@ r:update(.25);eq(last,nil)
 
 config.prisonCombatRestriction=true;config.prisonPoliceSuppression=true
 Restrictions.recordsReady=false;Restrictions.recordError='injected missing effect'
-assert(not r:sync());assert(not last.combat and last.police);eq(#notices,1)
+assert(not r:sync());assert(last.combat and last.police);eq(#notices,1)
 assert(not r:sync());eq(#notices,1)
 Restrictions.recordsReady=true
 failed=true;assert(not r:sync());eq(#notices,2);failed=false
@@ -77,6 +81,43 @@ missing=true;r.bridge=nil
 assert(not r:sync());assert(r.error:find('REDscript',1,true))
 missing=false;assert(r:sync());eq(r.error,nil)
 
+-- Handcuffs own combat even with the ordinary combat option off. Policy zero
+-- from old saves is not upgraded, and release/load/toggle removes the lease.
+config.prisonCombatRestriction=false;config.prisonPoliceSuppression=false
+config.severeHandcuffsEnabled=true
+state={phase=1,schema=2,restraintPolicy=1}
+assert(r:sync());assert(last.handcuffs and last.combat and not last.police)
+state.phase=2;assert(r:sync());assert(last.handcuffs)
+state.releaseArrived=1;assert(r:sync());eq(last,nil)
+state={phase=1,schema=2,restraintPolicy=1,emergency=1}
+assert(r:sync());eq(last,nil)
+state={phase=1,schema=2,restraintPolicy=1};api.loading=true
+assert(r:sync());eq(last,nil);api.loading=false
+assert(r:sync());assert(last.handcuffs)
+config.severeHandcuffsEnabled=false;assert(r:sync());eq(last,nil)
+config.severeHandcuffsEnabled=true
+state.restraintPolicy=0;assert(r:sync());eq(last,nil)
+state.restraintPolicy=2;assert(r:sync());eq(last,nil)
+state.restraintPolicy=1;state.schema=0;assert(r:sync());eq(last,nil)
+state.schema=2;Restrictions.recordsReady=false
+assert(not r:sync());assert(last.combat)
+
+Restrictions.recordsReady=true;HandcuffItem.ready=false;HandcuffItem.error='injected item failure'
+assert(not r:sync());assert(last.combat and not last.handcuffs)
+-- Personal wear survives ordinary prison policy resets and load recovery.
+HandcuffItem.ready=true;manual=true;unlocked=false;state={phase=0}
+assert(r:sync());assert(last and not last.police) -- Native fact selects personal cuffs.
+r:reset();assert(r:sync());assert(last)
+api.loading=true;assert(r:sync());eq(last,nil)
+api.loading=false;assert(r:sync());assert(last)
+manual=false;assert(r:sync());eq(last,nil)
+-- A key unlock suppresses only forced cuffs, not the independent prison policy.
+state={phase=1,schema=2,restraintPolicy=1};unlocked=true
+assert(r:sync());eq(last,nil)
+config.prisonCombatRestriction=true;assert(r:sync());assert(last.combat and not last.handcuffs)
+config.prisonCombatRestriction=false;unlocked=false
+assert(r:sync());assert(last.handcuffs)
+HandcuffItem.ready=oldItemReady;HandcuffItem.error=nil
 Game,CName,TweakDB=oldGame,oldCName,oldTweakDB
 Restrictions.recordsReady,Restrictions.recordError=oldReady,oldError
 print('Restrictions: record isolation/idempotence, independent policies, release/load cleanup, sleep/menu lease, throttling and resource failure passed; native effects/lock/watchdog require runtime verification')

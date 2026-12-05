@@ -448,7 +448,7 @@ public class AAJPoliceAI extends ScriptableService {
       }
       i += 1;
     }
-    return s"build=0.6.0 enabled=\(this.enabled) live=\(this.Live()) effect=\(this.KnockdownEffect()) ticks=\(this.ticks) tickReason=\(this.tickReason) candidates=\(this.candidateCount) eligible=\(this.eligibleCount) lastCandidate=\(this.candidateReason) commandsSent=\(this.commandsSent) commandsRejected=\(this.commandsRejected) executing=\(executing) queued=\(queued) other=\(other) shotsBlocked=\(this.shotsBlocked) pipelineHits=\(this.pipelineHits) damageHits=\(this.damageHits) attacker=[\(this.lastAttacker)] meleeHits=\(this.policeMeleeHits) lastHit=\(this.lastHitReason) knockdownRequests=\(this.knockdowns) warning=\(this.WarningActive()) warningReason=\(this.warningReason) aimCommands=\(this.aimCommands) warningBlocks=\(this.warningBlocks)";
+    return s"build=0.8.1 enabled=\(this.enabled) live=\(this.Live()) effect=\(this.KnockdownEffect()) ticks=\(this.ticks) tickReason=\(this.tickReason) candidates=\(this.candidateCount) eligible=\(this.eligibleCount) lastCandidate=\(this.candidateReason) commandsSent=\(this.commandsSent) commandsRejected=\(this.commandsRejected) executing=\(executing) queued=\(queued) other=\(other) shotsBlocked=\(this.shotsBlocked) pipelineHits=\(this.pipelineHits) damageHits=\(this.damageHits) attacker=[\(this.lastAttacker)] meleeHits=\(this.policeMeleeHits) lastHit=\(this.lastHitReason) knockdownRequests=\(this.knockdowns) warning=\(this.WarningActive()) warningReason=\(this.warningReason) aimCommands=\(this.aimCommands) warningBlocks=\(this.warningBlocks)";
   }
 }
 

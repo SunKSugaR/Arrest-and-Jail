@@ -1,0 +1,117 @@
+{
+  "sectors": [
+    {
+      "path": "base\\worlds\\03_night_city\\_compiled\\default\\exterior_-9_-11_0_0.streamingsector",
+      "expectedNodes": 1157,
+      "nodeDeletions": [
+        {
+          "index": 108,
+          "type": "worldCrowdParkingSpaceNode"
+        },
+        {
+          "index": 110,
+          "type": "worldCrowdParkingSpaceNode"
+        },
+        {
+          "index": 111,
+          "type": "worldCrowdParkingSpaceNode"
+        },
+        {
+          "index": 112,
+          "type": "worldCrowdParkingSpaceNode"
+        },
+        {
+          "index": 125,
+          "type": "worldCrowdParkingSpaceNode"
+        },
+        {
+          "index": 126,
+          "type": "worldCrowdParkingSpaceNode"
+        },
+        {
+          "index": 131,
+          "type": "worldCrowdParkingSpaceNode"
+        }
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "sector": "exterior_-9_-11_0_0.streamingsector.json",
+      "setupIndex": 108,
+      "nodeIndex": 44,
+      "position": [
+        -557.81488,
+        -653.66095,
+        7.21000004
+      ],
+      "name": "{std_arr_parking_spwn}_129"
+    },
+    {
+      "sector": "exterior_-9_-11_0_0.streamingsector.json",
+      "setupIndex": 110,
+      "nodeIndex": 46,
+      "position": [
+        -572.374817,
+        -655.517151,
+        7.21000004
+      ],
+      "name": "{std_arr_parking_spwn}_152"
+    },
+    {
+      "sector": "exterior_-9_-11_0_0.streamingsector.json",
+      "setupIndex": 111,
+      "nodeIndex": 47,
+      "position": [
+        -569.565125,
+        -657.484497,
+        7.21000004
+      ],
+      "name": "{std_arr_parking_spwn}_151"
+    },
+    {
+      "sector": "exterior_-9_-11_0_0.streamingsector.json",
+      "setupIndex": 112,
+      "nodeIndex": 48,
+      "position": [
+        -566.714478,
+        -659.48053,
+        7.21000004
+      ],
+      "name": "{std_arr_parking_spwn}_150"
+    },
+    {
+      "sector": "exterior_-9_-11_0_0.streamingsector.json",
+      "setupIndex": 125,
+      "nodeIndex": 61,
+      "position": [
+        -560.960388,
+        -651.458374,
+        7.21000004
+      ],
+      "name": "{std_arr_parking_spwn}_130"
+    },
+    {
+      "sector": "exterior_-9_-11_0_0.streamingsector.json",
+      "setupIndex": 126,
+      "nodeIndex": 62,
+      "position": [
+        -566.645325,
+        -647.599792,
+        7.21000004
+      ],
+      "name": "{std_arr_parking_spwn}_132"
+    },
+    {
+      "sector": "exterior_-9_-11_0_0.streamingsector.json",
+      "setupIndex": 131,
+      "nodeIndex": 67,
+      "position": [
+        -563.806519,
+        -661.516724,
+        7.21000004
+      ],
+      "name": "{std_arr_parking_spwn}_149"
+    }
+  ]
+}

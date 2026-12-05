@@ -1,0 +1,26 @@
+[
+  {
+    "id": 812400900001,
+    "key": "AAJ-Handcuffs-Name",
+    "en-us": "AAJ Handcuffs",
+    "zh-cn": "AAJ 手铐"
+  },
+  {
+    "id": 812400900002,
+    "key": "AAJ-Handcuffs-Description",
+    "en-us": "Equip directly from your backpack. Select the equipped cuffs or use the handcuff key to unlock. Requires a key; both items are retained.",
+    "zh-cn": "可直接在背包中佩戴。点击已佩戴的手铐或使用手铐钥匙解锁；取下需要钥匙，两种物品均保留。"
+  },
+  {
+    "id": 812400900003,
+    "key": "AAJ-HandcuffKey-Name",
+    "en-us": "AAJ Handcuff Key",
+    "zh-cn": "AAJ 手铐钥匙"
+  },
+  {
+    "id": 812400900004,
+    "key": "AAJ-HandcuffKey-Description",
+    "en-us": "Use from your backpack to unlock AAJ handcuffs. Reusable; unlocking keeps both items in your inventory.",
+    "zh-cn": "在背包中使用即可解锁 AAJ 手铐。钥匙可重复使用，解锁后手铐和钥匙均保留。"
+  }
+]

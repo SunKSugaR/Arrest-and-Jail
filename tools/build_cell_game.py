@@ -121,6 +121,7 @@ for part, data in materials.items():
     wkit('import_' + part, 'import', RAW / (part+'.glb'), '-o', COOKED, '--keep')
 
 manifest = json.loads((ROOT / 'assets/prison_cell/manifest.json').read_text())
+severe_manifest = json.loads((ROOT / 'assets/severe_cell/manifest.json').read_text())
 template = json.loads((REFERENCE / 'int_containers_002__toolbox_c.ent.json').read_text())['Data']['RootChunk']
 filter_data = {'$type':'physicsFilterData','preset':cname('World Static'),
     'queryFilter':{'$type':'physicsQueryFilter','mask1':'0','mask2':'143769604'},
@@ -138,7 +139,7 @@ def make_components(part, handle_offset):
         'renderSceneLayerMask':'Default','forceLODLevel':-1,'parentTransform':None}
     components = [mesh]
     colliders = []
-    for proxy in manifest['collision_proxies']:
+    for proxy in (severe_manifest if part=='severe_static' else manifest)['collision_proxies']:
         if part == 'cell_static' and proxy['name'] == 'COL_Bed': continue
         if (part == 'cell_door') != (proxy['moving_with'] is not None): continue
         point = list(proxy['center_blender_m'])
@@ -153,7 +154,7 @@ def make_components(part, handle_offset):
         'localTransform':transform(),'parentTransform':None,'colliders':colliders,
         'simulationType':'Kinematic','filterData':handle(copy.deepcopy(filter_data)),
         'isEnabled':1,'startInactive':0,'useCCD':0,'massOverride':-1})
-    if part == 'cell_static':
+    if part in ('cell_static','severe_static'):
         components.append({'$type':'entLightComponent','name':cname('cell_ceiling_light'),'id':'70000003',
             'localTransform':transform((0,.1,2.75)),'type':'LT_Point','unit':'LU_Lumen',
             'color':{'$type':'Color','Red':190,'Green':240,'Blue':230,'Alpha':255},
@@ -161,7 +162,7 @@ def make_components(part, handle_offset):
     return components
 
 
-for part in ('cell_static','cell_door'):
+for part in ('cell_static','cell_door','severe_static'):
     root = copy.deepcopy(template)
     for key in ('includes','appearances','resolvedDependencies','inplaceResources','backendDataOverrides','bindingOverrides','componentResolveSettings'):
         root[key] = []
@@ -191,6 +192,9 @@ root['compiledData'] = {'BufferId':'0','Flags':7471104,
     'Type':'WolvenKit.RED4.Archive.Buffer.RedPackage, WolvenKit.RED4, Version=9.1.1.0, Culture=neutral, PublicKeyToken=null',
     'Data':{'Version':4,'Sections':7,'CruidIndex':0,'CruidDict':{'0':'0','1':'70000100'},'Chunks':[entity,inventory]}}
 write_resource('custody_vault.ent',root)
+
+from build_prison_world import build as build_world
+build_world(write_resource, template, make_components('cell_static', 40000)[-1])
 
 wkit('pack','pack',ARCHIVE,'-o',WORK/'packed')
 print('GAME_RESOURCES_BUILT', str(WORK/'packed'))

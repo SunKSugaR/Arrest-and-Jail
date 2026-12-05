@@ -72,5 +72,9 @@ def export_part(name, groups, origin):
 
 export_part('cell_static', ['01_SHELL', '02_CEILING', '05_SANITARY', '06_FIXTURES', '07_DETAILS'], (0,0,0))
 export_part('cell_door', ['03_DOOR'], (-.68,-2.67,0))
+bpy.ops.wm.open_mainfile(filepath=str(ROOT/'assets/severe_cell/source/severe_cell.blend'))
+scene=bpy.context.scene
+depsgraph=bpy.context.evaluated_depsgraph_get()
+export_part('severe_static',['SEVERE_SHELL'],(0,0,0))
 (OUT / 'materials.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
 print('GAME_GLBS_READY', str(OUT))

@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "revision": "prison_annex_v1",
+  "site": "Night City Prison exterior parking edge, Arroyo",
+  "facilities": [
+    {
+      "id": 1,
+      "key": "normal",
+      "origin": {
+        "x": -568,
+        "y": -659,
+        "z": 7.6,
+        "yaw": 54
+      },
+      "manifest": "assets/prison_cell/manifest.json",
+      "mesh": "cell_static",
+      "nodeRef": "$/aaj/fixed_prison_v1/normal"
+    },
+    {
+      "id": 2,
+      "key": "severe",
+      "origin": {
+        "x": -562.71,
+        "y": -651.72,
+        "z": 7.6,
+        "yaw": 54
+      },
+      "manifest": "assets/severe_cell/manifest.json",
+      "mesh": "severe_static",
+      "nodeRef": "$/aaj/fixed_prison_v1/severe"
+    }
+  ]
+}

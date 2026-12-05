@@ -1,6 +1,7 @@
 """Run LuaJIT syntax and behavioural checks without a Cyberpunk installation."""
 import sys
 import re
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,6 +14,9 @@ except ImportError:
 MOD = ROOT / 'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail'
 lua = LuaRuntime(unpack_returned_tuples=True)
 lua.globals().MOD_PATH = MOD.as_posix()
+severe=json.loads((ROOT/'assets/severe_cell/manifest.json').read_text())
+lua.globals().SEVERE_BED_ANCHOR=lua.table_from(severe['native_bed_anchor'])
+lua.globals().SEVERE_DOOR_ANCHOR=lua.table_from(severe['native_door_anchor'])
 # Validate the actual REDscript consumer against facts produced by the Lua
 # adapter, rather than mocking both sides with independently invented names.
 restriction_source = (ROOT / 'r6/scripts/ArrestAndJail/PrisonRestrictions.reds').read_text(encoding='utf-8')
@@ -23,6 +27,8 @@ for file in sorted(MOD.rglob('*.lua')):
     lua.execute('assert(loadfile(...))', file.as_posix())
 print('LuaJIT 2.1: all mod files parse', flush=True)
 lua.execute((ROOT / 'tests/settings_spec.lua').read_text(encoding='utf-8'))
+lua.execute((ROOT / 'tests/handcuff_item_spec.lua').read_text(encoding='utf-8'))
+lua.execute((ROOT / 'tests/handcuff_actions_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/restrictions_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/core_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/custody_spec.lua').read_text(encoding='utf-8'))

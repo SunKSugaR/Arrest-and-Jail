@@ -35,6 +35,7 @@ function Core:requestPoliceClear(p)
 end
 
 function Core:surrender(automatic)
+    if self.api.prison and self.api.prison.visitPending then return self:message('请先完成或取消牢房参观转移。') end
     if self.api.nativeSleep and self.api.nativeSleep:active() then return self:message('请先结束或中止睡眠。') end
     if self.pending or self.api:readState().phase ~= 0 then
         return self:message('已有逮捕或服刑流程。')
@@ -48,8 +49,8 @@ function Core:surrender(automatic)
         if not automatic then self:message(problem) end
         return
     end
-    local jail, release, prison = self.api:locations()
-    if not Core.validPosition(jail) then return self:message('请先在 CET 的“牢房与维护”中放置牢房。') end
+    local jail, release, prison = self.api:locations(policy.facilityId)
+    if not Core.validPosition(jail) then return self:message('收押设施坐标不可用，请检查安装并在“牢房与维护”中选择设施。') end
     if release ~= nil and not Core.validPosition(release) then return self:message('释放点无效，请重新标定。') end
     local warningOfficer = self.api.warningOfficerNearby and self.api:warningOfficerNearby()
     if not automatic and not warningOfficer and not self.api:officerNearby(self.config.officerDistance) then
@@ -88,12 +89,22 @@ function Core:pollArrest()
 end
 
 function Core:cancelArrest()
+    -- A staged transfer has left the arrest position, but has not committed a
+    -- sentence. Roll it back on every cancellation path, including reloads.
+    if self.pending and self.pending.staged and Core.validPosition(self.pending.origin)
+        and Core.distance(self.api:position(),self.pending.origin)>2 then
+        self.api:teleport(self.pending.origin)
+    end
     if self.api.custody then self.api.custody:abort() end
     if self.api:readState().phase==3 then self.api:clearState() end
     self.pending=nil
 end
 
-function Core:directJail()
+function Core:directJail(stars)
+    if self.api.prison and self.api.prison.visitPending then return self:message('请先完成或取消牢房参观转移。') end
+    stars=stars or 1
+    local policy,problem=Profiles.resolve(self.config,stars,true)
+    if not policy then return self:message(problem) end
     if self.api.nativeSleep and self.api.nativeSleep:active() then return self:message('请先结束或中止睡眠。') end
     if self.pending or self.api:readState().phase ~= 0 then
         return self:message('已有逮捕或服刑流程，不能重复测试入狱。')
@@ -101,23 +112,26 @@ function Core:directJail()
     if self.api.custody and self.api.custody:pending() then return self:message('请先领回上次暂管财物。') end
     local allowed, reason = self.api:canAct()
     if not allowed then return self:message(reason) end
-    local jail, release, prison = self.api:locations()
-    if not Core.validPosition(jail) then return self:message('请先放置牢房或标定测试地点。') end
+    local jail, release, prison = self.api:locations(policy.facilityId)
+    if not Core.validPosition(jail) then return self:message('收押设施坐标不可用，请检查安装并选择设施。') end
     if release ~= nil and not Core.validPosition(release) then return self:message('释放点无效，请重新标定。') end
-    if prison and not self.api:prisonReady() then return self:message('牢房实体尚未就绪。') end
+    if prison and not self.api:prisonReady(policy.facilityId,prison.roomOrigin)
+        and not (self.api.canPreparePrison and self.api:canPreparePrison(policy.facilityId,prison.roomOrigin)) then
+        return self:message('目标牢房尚未就绪，请选择对应设施并等待初始化。')
+    end
     local origin = self.api:position()
-    self.pending = {kind='police', elapsed=0, stars=1, jail=jail,
+    self.pending = {kind='police', elapsed=0, stars=stars, jail=jail,
         origin=origin, release=release or origin, prison=prison, testFree=true,
-        policy=assert(Profiles.resolve(self.config,1))}
+        policy=policy}
     if self.api.saveArrest then self.api:saveArrest(self.pending) end
     -- No officer or heat requirement; outstanding pursuit must still end before transfer.
-    if self.api:stars() == 0 then
+    if self.api:stars() == 0 and (not prison or self.api:prisonReady(policy.facilityId,prison.roomOrigin)) then
         self.pending.kind = 'booking'
         self.api:teleport(jail)
     else
         self:requestPoliceClear(self.pending)
     end
-    self:message('测试入狱已开始：一星时长，不罚款、不新增欠款。')
+    self:message(('测试入狱已开始：%d 星时长，不罚款、不新增欠款。'):format(stars))
 end
 
 function Core:startRelease(emergency)
@@ -294,11 +308,12 @@ function Core:update(dt)
             if stars == 0 then
                 if self.api.isKnockedDown and self.api:isKnockedDown() then return end
                 if self.api.canTransferAfterKnockdown and not self.api:canTransferAfterKnockdown() then return end
-                if p.prison and not self.api:prisonReady() then
+                if p.prison and not self.api:prisonReady(p.policy.facilityId,p.prison.roomOrigin) then
+                    if self.api.preparePrisonTransfer then self.api:preparePrisonTransfer(p) end
                     p.facilityWait=(p.facilityWait or 0)+dt
-                    self.arrestStatus='已受理，等待牢房床门就绪后转移'
-                    if p.facilityWait>=self.config.transferTimeout then
-                        self:cancelArrest();self:message('牢房未恢复，已取消逮捕；未扣款。')
+                    self.arrestStatus=p.staged and '已抵达监狱外，等待场景碰撞检查' or '已受理，等待牢房床门就绪后转移'
+                    if p.facilityWait>=(p.staged and math.max(30,self.config.transferTimeout) or self.config.transferTimeout) then
+                        self:cancelArrest();self:message('牢房未就绪，已取消逮捕并返回原位；未扣款。')
                     end
                     return
                 end
@@ -315,6 +330,7 @@ function Core:update(dt)
             end
         elseif p.kind == 'booking' then
             if Core.distance(self.api:position(), p.jail) <= 2
+                and (not p.prison or self.api:prisonReady(p.policy.facilityId,p.prison.roomOrigin))
                 and (not p.prison or not self.api.nativePrison or self.api.prison:secured()) then
                 self:finishBooking(p)
             elseif p.elapsed >= self.config.transferTimeout then

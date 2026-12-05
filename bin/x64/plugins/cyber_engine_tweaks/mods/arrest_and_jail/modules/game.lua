@@ -3,7 +3,7 @@ local Adapter = {}
 Adapter.__index = Adapter
 local PREFIX = 'arrest_jail_v1_'
 local fields = {'remaining', 'releaseTime', 'stars', 'fine', 'paid', 'emergency', 'prisonMode',
-    'schema','profileId','facilityId','custodyPolicy','restraintPolicy','sentenceSeconds','sentenceHours','automatic','testFree','releaseArrived'}
+    'schema','profileId','facilityId','custodyPolicy','restraintPolicy','sentenceSeconds','sentenceHours','automatic','testFree','releaseArrived','transferStaged'}
 local Layout = require('modules/layout')
 
 local function round(n)
@@ -15,7 +15,7 @@ local function clone(p)
 end
 
 function Adapter.new()
-    local self = setmetatable({points = {}, message = '请先放置牢房，在模组设置 → AAJ → 按键绑定设置投降键；床和门使用游戏原版交互。'}, Adapter)
+    local self = setmetatable({points = {}, message = '可从牢房与维护参观固定监狱，在模组设置 → AAJ → 按键绑定设置投降键；床和门使用游戏原版交互。'}, Adapter)
     local file = io.open('locations.json', 'r')
     if file then
         local text = file:read('*a'); file:close()
@@ -65,6 +65,9 @@ function Adapter:readState()
 end
 
 function Adapter:writeState(state)
+    if state.phase==0 or state.phase==3 then
+        Game.GetQuestsSystem():SetFactStr('aaj_cuff_unlocked',0)
+    end
     for _, key in ipairs(fields) do self:setFact(key, state[key] or 0) end
     if state.jail then self:writePositionFact('cell', state.jail) end
     self:writePositionFact('exit', state.release)
@@ -78,7 +81,7 @@ function Adapter:writeState(state)
 end
 
 function Adapter:saveArrest(p)
-    local s={phase=3,stars=p.stars,jail=p.jail,release=p.release,origin=p.origin,automatic=p.automatic and 1 or 0,testFree=p.testFree and 1 or 0}
+    local s={phase=3,stars=p.stars,jail=p.jail,release=p.release,origin=p.origin,automatic=p.automatic and 1 or 0,testFree=p.testFree and 1 or 0,transferStaged=p.staged and 1 or 0}
     for k,v in pairs(p.policy) do s[k]=v end
     if p.prison then
         s.prisonMode=1
@@ -89,11 +92,12 @@ end
 
 function Adapter:restoreArrest(s)
     local Core=require('modules/core')
-    if s.schema~=2 or s.profileId<1 or s.facilityId~=1 or (s.custodyPolicy~=0 and s.custodyPolicy~=1) or s.restraintPolicy~=0
+    if s.schema~=2 or s.profileId<1 or (s.facilityId~=1 and s.facilityId~=2) or (s.custodyPolicy~=0 and s.custodyPolicy~=1) or (s.restraintPolicy~=0 and s.restraintPolicy~=1)
         or s.stars<1 or s.stars>5 or s.fine<0 or s.sentenceSeconds<=0 or s.sentenceHours<0
         or not Core.validPosition(s.jail) or not Core.validPosition(s.release) or not Core.validPosition(s.origin) then return nil end
+    if s.facilityId==2 and s.prisonMode~=1 then return nil end
     local p={kind='police',elapsed=0,stars=s.stars,jail=s.jail,release=s.release,origin=s.origin,
-        automatic=s.automatic==1,testFree=s.testFree==1,policy={}}
+        automatic=s.automatic==1,testFree=s.testFree==1,staged=s.transferStaged==1,policy={}}
     for _,k in ipairs({'schema','profileId','facilityId','custodyPolicy','restraintPolicy','fine','sentenceSeconds','sentenceHours'}) do p.policy[k]=s[k] end
     if s.prisonMode==1 then
         if not Core.validPosition(s.roomOrigin) or not Core.validPosition(s.bed) or not Core.validPosition(s.gate) then return nil end
@@ -192,15 +196,44 @@ function Adapter:position()
     return {x=p.x, y=p.y, z=p.z, yaw=Quaternion.ToEulerAngles(player:GetWorldOrientation()).yaw}
 end
 
-function Adapter:locations()
-    if self.prison and self.prison:configured() then
-        local prison = Layout.snapshot(self.prison.layout.origin)
+function Adapter:locations(facilityId)
+    facilityId=facilityId or 1
+    if self.prison and self.prison:configured(facilityId) then
+        local prison = Layout.snapshot(self.prison:placement(facilityId),facilityId)
         return prison.jail, prison.release, prison
     end
+    if facilityId~=1 then return nil end
     return clone(self.points.jail), clone(self.points.release)
 end
 
-function Adapter:prisonReady() return self.prison and self.prison.ready or false end
+-- The fixed world's physical region loads near the player, even with an
+-- AlwaysLoaded sector. Travel only to native ground before checking its walls.
+function Adapter:canPreparePrison(facilityId,origin)
+    return self.prison and not self.prison.visitPending and self.prison:isFixed(origin,facilityId) or false
+end
+function Adapter:preparePrisonTransfer(p)
+    if not self:canPreparePrison(p.policy.facilityId,p.prison.roomOrigin) then return false end
+    if p.staged then return true end
+    local prison=self.prison
+    if not prison.devicesReady or not prison.fixedWorld or prison.facilityId~=p.policy.facilityId then return false end
+    p.staged=true
+    local ok,err=pcall(function() self:saveArrest(p) end)
+    if not ok then p.staged=nil;error(err) end
+    p.facilityWait=0
+    self:teleport(prison.world.approach)
+    self:notify('已前往监狱外，等待场景加载；检查通过后正式收押。')
+    return true
+end
+
+function Adapter:prisonReady(facilityId,expectedOrigin)
+    if not self.prison or not self.prison.ready or (facilityId and self.prison.facilityId~=facilityId) then return false end
+    if expectedOrigin then
+        local Core=require('modules/core')
+        if not Core.validPosition(self.prison.origin) or Core.distance(self.prison.origin,expectedOrigin)>.01
+            or math.abs((self.prison.origin.yaw-expectedOrigin.yaw+180)%360-180)>.01 then return false end
+    end
+    return true
+end
 function Adapter:openPrisonDoor()
     if not self.prison or not self.prison:setDoor(true) then error('Prison door entity is not ready') end
 end

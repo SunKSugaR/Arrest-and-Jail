@@ -8,6 +8,16 @@ Layout.anchors = {
     nativeDoor = {x=.75, y=-2.67, z=.04, yaw=0},
     hinge = {x=-.68, y=-2.67, z=0, yaw=0},
 }
+Layout.severeAnchors = {
+    jail = {x=.7,y=-.25,z=.04,yaw=0},
+    bed = {x=.15,y=.35,z=.04,yaw=-90},
+    gate = {x=0,y=-1.02,z=.04,yaw=180},
+    release = {x=0,y=-3.15,z=.04,yaw=180},
+    nativeBed = {x=-1,y=.45,z=.04,yaw=180},
+    nativeDoor = {x=.75,y=-1.97,z=.04,yaw=0},
+}
+
+function Layout.forFacility(id) return id==2 and Layout.severeAnchors or Layout.anchors end
 
 function Layout.world(origin, point)
     local angle = math.rad(origin.yaw)
@@ -17,10 +27,10 @@ function Layout.world(origin, point)
         z=origin.z + point.z, yaw=origin.yaw + (point.yaw or 0)}
 end
 
-function Layout.snapshot(origin)
-    local data = {prisonMode=1, roomOrigin={x=origin.x,y=origin.y,z=origin.z,yaw=origin.yaw}}
+function Layout.snapshot(origin,facilityId)
+    local data = {prisonMode=1,facilityId=facilityId or 1, roomOrigin={x=origin.x,y=origin.y,z=origin.z,yaw=origin.yaw}}
     for _, name in ipairs({'jail','bed','gate','release'}) do
-        data[name] = Layout.world(origin, Layout.anchors[name])
+        data[name] = Layout.world(origin, Layout.forFacility(facilityId)[name])
     end
     return data
 end

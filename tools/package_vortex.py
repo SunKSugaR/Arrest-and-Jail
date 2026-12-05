@@ -17,6 +17,7 @@ with ZipFile(target) as out:
     expected.add('archive/pc/mod/arrest_and_jail_cell.archive')
     expected.add('archive/pc/mod/arrest_and_jail_native_lab.archive')
     expected.add('archive/pc/mod/arrest_and_jail_native_lab.archive.xl')
+    expected.add('archive/pc/mod/arrest_and_jail_handcuffs.archive')
     expected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/'r6/scripts/ArrestAndJail').rglob('*.reds'))
     assert set(out.namelist()) == expected
     assert not any(name.endswith(('prison.json','locations.json','settings.json')) for name in out.namelist())
