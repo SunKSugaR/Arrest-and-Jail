@@ -1,0 +1,82 @@
+local Restrictions=require('modules/restrictions')
+local oldGame,oldCName,oldTweakDB=Game,CName,TweakDB
+local oldReady,oldError=Restrictions.recordsReady,Restrictions.recordError
+local function eq(a,b)assert(a==b,tostring(a)..' ~= '..tostring(b))end
+
+-- Clone only AAJ records, without editing the original effects or their flats.
+local records,clones={},0
+for _,name in ipairs(Restrictions.effects) do records['GameplayRestriction.'..name]={source=name} end
+TweakDB={GetRecord=function(_,name)return records[name]end,
+    CloneRecord=function(_,target,source)
+        assert(target:match('^AAJ%.Prison'));assert(source:match('^GameplayRestriction%.'))
+        assert(records[source]);records[target]={source=source};clones=clones+1;return true
+    end,SetFlat=function(_,key,value)
+        assert(key:match('^AAJ%.Prison.+%.savable$'));eq(value,false);return true
+    end}
+assert(Restrictions.registerRecords());eq(clones,4)
+assert(Restrictions.registerRecords());eq(clones,4) -- onTweak plus onInit/reload is idempotent.
+records['GameplayRestriction.NoCyberware']=nil
+assert(not Restrictions.registerRecords() and Restrictions.recordError:find('NoCyberware',1,true))
+records['GameplayRestriction.NoCyberware']={source='NoCyberware'}
+assert(Restrictions.registerRecords())
+
+local pulses,resets,notices=0,0,{}
+local last,failed,missing
+local player={}
+local bridge={Pulse=function(_,p,combat,police,radius)
+    eq(p,player);pulses=pulses+1;last={combat=combat,police=police,radius=radius};return not failed
+end,Reset=function(_,p)assert(p==nil or p==player);resets=resets+1;last=nil end,
+Diagnostic=function()return 'native diagnostic' end}
+Game={GetScriptableServiceContainer=function()return {GetService=function(_,name)
+    eq(name,'AAJPrisonRestrictions');if not missing then return bridge end
+end}end}
+CName={new=function(v)return v end}
+local state={phase=1}
+local api={player=function()return player end,readState=function()return state end,
+    notify=function(_,message)notices[#notices+1]=message end,
+    canAct=function()error('Menus and owned sleep must not interrupt the restriction lease')end}
+local config={cellRadius=8,prisonCombatRestriction=false,prisonPoliceSuppression=false}
+local r=Restrictions.new(api,config)
+assert(r:sync());eq(pulses,0);eq(resets,1)
+config.prisonCombatRestriction=true
+assert(r:sync());assert(last.combat and not last.police);eq(last.radius,10)
+config.prisonCombatRestriction=false;config.prisonPoliceSuppression=true
+assert(r:sync());assert(not last.combat and last.police)
+config.prisonCombatRestriction=true
+assert(r:sync());assert(last.combat and last.police)
+state.phase=2;assert(r:sync());assert(last.combat and last.police) -- waiting to walk out
+for _,s in ipairs({{phase=0},{phase=3},{phase=1,emergency=1},{phase=2,releaseArrived=1}}) do
+    state=s;local before=pulses;assert(r:sync());eq(pulses,before);eq(last,nil)
+end
+state={phase=1};api.loading=true
+assert(r:sync());eq(last,nil);api.loading=false
+local savedPlayer=player;player=nil;assert(r:sync());eq(last,nil);player=savedPlayer
+assert(r:sync());assert(last.combat)
+
+-- Fresh saves, runtime toggles and explicit cleanup do not inherit an old lease.
+r:reset();eq(last,nil);assert(not r.initialized)
+state={phase=0};r:update(0);eq(last,nil)
+state={phase=1};local before=pulses;r:update(.1);eq(pulses,before)
+r:update(.15);eq(pulses,before+1)
+config.prisonCombatRestriction=false;config.prisonPoliceSuppression=false
+r:update(.25);eq(last,nil)
+
+config.prisonCombatRestriction=true;config.prisonPoliceSuppression=true
+Restrictions.recordsReady=false;Restrictions.recordError='injected missing effect'
+assert(not r:sync());assert(not last.combat and last.police);eq(#notices,1)
+assert(not r:sync());eq(#notices,1)
+Restrictions.recordsReady=true
+failed=true;assert(not r:sync());eq(#notices,2);failed=false
+assert(r:sync());eq(r.error,nil)
+assert(r:status():find('configuredCombat=true configuredPolice=true recordsReady=true native diagnostic',1,true))
+for _,radius in ipairs({0,-1,101,math.huge,0/0,'bad'}) do
+    config.cellRadius=radius;assert(not r:sync());eq(last,nil)
+end
+config.cellRadius=8;assert(r:sync())
+missing=true;r.bridge=nil
+assert(not r:sync());assert(r.error:find('REDscript',1,true))
+missing=false;assert(r:sync());eq(r.error,nil)
+
+Game,CName,TweakDB=oldGame,oldCName,oldTweakDB
+Restrictions.recordsReady,Restrictions.recordError=oldReady,oldError
+print('Restrictions: record isolation/idempotence, independent policies, release/load cleanup, sleep/menu lease, throttling and resource failure passed; native effects/lock/watchdog require runtime verification')

@@ -84,7 +84,13 @@ def material(name, color, metallic=0, roughness=0.6, image=None, glow=0):
     mat = bpy.data.materials.new(name)
     mat.diffuse_color = (*color, 1)
     mat.use_nodes = True
-    bsdf = mat.node_tree.nodes.get('Principled BSDF')
+    bsdf = next((n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if bsdf is None:
+        bsdf = mat.node_tree.nodes.new('ShaderNodeBsdfPrincipled')
+        output = next((n for n in mat.node_tree.nodes if n.type == 'OUTPUT_MATERIAL'), None)
+        if output is None:
+            output = mat.node_tree.nodes.new('ShaderNodeOutputMaterial')
+        mat.node_tree.links.new(bsdf.outputs['BSDF'], output.inputs['Surface'])
     bsdf.inputs['Base Color'].default_value = (*color, 1)
     bsdf.inputs['Metallic'].default_value = metallic
     bsdf.inputs['Roughness'].default_value = roughness
@@ -294,6 +300,7 @@ for y in (-1.56, -.68):
     box(f'Bench_Bracket_{y}', (2.68, y, .30), (.4, .065, .3), 'silver', '06_FIXTURES')
 collider('Bench', (2.51, -1.12, .25), (.72, 1.25, .5))
 box('Rear_Shelf', (.05, 2.17, 1.12), (1.3, .55, .07), 'steel', '06_FIXTURES')
+collider('Rear_Shelf', (.05, 2.17, 1.12), (1.3, .55, .07))
 box('Vent_Outer', (1.4, 2.43, 2.39), (.94, .12, .43), 'steel', '06_FIXTURES')
 for idx in range(7):
     box(f'Vent_Slat_{idx}', (1.4, 2.355, 2.23 + idx * .052), (.85, .04, .02), 'silver')

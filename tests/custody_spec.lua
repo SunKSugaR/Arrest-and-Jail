@@ -17,6 +17,7 @@ local function fixture()
     function b:Summary()return 'test' end
     function b:Audit()return {'original=test','returned=test'} end
     function b:WarningCount()return self.warnings or 0 end
+    function b:HotkeyWarningCount()return self.hotkeyWarnings or 0 end
     function b:RecoverLegacyReturn()return false end
     local a={b=b,state={phase=0},notices=0}
     function a:custodyBridge()return self.b end
@@ -92,6 +93,19 @@ do
     local c,a,b=fixture();b.warnings=2
     assert(c:returnNotice():find('2 件',1,true))
     b.warnings=0;assert(not c:returnNotice():find('不同',1,true))
+end
+do
+    local c,a,b=fixture();b.phase=3;b.result=0
+    -- Native inventory is returned before shortcut/equipment callbacks finish.
+    -- Keep return pending until the bridge confirms the final audit.
+    assert(not c:restore());assert(b.requests==0)
+    b.result=1;b.hotkeyWarnings=1
+    assert(c:restore());assert(c:returnNotice():find('1 个药品／手雷快捷槽未恢复',1,true))
+    b.warnings=2
+    local notice=c:returnNotice()
+    assert(notice:find('2 件',1,true) and notice:find('1 个药品',1,true))
+    b.hotkeyWarnings=0;b.warnings=0
+    assert(not c:returnNotice():find('快捷槽未恢复',1,true))
 end
 io=originalIO
 do

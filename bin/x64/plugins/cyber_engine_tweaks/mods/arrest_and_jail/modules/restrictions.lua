@@ -1,0 +1,93 @@
+-- Own cloned effects only; never remove a vanilla/quest effect or a shared police lock.
+local Restrictions={}
+Restrictions.__index=Restrictions
+Restrictions.effects={'NoCombat','NoWeapons','NoCyberware','NoGrenadeOrGadget'}
+
+function Restrictions.registerRecords()
+    local ok,err=pcall(function()
+        assert(TweakDB,'TweakDB unavailable')
+        for _,name in ipairs(Restrictions.effects) do
+            local source='GameplayRestriction.'..name
+            local target='AAJ.Prison'..name
+            assert(TweakDB:GetRecord(source),'Missing restriction: '..source)
+            if not TweakDB:GetRecord(target) then
+                assert(TweakDB:CloneRecord(target,source),'Cannot create '..target)
+            end
+            assert(TweakDB:GetRecord(target),'Missing cloned restriction: '..target)
+            -- Rebuild from sentence facts after load. Never persist a transient
+            -- restriction whose provider could be missing on the next session.
+            assert(TweakDB:SetFlat(target..'.savable',false),'Cannot make restriction transient: '..target)
+        end
+    end)
+    Restrictions.recordsReady=ok
+    Restrictions.recordError=not ok and tostring(err) or nil
+    return ok
+end
+
+function Restrictions.new(api,config)
+    return setmetatable({api=api,config=config,elapsed=0,initialized=false},Restrictions)
+end
+
+function Restrictions:getBridge()
+    if not self.bridge then
+        local ok,bridge=pcall(function()
+            return Game.GetScriptableServiceContainer():GetService(CName.new('AAJPrisonRestrictions'))
+        end)
+        if ok then self.bridge=bridge end
+    end
+    return self.bridge
+end
+
+function Restrictions:reset()
+    local bridge=self:getBridge()
+    if bridge then bridge:Reset(self.api:player()) end
+    self.elapsed=0;self.initialized=false;self.error=nil;self.warned=nil
+end
+
+function Restrictions:sync(state)
+    local bridge=self:getBridge()
+    if not bridge then
+        self.error='服刑限制桥接未加载，请检查 REDscript。'
+        return false
+    end
+    local player=self.api:player()
+    state=state or self.api:readState()
+    local serving=(state.phase==1 or state.phase==2) and state.emergency~=1 and state.releaseArrived~=1
+    local combat=serving and self.config.prisonCombatRestriction==true
+    local police=serving and self.config.prisonPoliceSuppression==true
+    if self.api.loading or not player or (not combat and not police) then
+        bridge:Reset(player);self.error=nil;return true
+    end
+    -- Native scope also verifies save facts, player identity and distance. Menu
+    -- and AAJ sleep are intentionally not canAct gates: the lease must survive both.
+    local radius=tonumber(self.config.cellRadius)
+    if not radius or radius~=radius or radius<1 or radius>100 then
+        bridge:Reset(player);self.error='服刑限制范围配置无效。';return false
+    end
+    local ready=bridge:Pulse(player,combat and Restrictions.recordsReady==true,police,radius+2)
+    if combat and not Restrictions.recordsReady then
+        self.error='禁战资源未就绪：'..tostring(Restrictions.recordError)
+    elseif not ready then self.error='服刑禁战效果未确认，已撤销本次禁战；请检查诊断。'
+    else self.error=nil end
+    if self.error and self.warned~=self.error then
+        self.warned=self.error;self.api:notify(self.error)
+    end
+    return self.error==nil
+end
+
+function Restrictions:update(dt)
+    self.elapsed=self.elapsed+math.max(0,dt)
+    if self.initialized and self.elapsed<.25 then return end
+    self.elapsed=0;self.initialized=true
+    self:sync()
+end
+
+function Restrictions:status()
+    local bridge=self:getBridge()
+    local native=bridge and bridge:Diagnostic() or 'restriction_bridge_missing'
+    return ('configuredCombat=%s configuredPolice=%s recordsReady=%s %s%s'):format(
+        tostring(self.config.prisonCombatRestriction==true),tostring(self.config.prisonPoliceSuppression==true),
+        tostring(Restrictions.recordsReady==true),native,self.error and (' error='..self.error) or '')
+end
+
+return Restrictions

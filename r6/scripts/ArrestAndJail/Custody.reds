@@ -1,6 +1,16 @@
+public class AAJCustodyHotkey extends IScriptable {
+  public persistent let key: EHotkey;
+  public persistent let original: ItemID;
+  public persistent let observed: ItemID;
+  public persistent let managed: Bool;
+  public persistent let warning: Bool;
+}
+
 public class AAJCustodyProtected extends IScriptable {
   public persistent let item: ItemID;
   public persistent let reason: CName;
+  public persistent let itemName: CName;
+  public persistent let itemType: gamedataItemType;
 }
 
 public class AAJCustodyPart extends IScriptable {
@@ -51,6 +61,7 @@ public class AAJCustodyEntry extends IScriptable {
   public persistent let parts: array<ref<AAJCustodyPart>>;
   public persistent let partsRecorded: Bool;
   public persistent let itemName: CName;
+  public persistent let chargeConsumable: Bool;
   public persistent let sourceFingerprint: CName;
   public persistent let targetFingerprint: CName;
   public persistent let returnSourceFingerprint: CName;
@@ -86,6 +97,10 @@ public class AAJCustodySystem extends ScriptableSystem {
   private let waitTicks: Int32;
   private persistent let legacyRecoveryApplied: Bool;
   private persistent let returnSettleTicks: Int32;
+  private persistent let hotkeys: array<ref<AAJCustodyHotkey>>;
+  private persistent let originalChargePools: CName;
+  private persistent let returnedChargePools: CName;
+  private persistent let cleanupGuards: Int32;
 
   public final func Phase() -> Int32 { return this.phase; }
   public final func Problem() -> String { return NameToString(this.problem); }
@@ -95,6 +110,15 @@ public class AAJCustodySystem extends ScriptableSystem {
     let i = 0;
     while i < ArraySize(this.entries) {
       if this.entries[i].attributeWarning || this.entries[i].structureWarning { count += 1; }
+      i += 1;
+    }
+    return count;
+  }
+  public final func HotkeyWarningCount() -> Int32 {
+    let count = 0;
+    let i = 0;
+    while i < ArraySize(this.hotkeys) {
+      if this.hotkeys[i].warning { count += 1; }
       i += 1;
     }
     return count;
@@ -123,14 +147,21 @@ public class AAJCustodySystem extends ScriptableSystem {
       if this.entries[i].state == 3 { returnPending += 1; }
       i += 1;
     }
-    return s"custody schema=\(this.schema) serial=\(this.serial) phase=\(this.phase) entries=\(ArraySize(this.entries)) held=\(held) returnPending=\(returnPending) returned=\(returned) warnings=\(this.WarningCount()) protected=\(ArraySize(this.protectedItems)) legacyRecovery=\(this.legacyRecoveryApplied) error=\(this.problem)";
+    return s"custody schema=\(this.schema) serial=\(this.serial) phase=\(this.phase) entries=\(ArraySize(this.entries)) held=\(held) returnPending=\(returnPending) returned=\(returned) warnings=\(this.WarningCount()) hotkeyWarnings=\(this.HotkeyWarningCount()) protected=\(ArraySize(this.protectedItems)) legacyRecovery=\(this.legacyRecoveryApplied) error=\(this.problem)";
   }
   public final func Audit() -> array<String> {
     let result: array<String>;
+    ArrayPush(result, s"chargePools before=\(this.originalChargePools) after=\(this.returnedChargePools) policy=native_recharge_no_refill cleanupGuards=\(this.cleanupGuards)");
     let i = 0;
+    while i < ArraySize(this.hotkeys) {
+      let h = this.hotkeys[i];
+      ArrayPush(result, s"hotkey=\(h.key) managed=\(h.managed) original=\(h.original) observed=\(h.observed) warning=\(h.warning)");
+      i += 1;
+    }
+    i = 0;
     while i < ArraySize(this.entries) {
       let e = this.entries[i];
-      ArrayPush(result, s"item=\(e.item) name=\(e.itemName) quantity=\(e.quantity) state=\(e.state) slot=\(e.slot) beforePlayer=\(e.playerBefore) beforeVault=\(e.vaultBefore) observedPlayer=\(e.observedPlayer) observedVault=\(e.observedVault) partsRecorded=\(e.partsRecorded) attributeWarning=\(e.attributeWarning) structureWarning=\(e.structureWarning)");
+      ArrayPush(result, s"item=\(e.item) name=\(e.itemName) chargeConsumable=\(e.chargeConsumable) quantity=\(e.quantity) state=\(e.state) slot=\(e.slot) beforePlayer=\(e.playerBefore) beforeVault=\(e.vaultBefore) observedPlayer=\(e.observedPlayer) observedVault=\(e.observedVault) partsRecorded=\(e.partsRecorded) attributeWarning=\(e.attributeWarning) structureWarning=\(e.structureWarning)");
       ArrayPush(result, s"  original=\(e.fingerprint)\n  depositSource=\(e.sourceFingerprint)\n  vaultDestination=\(e.targetFingerprint)\n  returnSource=\(e.returnSourceFingerprint)\n  returned=\(e.returnedFingerprint)");
       ArrayPush(result, s"  statsRecorded=\(e.statsRecorded) originalStats=\(e.originalStats) sourceStats=\(e.sourceStats) vaultStats=\(e.vaultStats) receivedStats=\(e.receivedStats) returnedStats=\(e.returnedStats) equippedAfterReturn=\(e.equippedAfterReturn)");
       if IsDefined(e.originalGameplayStats) {
@@ -150,7 +181,7 @@ public class AAJCustodySystem extends ScriptableSystem {
     i = 0;
     while i < ArraySize(this.protectedItems) {
       let p = this.protectedItems[i];
-      ArrayPush(result, s"protected=\(p.item) reason=\(p.reason)");
+      ArrayPush(result, s"protected=\(p.item) reason=\(p.reason) name=\(p.itemName) type=\(p.itemType)");
       i += 1;
     }
     return result;
@@ -305,6 +336,97 @@ public class AAJCustodySystem extends ScriptableSystem {
     return true;
   }
 
+  private final func IsChargeConsumable(kind: gamedataItemType) -> Bool {
+    return Equals(kind, gamedataItemType.Gad_Grenade)
+      || Equals(kind, gamedataItemType.Con_Inhaler) || Equals(kind, gamedataItemType.Con_Injector);
+  }
+
+  private final func HasEntry(item: ItemID) -> Bool {
+    if !ItemID.IsValid(item) { return false; }
+    let i = 0;
+    while i < ArraySize(this.entries) {
+      if this.entries[i].item == item { return true; }
+      i += 1;
+    }
+    return false;
+  }
+
+  private final func ChargePools(player: ref<GameObject>) -> CName {
+    let pools = GameInstance.GetStatPoolsSystem(player.GetGame());
+    let owner = Cast<StatsObjectID>(player.GetEntityID());
+    return StringToName(s"healing=\(pools.GetStatPoolValue(owner, gamedataStatPoolType.HealingItemsCharges, false)) grenades=\(pools.GetStatPoolValue(owner, gamedataStatPoolType.GrenadesCharges, false))");
+  }
+
+  private final func CaptureHotkey(player: ref<GameObject>, key: EHotkey) -> Void {
+    let h = new AAJCustodyHotkey();
+    h.key = key;
+    h.original = EquipmentSystem.GetInstance(player).GetItemIDFromHotkey(player, key);
+    h.observed = h.original;
+    // A protected cyberware/quest assignment is not owned by this transaction.
+    // Remember empty slots too, so a return callback cannot fill them permanently.
+    h.managed = !ItemID.IsValid(h.original) || this.HasEntry(h.original);
+    ArrayPush(this.hotkeys, h);
+  }
+
+  private final func ClearCustodyHotkeys(player: ref<GameObject>) -> Bool {
+    let changed = false;
+    let equipment = EquipmentSystem.GetData(player);
+    let i = 0;
+    while i < ArraySize(this.hotkeys) {
+      let h = this.hotkeys[i];
+      let current = equipment.GetItemIDFromHotkey(h.key);
+      if h.managed && this.HasEntry(current) {
+        // Unlike ClearItemFromHotkey, this also sends the native slot detach
+        // notifications and removes consumable equip packages.
+        equipment.AssignItemToHotkey(ItemID.None(), h.key);
+        changed = true;
+      }
+      h.observed = equipment.GetItemIDFromHotkey(h.key);
+      i += 1;
+    }
+    return changed;
+  }
+
+  private final func RestoreHotkeys(player: ref<GameObject>) -> Void {
+    let equipment = EquipmentSystem.GetData(player);
+    let ts = GameInstance.GetTransactionSystem(player.GetGame());
+    let i = 0;
+    while i < ArraySize(this.hotkeys) {
+      let h = this.hotkeys[i];
+      let current = equipment.GetItemIDFromHotkey(h.key);
+      if h.managed && current != h.original {
+        // Replace native auto-selection of another returned item; preserve an
+        // unrelated item the player equipped during custody or recovery.
+        if (!ItemID.IsValid(current) || this.HasEntry(current))
+          && (!ItemID.IsValid(h.original) || ts.HasItem(player, h.original)) {
+          equipment.AssignItemToHotkey(h.original, h.key);
+        }
+      }
+      h.observed = equipment.GetItemIDFromHotkey(h.key);
+      h.warning = h.managed && h.observed != h.original;
+      i += 1;
+    }
+  }
+
+  // Vanilla's pickup cleanup deletes lower-quality members of a consumable
+  // group. While returning original owned items, preserve the entire group.
+  // Outside this save-local return window the wrapper calls vanilla unchanged.
+  public final func GuardConsumableCleanup(player: ref<GameObject>, tag: CName) -> Bool {
+    if !IsDefined(player) || this.phase != 3 || this.ownerID != player.GetEntityID()
+      || Equals(tag, n"None") || Equals(tag, n"") { return false; }
+    let i = 0;
+    while i < ArraySize(this.entries) {
+      let e = this.entries[i];
+      if e.chargeConsumable && (e.state == 3 || e.state == 4)
+        && Equals(ConsumablesChargesHelper.GetConsumableTag(RPGManager.GetItemRecord(e.item).Tags()), tag) {
+        this.cleanupGuards += 1;
+        return true;
+      }
+      i += 1;
+    }
+    return false;
+  }
+
   private final func Protection(player: ref<GameObject>, data: wref<gameItemData>) -> String {
     let id = data.GetID();
     let category = RPGManager.GetItemCategory(id);
@@ -315,6 +437,9 @@ public class AAJCustodySystem extends ScriptableSystem {
     if Equals(EquipmentSystem.GetEquipAreaType(id), gamedataEquipmentArea.ArmsCW)
       || Equals(EquipmentSystem.GetEquipAreaType(id), gamedataEquipmentArea.BaseFists)
       || Equals(kind, gamedataItemType.Wea_Fists) { return "arms_cyberware_or_fists"; }
+    // Explicitly supported rechargeables now have save-local hotkey recovery.
+    // Quest/locked/body protection above still takes priority.
+    if this.IsChargeConsumable(kind) { return ""; }
     // Keep worn clothing until prison clothing / EquipmentEx restoration is available.
     if EquipmentSystem.GetInstance(player).IsEquipped(player, id) && NotEquals(category, gamedataItemCategory.Weapon) { return "equipped_nonweapon"; }
     if EquipmentSystem.GetInstance(player).IsItemInHotkey(player, id) { return "assigned_hotkey"; }
@@ -363,6 +488,7 @@ public class AAJCustodySystem extends ScriptableSystem {
           entry.originalInHands = this.InHands(player, entry.item);
           entry.originalGameplayStats = this.PlayerStats(player, items[i]);
           entry.itemName = items[i].GetName();
+          entry.chargeConsumable = this.IsChargeConsumable(items[i].GetItemType());
           this.RecordParts(entry, items[i]);
           entry.slot = equipment.GetSlotIndex(entry.item);
           entry.area = EquipmentSystem.GetEquipAreaType(entry.item);
@@ -371,16 +497,31 @@ public class AAJCustodySystem extends ScriptableSystem {
           let excluded = new AAJCustodyProtected();
           excluded.item = items[i].GetID();
           excluded.reason = StringToName(reason);
+          excluded.itemName = items[i].GetName();
+          excluded.itemType = items[i].GetItemType();
           ArrayPush(this.protectedItems, excluded);
         }
         i += 1;
       }
+      ArrayClear(this.hotkeys);
+      this.CaptureHotkey(player, EHotkey.RB);
+      this.CaptureHotkey(player, EHotkey.DPAD_UP);
+      this.originalChargePools = this.ChargePools(player);
+      this.returnedChargePools = n"";
+      this.cleanupGuards = 0;
       this.returnSettleTicks = 0;
       this.schema = 2;
       this.serial += 1;
       this.ownerID = player.GetEntityID();
       this.phase = 1;
       this.waitTicks = 0;
+    }
+    // The baseline above is durable before removing a shortcut. Wait one tick
+    // for slot/package callbacks before transferring the original consumables.
+    if this.ClearCustodyHotkeys(player) {
+      this.waitTicks += 1;
+      if this.waitTicks > 40 { return this.Fail("hotkey_detach_timeout"); }
+      return 0;
     }
     // Queue all weapon unequips first. Engine requests need a frame; do not
     // interleave them with a visible trickle of inventory transfers.
@@ -570,10 +711,28 @@ public class AAJCustodySystem extends ScriptableSystem {
     // This is save-local and bounded; unavailable weapon slots never block release.
     this.returnSettleTicks += 1;
     if this.returnSettleTicks <= 2 { return 0; }
+    if ArraySize(this.hotkeys) > 0 {
+      // Run after pickup auto-assignment, then let native attach events settle.
+      if this.returnSettleTicks == 3 { this.RestoreHotkeys(player); return 0; }
+      let j = 0;
+      let eqData = EquipmentSystem.GetData(player);
+      while j < ArraySize(this.hotkeys) {
+        let h = this.hotkeys[j];
+        h.observed = eqData.GetItemIDFromHotkey(h.key);
+        h.warning = h.managed && h.observed != h.original;
+        j += 1;
+      }
+      this.returnedChargePools = this.ChargePools(player);
+    }
     i = 0;
     while i < ArraySize(this.entries) {
       let e = this.entries[i];
       if e.state == 4 {
+        // Detect asynchronous vanilla/mod cleanup after the synchronous transfer.
+        // Never recreate missing originals or silently claim a complete return.
+        if e.chargeConsumable && ts.GetItemQuantity(player, e.item) < e.playerBefore + e.quantity {
+          return this.Fail("returned_consumable_missing_after_callbacks");
+        }
         let data = ts.GetItemData(player, e.item);
         e.returnedFingerprint = this.Fingerprint(data);
         e.returnedStats = this.StatsFingerprint(data);
@@ -599,4 +758,14 @@ public class AAJCustodySystem extends ScriptableSystem {
     // Keep the completed audit until the next transaction; phase=0 prevents re-return.
     return 1;
   }
+}
+
+@wrapMethod(ConsumablesChargesHelper)
+public final static func LeaveTheBestQualityConsumable(gameInstance: GameInstance, tag: CName) -> Bool {
+  let custody = GameInstance.GetScriptableSystemsContainer(gameInstance).Get(n"AAJCustodySystem") as AAJCustodySystem;
+  if IsDefined(custody) && custody.GuardConsumableCleanup(GetPlayer(gameInstance), tag) {
+    GameInstance.GetUISystem(gameInstance).QueueEvent(new ForceRadialWheelRebuild());
+    return false;
+  }
+  return wrappedMethod(gameInstance, tag);
 }

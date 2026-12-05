@@ -77,8 +77,14 @@ function Custody:retry()
 end
 function Custody:returnNotice()
     local b=self:bridge()
-    if b and b:WarningCount()>0 then return ('暂管财物已全部归还；%d 件装备的属性或配件与收存前不同，请核对，详情见 custody-debug.txt。'):format(b:WarningCount()) end
-    return '暂管财物已归还；未恢复的武器槽可自行重新装备。'
+    local message='暂管财物已归还；未恢复的武器槽可自行重新装备。'
+    if b and b:WarningCount()>0 then
+        message=('暂管财物已全部归还；%d 件装备的属性或配件与收存前不同，请核对，详情见 custody-debug.txt。'):format(b:WarningCount())
+    end
+    if b and b:HotkeyWarningCount()>0 then
+        message=message..(' %d 个药品／手雷快捷槽未恢复，请核对当前选择并重新绑定。'):format(b:HotkeyWarningCount())
+    end
+    return message
 end
 function Custody:capture(reason,isError,force)
     local b=self:bridge()

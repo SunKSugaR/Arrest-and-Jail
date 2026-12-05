@@ -48,7 +48,7 @@ def export_part(name, groups, origin):
         obj.name = obj.data.name = f'submesh_{idx:02d}_LOD_1'
         obj.modifiers.new('Game triangles', 'TRIANGULATE')
         mat = bpy.data.materials[material_name]
-        bsdf = mat.node_tree.nodes.get('Principled BSDF')
+        bsdf = next(n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
         images = [n.image for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image]
         materials.append({'slot': idx, 'name': material_name,
             'color_linear': list(bsdf.inputs['Base Color'].default_value),

@@ -6,6 +6,7 @@ local Settings = require('modules/settings')
 local Police = require('modules/police')
 local Trace = require('modules/arrest_trace')
 local Custody = require('modules/custody')
+local Restrictions = require('modules/restrictions')
 local config = require('config')
 local api, core, sleep, settings
 local overlay, accumulator, fault = false, 0, nil
@@ -15,6 +16,7 @@ local stage='initializing'
 local function safe(action)
     local ok,err=pcall(action)
     if not ok then
+        if api and api.restrictions then pcall(function() api.restrictions:reset() end) end
         if api and api.police then pcall(function() api.police:reset() end) end
         local previous=fault
         fault=tostring(err)
@@ -29,6 +31,7 @@ end
 local function reset()
     accumulator,fault=0,nil
     if core then core:reset() end
+    if api and api.restrictions then api.restrictions:reset() end
     if api and api.custody then api.custody.lastNotice=nil;api.custody.lastAudit=nil;api.custody.auditWarned=nil end
     if api and api.police then api.police:reset(true) end
     if api and api.prison then api.prison:reset() end
@@ -42,15 +45,31 @@ local function emergency()
     else core:startRelease(true) end
 end
 
+registerForEvent('onTweak',function() Restrictions.registerRecords() end)
 registerForEvent('onInit',function()
+    if not Restrictions.recordsReady then Restrictions.registerRecords() end
     settings=Settings.new(config)
     api=Adapter.new(); api.nativePrison=true
+    api.restrictions=Restrictions.new(api,config)
     api.custody=Custody.new(api)
     api.police=Police.new(api,config)
     core=Core.new(api,config)
     api.trace=Trace.new(api,core,config)
     sleep=Sleep.new(api,core); api.nativeSleep=sleep
     safe(function() api.prison=Prison.new(api) end)
+    Observe('AAJSettingsBridge','OnBinding',function(_,command)
+        if command~=1 and command~=2 and command~=3 then return end
+        if overlay or api.loading or (fault and command~=3) then return end
+        safe(function()
+            stage='key_binding'
+            -- Only our own sleep may bypass the scene-tier gate for abort.
+            if not api:canAct(command==3) then return end
+            print('[Arrest and Jail] Input: '..({'surrender','pay','emergency'})[command])
+            if command==1 then core:surrender()
+            elseif command==2 then core:payDebt()
+            elseif command==3 then emergency() end
+        end)
+    end)
     -- Registration at initialization makes the title-screen settings page available.
     settings:registerNative()
     Observe('PlayerPuppet','OnGameAttached',reset)
@@ -62,25 +81,14 @@ registerForEvent('onInit',function()
         if api.loading then reset() end
     end)
     Observe('QuestTrackerGameController','OnInitialize',function() api.loading=false end)
-    print('[Arrest and Jail] v0.6.0-preview.11 loaded. Custody player-context RPG stat comparison and raw-stat diagnostics.')
+    print('[Arrest and Jail] v0.6.0 loaded. Stable release.')
 end)
 
-registerHotkey('arrest_jail_surrender','Arrest and Jail: Surrender (1-2 stars)',function()
-    if core then safe(function() core:surrender() end) end
-end)
--- Keep the binding ID for old saves, but native beds/doors use game interaction.
-registerHotkey('arrest_jail_skip','Arrest and Jail: Legacy sentence / retry release',function()
-    if core then safe(function() core:interact() end) end
-end)
-registerHotkey('arrest_jail_emergency','Arrest and Jail: Emergency release / abort sleep',function()
-    if core then safe(emergency) end
-end)
-registerHotkey('arrest_jail_pay','Arrest and Jail: Pay outstanding fine',function()
-    if core then safe(function() core:payDebt() end) end
-end)
 registerForEvent('onOverlayOpen',function() overlay=true end)
 registerForEvent('onOverlayClose',function() overlay=false end)
 registerForEvent('onShutdown',function()
+    if api and api.prison then pcall(function() api.prison:reset() end) end
+    if api and api.restrictions then pcall(function() api.restrictions:reset() end) end
     if api and api.police then safe(function() api.police:reset() end) end
 end)
 
@@ -98,6 +106,8 @@ registerForEvent('onUpdate',function(dt)
         settings:sync()
         stage='player_session'
         if not Game.GetPlayer() then reset();return end
+        stage='prison_restrictions'
+        api.restrictions:update(dt)
         stage='sleep_migration'
         if api.loading or not sleep:migrate() then api.police:reset();return end
         stage='sleep_update'
@@ -129,6 +139,7 @@ registerForEvent('onUpdate',function(dt)
             api.police:update()
             stage='core_update'
             core:update(elapsed)
+            api.restrictions:sync()
             stage='update_complete'
         end
     end)
@@ -140,7 +151,7 @@ registerForEvent('onDraw',function()
     safe(function()
         local player=Game.GetPlayer()
         if not player or not player:IsAttached() then return end
-local expanded=ImGui.Begin('Arrest and Jail | 0.6.0-preview.11')
+local expanded=ImGui.Begin('Arrest and Jail | 0.6.0')
         safe(function()
             if not expanded then return end
             local state=api:readState()
@@ -155,6 +166,7 @@ local expanded=ImGui.Begin('Arrest and Jail | 0.6.0-preview.11')
                 ImGui.Text(('近战控制：%s | 倒地逮捕：%s'):format(config.policeControlAI and '开' or '关',config.knockdownArrest and '开' or '关'))
                 if core.arrestStatus then ImGui.TextWrapped('最近逮捕检查：'..core.arrestStatus) end
                 ImGui.TextWrapped(api.custody:status())
+                ImGui.TextWrapped('服刑限制：'..api.restrictions:status())
                 if ImGui.Button('重试归还暂管财物') then api.custody:retry() end
                 if ImGui.Button('导出财物诊断') then api.custody:export() end
                 ImGui.TextWrapped('床和门使用游戏原版交互。放置需要前方 8×8 米平坦空地。')
@@ -165,6 +177,10 @@ local expanded=ImGui.Begin('Arrest and Jail | 0.6.0-preview.11')
                     if ImGui.Button('测试入狱（不罚款）') then core:directJail() end
                 end
                 if ImGui.Button('补缴罚款') then core:payDebt() end
+                if ImGui.Button('主动投降') then core:surrender() end
+                if state.phase~=0 and state.prisonMode~=1 then
+                    if ImGui.Button('旧存档：办理释放 / 重试') then core:interact() end
+                end
                 if ImGui.Button('导出执法单位诊断') then require('modules/diagnostics').export(api) end
                 if ImGui.Button('重试初始化') then
                     if sleep:active() then api:notify('请先中止睡眠，等待控制恢复。')

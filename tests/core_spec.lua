@@ -499,4 +499,27 @@ test('normal prison arrival is required once, including an open native door',fun
     assert(a.state.releaseArrived~=1)
 end)
 
+test('normal release removes combat restrictions before returning and equipping custody items',function()
+    local c,a=nativeFixture();c.config=copy(config);c.config.custodyEnabled=true;a.secure=true
+    local cleaned,returns=false,0
+    a.restrictions={sync=function(_,state)
+        eq(state.releaseArrived,1);eq(a.state.releaseArrived,1);cleaned=true
+    end}
+    a.custody={pending=function()return false end,store=function()return 1 end,notice=function()end,
+        restore=function()assert(cleaned,'equipment restored while restricted');returns=returns+1;return returns>1 end}
+    book(c);c:completeNativeRest(a.state.releaseTime);a.open=true;c:update(.25)
+    c:update(.25);eq(cleaned,false);eq(returns,0) -- still inside, not yet authorized to restore
+    a.location=pos(96);c:update(.25);eq(cleaned,true);eq(returns,1)
+    cleaned=false;a.location=pos(999);c:reset();c:update(.25);c:update(.25)
+    eq(cleaned,true);eq(returns,2);eq(a.state.phase,0)
+end)
+
+test('emergency return also clears restrictions before restoring equipment',function()
+    local c,a,v=custodyFixture();v.storeResult=1;book(c)
+    local cleaned=false
+    a.restrictions={sync=function(_,state)eq(state.emergency,1);eq(state.releaseArrived,1);cleaned=true end}
+    function v:restore()assert(cleaned);self.held=false;return true end
+    c:startRelease(true);c:update(.25);eq(cleaned,true);eq(a.state.phase,0)
+end)
+
 print(('Core: %d tests passed'):format(count))

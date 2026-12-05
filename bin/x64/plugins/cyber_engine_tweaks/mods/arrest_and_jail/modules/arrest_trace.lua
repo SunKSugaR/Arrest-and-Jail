@@ -6,7 +6,7 @@ function Trace.new(api,core,config)
 end
 local function checkpointKey(row)
     local prison=type(row.prison)=='table' and row.prison or {}
-    return json.encode({kind=row.kind,phase=row.phase,message=row.message,fault=row.fault,error=row.error,custody=row.custody,
+    return json.encode({kind=row.kind,phase=row.phase,message=row.message,fault=row.fault,error=row.error,custody=row.custody,restrictions=row.restrictions,
         prison={ready=prison.ready,failed=prison.failed,reason=prison.reason,parts=prison.parts},
         downEntries=type(row.player)=='string' and row.player:match('entries=(%d+)') or nil,
         warning=type(row.ai)=='string' and row.ai:match('warningReason=([^ ]+)') or nil})
@@ -25,7 +25,7 @@ function Trace:append(row)
     end
     local file,err=io.open('arrest-debug.json','w')
     if not file then error(err) end
-    local ok,writeErr=file:write(json.encode({schema=3,version='0.6.0-preview.11',events=self.history,checkpoints=self.checkpoints}))
+    local ok,writeErr=file:write(json.encode({schema=3,version='0.6.0',events=self.history,checkpoints=self.checkpoints}))
     local closed,closeErr=file:close();assert(ok,writeErr);assert(closed,closeErr)
     self.last=signature
 end
@@ -54,6 +54,7 @@ function Trace:update(dt,stage,fault)
     local stars=probe('stars',function()return self.api:stars()end)
     probe('prison',function()return self.api.prison and self.api.prison:diagnostic() or 'no_prison_adapter' end)
     probe('custody',function()return self.api.custody and self.api.custody:status() or 'no_custody_adapter' end)
+    probe('restrictions',function()return self.api.restrictions and self.api.restrictions:status() or 'no_restriction_adapter' end)
     if stars==0 and phase~=3 and not self.tracking and not fault and not next(row.errors) then
         -- Preserve startup facility failures even before the first pursuit.
         local key=checkpointKey(row)

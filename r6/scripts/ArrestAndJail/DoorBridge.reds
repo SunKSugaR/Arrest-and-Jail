@@ -30,7 +30,62 @@ public final func AAJProbeSetSentenceLocked(locked: Bool) -> Bool {
   return true; // Request queued. Caller must verify IsLocked/IsOpen afterwards.
 }
 
+// Vanilla devices may wait for their first visibility event before resolving
+// gameplay state. A remote prison must be ready BEFORE booking/visit teleports.
+@addField(Device)
+private let aajInitializationRequests: Int32;
+
+@addField(Device)
+private let aajInitializationLastRequest: Float;
+
+@addMethod(Device)
+public final func AAJRequestInitialization() -> Bool {
+  let system = GameInstance.GetDynamicEntitySystem();
+  if !IsDefined(system) || !this.IsAttached() { return false; }
+  if !system.IsTagged(this.GetEntityID(), n"aaj_prison_native_door_v1")
+    && !system.IsTagged(this.GetEntityID(), n"aaj_lab_bed_anchor_v1") { return false; }
+  let ps = this.GetDevicePS();
+  if !IsDefined(ps) || ps.IsLogicReady() { return false; }
+  let now = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGame()));
+  if this.aajInitializationRequests >= 3
+    || (this.aajInitializationRequests > 0 && now - this.aajInitializationLastRequest < 5.0) { return false; }
+  this.aajInitializationRequests += 1;
+  this.aajInitializationLastRequest = now;
+  // Use the same PostPhysics task as vanilla visibility/attach. Never set the
+  // ready flag directly: restore interactions, scanning and operations first.
+  this.ResolveGameplayStateByTask();
+  return true;
+}
+
+@addMethod(Device)
+public final func AAJReadinessDiagnostic() -> String {
+  let ps = this.GetDevicePS();
+  return s"attached=\(this.IsAttached()) visible=\(this.IsVisible()) wasVisible=\(this.WasVisible()) ps=\(IsDefined(ps)) logic=\(IsDefined(ps) && ps.IsLogicReady()) initRequests=\(this.aajInitializationRequests)";
+}
+
+@wrapMethod(Device)
+protected cb func OnDetach() -> Bool {
+  this.aajInitializationRequests = 0;
+  this.aajInitializationLastRequest = 0.0;
+  return wrappedMethod();
+}
+
 public class AAJNativeDoorProbe extends ScriptableService {
+  public final func RequestInitialization(id: EntityID) -> Bool {
+    let system = GameInstance.GetDynamicEntitySystem();
+    if !IsDefined(system) || !system.IsReady() || !system.IsRestored() { return false; }
+    let device = system.GetEntity(id) as Device;
+    return IsDefined(device) && device.AAJRequestInitialization();
+  }
+
+  public final func DeviceDiagnostic(id: EntityID) -> String {
+    let system = GameInstance.GetDynamicEntitySystem();
+    if !IsDefined(system) { return "dynamic_system_missing"; }
+    let device = system.GetEntity(id) as Device;
+    if !IsDefined(device) { return "native_device_missing"; }
+    return s"doorTag=\(system.IsTagged(id, n"aaj_prison_native_door_v1")) bedTag=\(system.IsTagged(id, n"aaj_lab_bed_anchor_v1")) \(device.AAJReadinessDiagnostic())";
+  }
+
   private final func ResolveBed(id: EntityID) -> ref<GenericDevice> {
     let system = GameInstance.GetDynamicEntitySystem();
     if !IsDefined(system) || !system.IsTagged(id, n"aaj_lab_bed_anchor_v1") { return null; }

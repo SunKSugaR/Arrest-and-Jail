@@ -5,37 +5,37 @@
     "holding_cell_bed.glb": {
       "triangles": 1512,
       "meshes": 14,
-      "bytes": 433524,
+      "bytes": 433720,
       "degenerate_triangles": 0
     },
     "holding_cell_collision_proxies.glb": {
-      "triangles": 168,
-      "meshes": 14,
-      "bytes": 22644,
+      "triangles": 180,
+      "meshes": 15,
+      "bytes": 24460,
       "degenerate_triangles": 0
     },
     "holding_cell_door.glb": {
       "triangles": 2220,
       "meshes": 17,
-      "bytes": 109916,
+      "bytes": 110124,
       "degenerate_triangles": 0
     },
     "holding_cell_sanitary.glb": {
       "triangles": 2776,
       "meshes": 11,
-      "bytes": 139084,
+      "bytes": 139160,
       "degenerate_triangles": 0
     },
     "holding_cell_shell.glb": {
       "triangles": 17972,
       "meshes": 93,
-      "bytes": 1551788,
+      "bytes": 1553024,
       "degenerate_triangles": 0
     },
     "holding_cell_visual.glb": {
       "triangles": 24480,
       "meshes": 135,
-      "bytes": 2232172,
+      "bytes": 2233892,
       "degenerate_triangles": 0
     }
   },

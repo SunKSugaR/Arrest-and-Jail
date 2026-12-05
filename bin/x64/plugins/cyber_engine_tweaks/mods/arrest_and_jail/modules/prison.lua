@@ -20,6 +20,8 @@ function Prison.new(api)
 end
 
 function Prison:reset()
+    if self.navigation then self.navigation:Clear() end
+    self.navigation, self.navigationReady, self.navigationCount = nil, false, 0
     self.timer, self.ready, self.failed, self.requested, self.doorOpen = 0,false,false,false,nil
     self.origin, self.staticID, self.doorID, self.bedID, self.bridge = nil,nil,nil,nil,nil
     self.lockRequested, self.lockTimer = nil, 0
@@ -36,7 +38,8 @@ end
 function Prison:diagnostic()
     return {ready=self.ready,failed=self.failed,requested=self.requested,
         timer=self.timer,reason=self.reason,parts=self.parts,origin=self.origin,
-        unreadyFor=self.unreadyFor,rebuilds=self.rebuilds}
+        unreadyFor=self.unreadyFor,rebuilds=self.rebuilds,
+        navigationReady=self.navigationReady,navigationObstacles=self.navigationCount}
 end
 
 function Prison:save()
@@ -77,7 +80,8 @@ function Prison:create(system, tag, path, point)
     -- Tags, rather than cached IDs, prevent duplicates after Lua/session resets.
     for _, id in ipairs(system:GetTaggedIDs(CName.new(tag))) do
         local entity = system:GetEntity(id)
-        if entity and Core.distance(entityPosition(entity),point) < .1 then return id end
+        if entity and Core.distance(entityPosition(entity),point) < .1
+            and math.abs((entity:GetWorldYaw()-point.yaw+180)%360-180) < .1 then return id end
         system:DeleteEntity(id)
     end
     local spec = NewObject('DynamicEntitySpec')
@@ -115,6 +119,7 @@ function Prison:update(dt, state)
         self.requested = true
     end
     local body, door, bed = system:GetEntity(self.staticID), system:GetEntity(self.doorID), system:GetEntity(self.bedID)
+    self.navigation = self.navigation or Game.GetScriptableServiceContainer():GetService(CName.new('AAJPrisonNavigation'))
     self.parts={body=body~=nil and body:IsAttached() and system:IsSpawned(self.staticID),
         door=door~=nil and door:IsAttached() and system:IsSpawned(self.doorID),
         bed=bed~=nil and bed:IsAttached() and system:IsSpawned(self.bedID)}
@@ -129,12 +134,28 @@ function Prison:update(dt, state)
         self.parts.bridge=self.bridge~=nil
         self.parts.doorLogic=self.bridge and self.bridge:IsReady(self.doorID) or false
         self.parts.bedInteraction=self.bridge and self.bridge:IsBedReady(self.bedID) or false
+        if self.bridge then
+            -- A saved placement may be outside the camera. Ask the vanilla
+            -- device task to initialize; only later readiness receipts count.
+            if not self.parts.doorLogic then self.bridge:RequestInitialization(self.doorID) end
+            if not self.parts.bedInteraction then self.bridge:RequestInitialization(self.bedID) end
+            if not self.parts.doorLogic or not self.parts.bedInteraction then
+                self.parts.doorDiagnostic=self.bridge:DeviceDiagnostic(self.doorID)
+                self.parts.bedDiagnostic=self.bridge:DeviceDiagnostic(self.bedID)
+            end
+        end
         self.reason='native_device_not_ready'
         self.ready=self.parts.doorLogic and self.parts.bedInteraction
         if self.ready and not self.bridge:IsBedTagResolved(self.bedID) then
             self.reason='bed_scene_tag_unresolved'
             self.ready = self.bridge:RepairBedTag(self.bedID)
         end
+    end
+    -- Establish device gameplay state before adding the new navigation layer.
+    if self.navigation then
+        if self.ready then self.navigationReady=self.navigation:Ensure(body)
+        elseif not self.parts.body then self.navigation:Clear();self.navigationReady=false end
+        self.navigationCount=self.navigation:Count()
     end
     if not self.ready then
         self.unreadyFor=(self.unreadyFor or 0)+dt

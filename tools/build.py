@@ -8,7 +8,7 @@ from release import SOURCE_PACKAGE
 target = SOURCE_PACKAGE
 target.parent.mkdir(exist_ok=True)
 scripts = sorted((ROOT/'r6/scripts/ArrestAndJail').rglob('*.reds'))
-files = list(MOD.rglob('*.lua')) + scripts + [ROOT/'docs/CUSTODY-STATS-preview.11.md', ROOT/'docs/CUSTODY-BATCH-preview.10.md', ROOT/'docs/CUSTODY-FIX-preview.9.md', ROOT/'docs/CUSTODY-FIX-preview.8.md', ROOT/'docs/CUSTODY-preview.7.md', ROOT/'docs/HANDOFF.md', ROOT/'docs/ROADMAP.md', ROOT/'docs/RELIABILITY-preview.6.md', ROOT/'docs/WARNING-AND-ACCEPTANCE-preview.5.md', ROOT/'docs/RUNTIME-FIX-preview.4.md', ROOT/'docs/KNOCKDOWN-FIX-0.6.md', ROOT/'docs/POLICE-AI-0.6.md', ROOT/'docs/KNOCKDOWN-0.6.md', ROOT/'archive/pc/mod/arrest_and_jail_native_lab.archive.xl',
+files = list(MOD.rglob('*.lua')) + scripts + [ROOT/'docs/RELEASE-0.6.0.md', ROOT/'docs/PREVIEW-HISTORY-0.6.md', ROOT/'docs/DEVICE-READINESS-preview.17.md', ROOT/'docs/CELL-COLLISION-preview.16.md', ROOT/'docs/RESTRICTIONS-FIX-preview.15.md', ROOT/'docs/PRISON-RESTRICTIONS-preview.14.md', ROOT/'docs/CUSTODY-CONSUMABLES-preview.13.md', ROOT/'docs/KEYBINDINGS-preview.12.md', ROOT/'docs/CUSTODY-STATS-preview.11.md', ROOT/'docs/CUSTODY-BATCH-preview.10.md', ROOT/'docs/CUSTODY-FIX-preview.9.md', ROOT/'docs/CUSTODY-FIX-preview.8.md', ROOT/'docs/CUSTODY-preview.7.md', ROOT/'docs/HANDOFF.md', ROOT/'docs/ROADMAP.md', ROOT/'docs/RELIABILITY-preview.6.md', ROOT/'docs/WARNING-AND-ACCEPTANCE-preview.5.md', ROOT/'docs/RUNTIME-FIX-preview.4.md', ROOT/'docs/KNOCKDOWN-FIX-0.6.md', ROOT/'docs/POLICE-AI-0.6.md', ROOT/'docs/KNOCKDOWN-0.6.md', ROOT/'archive/pc/mod/arrest_and_jail_native_lab.archive.xl',
     ROOT / 'README.md', ROOT/'docs/PRISON-NATIVE-0.5.md', ROOT / 'docs/TECHNICAL-MEMO.md', ROOT / 'docs/ACCEPTANCE.md', ROOT / 'docs/CELL-INTEGRATION.md', ROOT / 'docs/UI-AND-CUSTODY.md', ROOT/'docs/NATIVE-INTERACTIONS.md', ROOT/'docs/NATIVE-LAB.md', ROOT/'docs/CRASH-2026-12-03.md', ROOT/'docs/SLEEP-ALIGNMENT.md']
 resource = ROOT / 'build/game/packed/archive.archive'
 if not resource.is_file():
@@ -17,6 +17,8 @@ import json
 import hashlib
 report = json.loads((ROOT / 'build/game/validation.json').read_text())
 assert report['status'] == 'passed' and report['sha256'] == hashlib.sha256(resource.read_bytes()).hexdigest()
+for name in ('assets/prison_cell/manifest.json','tools/build_cell_game.py','tools/export_cell_game.py'):
+    assert report['sources'][name] == hashlib.sha256((ROOT/name).read_bytes()).hexdigest(), name
 lab_resource = ROOT/'build/native-lab/packed/archive.archive'
 lab_report = json.loads((ROOT/'build/native-lab/validation.json').read_text())
 assert lab_report['status'] == 'passed' and lab_report['sha256'] == hashlib.sha256(lab_resource.read_bytes()).hexdigest()

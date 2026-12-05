@@ -27,6 +27,10 @@ local a=setmetatable({points={}},Adapter)
 local state={phase=1, remaining=120, releaseTime=52200, stars=2, fine=2000, paid=2000,
     jail={x=-1234.567,y=350.1,z=10.5,yaw=-95.7},release={x=400,y=-20,z=5,yaw=10}}
 a:writeState(state)
+assert(#RESTRICTION_FACT_KEYS>0,'Native restriction fact reads were not found')
+for _,key in ipairs(RESTRICTION_FACT_KEYS) do
+    assert(facts[key]~=nil,'Native restriction reads an unwritten save fact: '..key)
+end
 local read=a:readState()
 eq(read.phase,1); eq(read.remaining,120); eq(read.jail.x,-1234.567); eq(read.jail.yaw,-95.7)
 state.releaseArrived=1;a:writeState(state);eq(a:readState().releaseArrived,1)
@@ -149,7 +153,7 @@ registerHotkey=function(k,_,f) hotkeys[k]=f end
 Observe=function(class,method,f) observers[class .. '.' .. method]=f end
 dofile(MOD_PATH .. '/init.lua')
 assert(callbacks.onInit and callbacks.onUpdate and callbacks.onDraw and callbacks.onOverlayOpen)
-local n=0; for _ in pairs(hotkeys) do n=n+1 end; eq(n,4)
+local n=0; for _ in pairs(hotkeys) do n=n+1 end; eq(n,0)
 callbacks.onInit()
 -- No ImGui access at all during normal gameplay.
 callbacks.onDraw()
@@ -158,7 +162,43 @@ observers['LoadingScreenProgressBarController.SetProgress']({},.5)
 callbacks.onUpdate(60)
 observers['LoadingScreenProgressBarController.SetProgress']({},1)
 callbacks.onUpdate(.25)
-print('CET entry: initialization, lifecycle, loading and four hotkey registrations passed')
+print('CET entry: initialization, lifecycle, loading and no legacy hotkey registrations passed')
+-- Exercise the actual observed binding entry, including menu capture and sleep recovery.
+local binding=assert(observers['AAJSettingsBridge.OnBinding'])
+local Core=require('modules/core')
+local Sleep=require('modules/native_sleep')
+local oldSurrender,oldPay,oldRelease,oldAbort=Core.surrender,Core.payDebt,Core.startRelease,Sleep.abort
+local actions={surrender=0,pay=0,release=0,abort=0}
+Core.surrender=function() actions.surrender=actions.surrender+1 end
+Core.payDebt=function() actions.pay=actions.pay+1 end
+Core.startRelease=function(_,emergency) assert(emergency);actions.release=actions.release+1 end
+Sleep.abort=function() actions.abort=actions.abort+1 end
+a:setFact('phase',1)
+binding({},1);binding({},2);binding({},3)
+eq(actions.surrender,1);eq(actions.pay,1);eq(actions.release,1)
+local function pressAll() for command=1,3 do binding({},command) end end
+for _,key in ipairs({'dead','replacer','johnny','tutorial','pregame','cyberspace','missingPSM',
+    'UI_System.IsInMenu','UI_System.CircularBlurEnabled','PhotoMode.IsActive','Braindance.IsActive','actualMounted'}) do
+    flags[key]=true;pressAll();flags[key]=nil
+end
+flags.attached=false;pressAll();flags.attached=true
+flags.sceneTier=4;pressAll();flags.sceneTier=1
+callbacks.onOverlayOpen();pressAll();callbacks.onOverlayClose()
+observers['LoadingScreenProgressBarController.SetProgress']({},.5);pressAll()
+observers['LoadingScreenProgressBarController.SetProgress']({},1)
+eq(actions.surrender,1);eq(actions.pay,1);eq(actions.release,1);eq(actions.abort,0)
+-- Our own Tier4 sleep permits only emergency abort, and still blocks menus.
+facts.aaj_lab_sleep_busy=1;flags.sceneTier=4
+pressAll();eq(actions.abort,1);eq(actions.surrender,1);eq(actions.pay,1)
+flags['UI_System.IsInMenu']=true;pressAll();eq(actions.abort,1)
+flags['UI_System.IsInMenu']=nil
+callbacks.onOverlayOpen();pressAll();callbacks.onOverlayClose();eq(actions.abort,1)
+facts.aaj_lab_sleep_busy=0;flags.sceneTier=1
+-- No captured input is replayed on returning to gameplay; a new press is required.
+eq(actions.release,1);binding({},3);eq(actions.release,2)
+a:setFact('phase',0)
+Core.surrender,Core.payDebt,Core.startRelease,Sleep.abort=oldSurrender,oldPay,oldRelease,oldAbort
+print('Bindings: routing, menu/overlay/loading gates, no deferred actions and owned-sleep abort passed')
 assert(package.loaded['modules/hud']==nil, 'Retired HUD must not be loaded')
 print('UI regression: normal gameplay never loads the retired HUD or calls ImGui')
 -- Render the compact panel with every group closed and open. Fail on caught UI errors.

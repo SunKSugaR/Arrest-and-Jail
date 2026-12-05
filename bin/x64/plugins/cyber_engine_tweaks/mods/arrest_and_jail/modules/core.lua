@@ -331,6 +331,9 @@ function Core:update(dt)
                     state.releaseArrived = 1
                     self.api:writeState(state) -- Persist before time or inventory changes.
                 end
+                -- Release owned weapon restrictions BEFORE custody restores equipment.
+                -- This also runs when an unfinished return is resumed from a save.
+                if self.api.restrictions then self.api.restrictions:sync(state) end
                 if state.emergency ~= 1 then
                     -- Absolute target prevents adding the sentence again after reload/failure.
                     self.api:advanceTimeTo(state.releaseTime)

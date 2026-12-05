@@ -29,7 +29,7 @@ function Police:update()
         return
     end
     if pursuit and not self.bridge:KnockdownReady() and not self.warned then
-        self.api:notify('原版击倒效果缺少玩家数据，警方近战试验已停用；请导出执法单位诊断。')
+        self.api:notify('原版击倒效果缺少玩家数据，警方近战控制已停用；请导出执法单位诊断。')
         self.warned=true
     end
     self.bridge:Tick(self.api:player(),pursuit,accepted,self.config.policeApproachDistance,

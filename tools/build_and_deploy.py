@@ -15,6 +15,7 @@ def main():
     args = parser.parse_args()
     commands = [
         ['-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_deploy.py'],
+        ['-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_cell_navigation.py'],
         ['tools/test.py'],
         ['tools/validate_hud.py', '--game', str(args.game)],
         ['tools/validate_installed_scripts.py', '--game', str(args.game)],

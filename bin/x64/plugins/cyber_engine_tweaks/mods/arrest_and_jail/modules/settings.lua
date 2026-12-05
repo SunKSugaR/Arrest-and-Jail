@@ -2,14 +2,18 @@
 local Settings = {}
 Settings.__index = Settings
 Settings.options = {
-    {key='custodyEnabled',label='收监暂存财物（试验）',boolean=true,
-        description='对下次收监生效。首次请使用独立存档验证收存、读档与归还。保护任务物品、义体及已装备非武器；关闭不影响已有财物归还。'},
+    {key='prisonCombatRestriction',label='服刑期间禁战',boolean=true,
+        description='立即生效。限制武器、拳击、投掷、主动义体和快速破解；保留移动、视角、扫描及床门交互。出狱／紧急释放后解除 AAJ 限制，不拆除义体。'},
+    {key='prisonPoliceSuppression',label='服刑期间暂停警方追捕',boolean=true,
+        description='立即生效。仅在当前牢房范围内服刑／等待出门时暂停警方追捕。离开范围、释放或关闭开关即撤销 AAJ 的暂停，不解除剧情或其他模组的限制。'},
+    {key='custodyEnabled',label='收监暂存财物',boolean=true,
+        description='对下次收监生效。收存武器、普通物品、手雷及回血药，出狱归还原物并恢复原快捷槽；保护任务物品、义体及已装备非武器。关闭仍归还已有财物。'},
     {key='knockdownArrest',label='倒地自动逮捕',boolean=true},
     {key='finePerStar', label='每星罚款', min=0, max=100000, step=100},
     {key='secondsPerStar', label='每星服刑秒数', min=10, max=3600, step=10},
     {key='gameHoursPerStar', label='每星游戏小时数', min=1, max=168, step=1},
     {key='officerDistance', label='投降警员距离（米）', min=3, max=30, step=1, float=true},
-    {key='policeControlAI',label='警方警告与近战控制（试验）',boolean=true,
+    {key='policeControlAI',label='警方警告与近战控制',boolean=true,
         description='可收押追捕中先给一次持枪投降窗口，随后尝试近战控制。需要配置牢房；默认关闭。'},
 }
 
@@ -112,6 +116,9 @@ end
 
 function Settings:draw()
     if self.error then ImGui.TextWrapped(self.error) end
+    ImGui.TextWrapped(self.backend=='Mod Settings'
+        and '按键：游戏菜单 → 模组设置 → AAJ 逮捕与服刑 → 按键绑定，修改后应用。初次升级需重新设置；床和门沿用原版交互。'
+        or '自定义按键需要 Mod Settings；当前可使用维护按钮投降、补缴和紧急释放。床和门沿用原版交互。')
     if self.native then
         ImGui.TextWrapped(self.backend=='Mod Settings' and '玩法参数：游戏菜单 → 模组设置 → AAJ 逮捕与服刑（修改后应用）。' or '玩法参数：游戏菜单 → 模组 → Arrest and Jail（Native Settings）。')
         return

@@ -15,7 +15,7 @@ local function clone(p)
 end
 
 function Adapter.new()
-    local self = setmetatable({points = {}, message = '请先放置牢房并绑定投降键；床和门使用游戏原版交互。'}, Adapter)
+    local self = setmetatable({points = {}, message = '请先放置牢房，在模组设置 → AAJ → 按键绑定设置投降键；床和门使用游戏原版交互。'}, Adapter)
     local file = io.open('locations.json', 'r')
     if file then
         local text = file:read('*a'); file:close()
@@ -149,7 +149,7 @@ function Adapter:clearState() self:setFact('phase', 0) end
 function Adapter:debt() return math.max(0, self:fact('debt')) end
 function Adapter:setDebt(n) self:setFact('debt', n) end
 
-function Adapter:canAct()
+function Adapter:canAct(allowNativeSleep)
     if self.loading then return false, '载入中暂停处理。' end
     local player = Game.GetPlayer()
     if not player or not player:IsAttached() then return false, '请先载入存档。' end
@@ -169,8 +169,9 @@ function Adapter:canAct()
         or Game.GetTimeSystem():IsTimeDilationActive('UI_TutorialPopup') then
         return false, '菜单、超梦或照片模式下暂停处理。'
     end
-    if psm:GetInt(defs.PlayerStateMachine.SceneTier) >= 3
-        or psm:GetInt(defs.PlayerStateMachine.HighLevel) > 1 then
+    local abortingSleep=allowNativeSleep and self.nativeSleep and self.nativeSleep:active()
+    if not abortingSleep and (psm:GetInt(defs.PlayerStateMachine.SceneTier) >= 3
+        or psm:GetInt(defs.PlayerStateMachine.HighLevel) > 1) then
         return false, '受限剧情中暂停逮捕和转移。'
     end
     -- UI vehicle data can lag behind a collision/ejection. Query the actual mount.

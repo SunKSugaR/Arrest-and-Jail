@@ -20,6 +20,10 @@ local options={};for _,option in ipairs(Settings.options) do options[option.key]
 local fine, seconds, distance=options.finePerStar,options.secondsPerStar,options.officerDistance
 local automatic=options.knockdownArrest
 local police=options.policeControlAI
+assert(c.prisonCombatRestriction==false and c.prisonPoliceSuppression==false)
+assert(s:set(options.prisonCombatRestriction,true) and c.prisonCombatRestriction)
+assert(s:set(options.prisonPoliceSuppression,true) and c.prisonPoliceSuppression)
+assert(not s:set(options.prisonCombatRestriction,1))
 assert(c.custodyEnabled==false)
 assert(s:set(options.custodyEnabled,true) and c.custodyEnabled and saved.custodyEnabled)
 assert(c.policeControlAI==false)
@@ -73,6 +77,8 @@ assert(c.finePerStar==700 and c.secondsPerStar==180 and c.officerDistance==17.5)
 assert(c.knockdownArrest==true)
 assert(c.policeControlAI==false)
 nativeValues.policeControlAI=true;s:sync();assert(c.policeControlAI==true)
+nativeValues.prisonCombatRestriction=false;nativeValues.prisonPoliceSuppression=true
+s:sync();assert(c.prisonCombatRestriction==false and c.prisonPoliceSuppression==true)
 nativeValues.knockdownArrest=false;s:sync();assert(c.knockdownArrest==false)
 nativeValues.secondsPerStar=240;s:sync();assert(c.secondsPerStar==240)
 nativeValues.finePerStar=-1;s:sync();assert(c.finePerStar==700)

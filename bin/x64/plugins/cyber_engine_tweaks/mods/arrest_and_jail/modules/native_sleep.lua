@@ -35,7 +35,7 @@ function Sleep:migrate()
     end
     for _,k in ipairs({'enabled','done','phaseAck','entered','tier4Seen','exitRequested','exitDone','retry','sentenceTarget'}) do set(k,0) end
     set('settled',1);self.api:setFact('lab_enabled',0)
-    self.api:notify('旧床门试验区已撤下，床门现随正式牢房生成。')
+    self.api:notify('旧版独立床门区域已撤下，床门现随正式牢房生成。')
     return true
 end
 
