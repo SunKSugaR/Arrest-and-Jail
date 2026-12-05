@@ -31,6 +31,47 @@ def hinge_from_hand(world, player, side, sign):
     return add(position, rotate(rotation, offset))
 
 
+# Upper-arm roll about the humerus, from the player's bind pose. The player
+# animation rig has no upper-arm roll helpers, so excess roll collapses the
+# rear shoulder skin and tears garments. The native cuffed NPC clip uses ~65.
+MAX_ARM_TWIST = 62
+# Share of the removed upper-arm roll returned at the wrist as pronation.
+WRIST_TWIST_SHARE = .4
+
+
+def axis_angle(axis, degrees):
+    half = math.radians(degrees) / 2
+    return [*scale(unit(axis), math.sin(half)), math.cos(half)]
+
+
+def arm_twist(player, pose, side):
+    """Signed roll of the upper arm about its own axis, relative to bind pose."""
+    arm = player.names[side+'Arm']
+    axis = unit(player.g['nodes'][player.names[side+'ForeArm']]['translation'])
+    delta = qmul(inverse(player.g['nodes'][arm].get('rotation', [0, 0, 0, 1])), pose[arm][1])
+    return math.degrees(2 * math.atan2(dot(delta[:3], axis), delta[3])), axis
+
+
+def taper_forearms(player, pose):
+    # Let the forearms taper gently from the wider elbows toward the cuffs.
+    world = player.world_transforms(pose)
+    for side, inward in [('Left', 1), ('Right', -1)]:
+        forearm = player.names[side+'ForeArm']
+        lower = sub(world[player.names[side+'Hand']][0], world[forearm][0])
+        sagittal = unit([0, lower[1], lower[2]])
+        tilt = math.radians(3.5 * inward)
+        direction = [math.sin(tilt), sagittal[1]*math.cos(tilt), sagittal[2]*math.cos(tilt)]
+        swing = between(lower, direction)
+        parent_rotation = world[player.parents[forearm]][1]
+        pose[forearm][1][:] = qmul(inverse(parent_rotation), qmul(swing, world[forearm][1]))
+
+
+def native_clavicles(native):
+    """Static clavicle retraction from the first native frame."""
+    source = native.local_transforms('stand__2h_cuffed_back__01', 0)
+    return {side: list(source[native.names[side+'Shoulder']][1]) for side in ('Left', 'Right')}
+
+
 def corrected_locals(native, player, time):
     source = native.local_transforms('stand__2h_cuffed_back__01', time)
     pose = {i: (list(n.get('translation', [0, 0, 0])), list(n.get('rotation', [0, 0, 0, 1])),
@@ -45,6 +86,10 @@ def corrected_locals(native, player, time):
         name = player.g['nodes'][i]['name']
         if name in native.names:
             pose[i][1][:] = source[native.names[name]][1]
+    # Pull the shoulder blades back and down as in the native clip. This is a
+    # constant, so running still cannot swing the wrists apart.
+    for side, rotation in native_clavicles(native).items():
+        pose[player.names[side+'Shoulder']][1][:] = rotation
     # In this rig Shoulder is the clavicle. Arm pivots at the humeral head.
     # Each half of the hinge can swing on a sphere around its shoulder.
     # Select the point on their common circle nearest the rear waist. This
@@ -89,17 +134,17 @@ def corrected_locals(native, player, time):
             elbow[:] = scale(elbow, -1)
         half_angle = math.acos(max(-1, min(1, elbow[3]))) * .35
         elbow[:] = [*scale(unit(elbow[:3]), math.sin(half_angle)), math.cos(half_angle)]
-    # Let the forearms taper gently from the wider elbows toward the cuffs.
-    world = player.world_transforms(pose)
-    for side, inward in [('Left', 1), ('Right', -1)]:
-        forearm = player.names[side+'ForeArm']
-        lower = sub(world[player.names[side+'Hand']][0], world[forearm][0])
-        sagittal = unit([0, lower[1], lower[2]])
-        tilt = math.radians(3.5 * inward)
-        direction = [math.sin(tilt), sagittal[1]*math.cos(tilt), sagittal[2]*math.cos(tilt)]
-        swing = between(lower, direction)
-        parent_rotation = world[player.parents[forearm]][1]
-        pose[forearm][1][:] = qmul(inverse(parent_rotation), qmul(swing, world[forearm][1]))
+    taper_forearms(player, pose)
+    # Unwind the excess upper-arm roll. Return part of it at the wrist so the
+    # palms keep facing the cuffs, then restore the forearm line.
+    for side in sides:
+        twist, axis = arm_twist(player, pose, side)
+        excess = twist - max(-MAX_ARM_TWIST, min(MAX_ARM_TWIST, twist))
+        arm, hand = player.names[side+'Arm'], player.names[side+'Hand']
+        pose[arm][1][:] = qmul(pose[arm][1], axis_angle(axis, -excess))
+        forearm_axis = player.g['nodes'][hand]['translation']
+        pose[hand][1][:] = qmul(axis_angle(forearm_axis, -excess * WRIST_TWIST_SHARE), pose[hand][1])
+    taper_forearms(player, pose)
     return pose, branches
 
 

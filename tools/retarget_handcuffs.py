@@ -69,7 +69,8 @@ def build(gender):
     blocks = {}
     present = set()
     remapped = 0
-    authored_joints = ('LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm')
+    authored_joints = ('LeftShoulder', 'RightShoulder', 'LeftArm', 'RightArm',
+                       'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand')
     for field, keys in key_blocks(buffer, original):
         blocks[field] = []
         for index, component, raw, header in keys:
@@ -78,9 +79,9 @@ def build(gender):
                 continue
             target = mapping[index]
             # All local translations/scales are supplied by the player rig.
-            # Emit the player's reference clavicles below so running cannot
-            # swing the wrists apart through the upper arms' parent bones.
-            if component != 1 or source_bones[index] in (*authored_joints, 'LeftShoulder', 'RightShoulder'):
+            # Clavicles are authored as a constant so running cannot swing
+            # the wrists apart through the upper arms' parent bones.
+            if component != 1 or source_bones[index] in authored_joints:
                 continue
             bits = struct.unpack_from('<H', raw, header)[0]
             struct.pack_into('<H', raw, header, (bits & 0xe000) | target)

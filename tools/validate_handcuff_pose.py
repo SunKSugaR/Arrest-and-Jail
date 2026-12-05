@@ -8,7 +8,8 @@ import subprocess
 from pathlib import Path
 from retarget_handcuffs import CLIP
 from build_handcuffs import decode
-from handcuff_pose import Pose, corrected_locals, RING_CENTER, RING_SCALE
+from handcuff_pose import (Pose, corrected_locals, arm_twist, native_clavicles, RING_CENTER, RING_SCALE,
+                           MAX_ARM_TWIST)
 from sleep_pose import add, rotate
 from release import DEFAULT_GAME
 
@@ -108,6 +109,9 @@ def main():
         assert max_error < .0002, (gender, 'decoded animation differs from authored rotations', max_error)
         # Verify proportions directly against the player's rig, not the NPC.
         max_hinge_span = 0
+        max_arm_twist = 0
+        max_wrist_pronation = 0
+        clavicles = native_clavicles(native)
         for t in times:
             source = native.local_transforms(clip['name'], t)
             local = actual.local_transforms(CLIP, t)
@@ -116,12 +120,19 @@ def main():
                 position, rotation, scale = local[actual.names[name]]
                 assert math.dist(position, ref.get('translation', [0,0,0])) < 1e-6, (gender, name, 'bone translated')
                 assert math.dist(scale, ref.get('scale', [1,1,1])) < 1e-6, (gender, name, 'bone scaled')
-                if name.endswith('Hand'):
-                    src = source[native.names[name]][1]
+                if name.endswith('Hand') or name.endswith('Shoulder'):
+                    src = (source[native.names[name]][1] if name.endswith('Hand')
+                           else clavicles[name[:-len('Shoulder')]])
                     cosine = abs(sum(a*b for a,b in zip(rotation, src))) / math.sqrt(
                         sum(a*a for a in rotation)*sum(b*b for b in src))
                     delta = math.degrees(2 * math.acos(min(1, cosine)))
-                    assert delta < .02, (gender, name, 'native local rotation changed', delta)
+                    # Wrists take back part of the unwound upper-arm roll.
+                    limit = 25 if name.endswith('Hand') else .05
+                    assert delta < limit, (gender, name, 'native local rotation changed', delta)
+                    max_wrist_pronation = max(max_wrist_pronation, delta if name.endswith('Hand') else 0)
+            for side in ('Left', 'Right'):
+                twist, _ = arm_twist(actual, local, side)
+                max_arm_twist = max(max_arm_twist, abs(twist))
             world = actual.world_transforms(local)
             pivots = []
             for side, offset in mounts.items():
@@ -129,6 +140,8 @@ def main():
                 pivots.append(add(pos, rotate(rot, offset)))
             assert pivots[0][0] < pivots[1][0], (gender, 'cuff locks cross', t)
             max_hinge_span = max(max_hinge_span, math.dist(*pivots))
+        # Excess humeral roll tore garments at the rear shoulder in 0.9.13.
+        assert max_arm_twist < MAX_ARM_TWIST + .5, (gender, 'upper arm roll', max_arm_twist)
         assert max_hinge_span < .40, (gender, 'hinge extension', max_hinge_span)
         # Conservative reference-pose clearance: finger origins must be behind
         # a 14 cm rear torso plane relative to Spine3. This is not clothing mesh
@@ -152,7 +165,8 @@ def main():
                 assert .05 < inward*(elbow[0]-shoulder[0]) < .065, (gender, side, 'upper arm adduction')
                 assert .01 < inward*(wrist[0]-elbow[0]) < .025, (gender, side, 'forearm taper')
         assert 15 < min(pitches) and max(pitches) < 28, (gender, 'upper arm rearward pitch', min(pitches), max(pitches))
-        assert min(hinges) > 168 and max(hinges) < 175, (min(hinges), max(hinges))
+        # Unwinding the upper-arm roll leaves about 2 degrees more elbow bend.
+        assert min(hinges) > 165 and max(hinges) < 175, (min(hinges), max(hinges))
         lengths = {}
         for side in ('Left', 'Right'):
             for a,b in [('Arm', 'ForeArm'), ('ForeArm', 'Hand')]:
@@ -164,6 +178,8 @@ def main():
         report['genders'][gender] = {'samples': len(samples), 'elbow_interior_degrees': [min(hinges), max(hinges)],
                                     'decoded_bone_error_metres': max_error,
                                     'max_hinge_span_metres': max_hinge_span,
+                                    'max_upper_arm_roll_degrees': max_arm_twist,
+                                    'max_wrist_pronation_degrees': max_wrist_pronation,
                                     'upper_arm_rearward_degrees': [min(pitches), max(pitches)],
                                     'rear_torso_envelope_clearance_metres': clearance,
                                     'max_finger_distance_from_wrist_metres': max(finger_distances),
