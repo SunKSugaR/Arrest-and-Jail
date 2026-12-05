@@ -68,21 +68,18 @@ def corrected_locals(native, player, time):
         shoulder = player.parents[arm]
         swing = between(sub(hinge, start), sub(target, start))
         pose[arm][1][:] = qmul(inverse(world[shoulder][1]), qmul(swing, world[arm][1]))
-    # Keep the original elbow flexion plane and wrist roll. Swing the whole
-    # bent arm from the shoulder so that the forearm folds toward the midline.
+    # In rear view the upper arms form the two branches of the Y.
     world = player.world_transforms(pose)
     for side in sides:
         arm = player.names[side+'Arm']
         forearm = player.names[side+'ForeArm']
         upper = sub(world[forearm][0], world[arm][0])
         pitch = math.atan2(upper[2], -upper[1]) - math.radians(20)
-        # A small outward inclination leaves room between the two lock bodies.
         side_sign = 1 if side == 'Left' else -1
-        lateral = math.radians(-1.5 * side_sign)
+        lateral = math.radians(18 * side_sign)
         direction = [math.sin(lateral), -math.cos(lateral)*math.cos(pitch),
                      math.cos(lateral)*math.sin(pitch)]
-        # Rotate the bend plane slightly rearward to clear the lower back as
-        # the wrists approach each other. The elbow still flexes on its native axis.
+        # Retain the rearward roll that clears the fingers past the lower back.
         half_roll = math.radians(20 * side_sign) / 2
         roll = [*scale(direction, math.sin(half_roll)), math.cos(half_roll)]
         swing = qmul(roll, between(upper, direction))
@@ -92,6 +89,18 @@ def corrected_locals(native, player, time):
             elbow[:] = scale(elbow, -1)
         half_angle = math.acos(max(-1, min(1, elbow[3]))) * .35
         elbow[:] = [*scale(unit(elbow[:3]), math.sin(half_angle)), math.cos(half_angle)]
+    # Swing at the elbow to place each wrist just outside its elbow in rear
+    # view. Retain the forearm's side-view pitch and carry the hand with it.
+    world = player.world_transforms(pose)
+    for side, outward in [('Left', -1), ('Right', 1)]:
+        forearm = player.names[side+'ForeArm']
+        lower = sub(world[player.names[side+'Hand']][0], world[forearm][0])
+        sagittal = unit([0, lower[1], lower[2]])
+        tilt = math.radians(1.5 * outward)
+        direction = [math.sin(tilt), sagittal[1]*math.cos(tilt), sagittal[2]*math.cos(tilt)]
+        swing = between(lower, direction)
+        parent_rotation = world[player.parents[forearm]][1]
+        pose[forearm][1][:] = qmul(inverse(parent_rotation), qmul(swing, world[forearm][1]))
     return pose, branches
 
 

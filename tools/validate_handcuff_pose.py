@@ -143,7 +143,8 @@ def main():
             for side, inward in [('Left', 1), ('Right', -1)]:
                 shoulder, elbow, wrist = [p[side+n] for n in ('Arm', 'ForeArm', 'Hand')]
                 pitches.append(math.degrees(math.atan2(shoulder[1]-elbow[1], shoulder[2]-elbow[2])))
-                assert inward*(wrist[0]-elbow[0]) > .07, (gender, side, 'forearm must converge')
+                assert inward*(elbow[0]-shoulder[0]) > .08, (gender, side, 'elbow must sit inboard of shoulder')
+                assert 0 <= inward*(elbow[0]-wrist[0]) < .01, (gender, side, 'wrist must sit below elbow in rear view')
         assert 15 < min(pitches) and max(pitches) < 28, (gender, 'upper arm rearward pitch', min(pitches), max(pitches))
         assert min(hinges) > 155 and max(hinges) < 165, (min(hinges), max(hinges))
         lengths = {}
