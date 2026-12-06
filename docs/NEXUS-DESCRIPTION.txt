@@ -10,7 +10,7 @@ The current jail is a custom-built annex. No World Builder or similar world-edit
 
 Surrender, pay your fine, and spend some time behind bars. Arrest and Jail adds a playable arrest and sentence loop to Cyberpunk 2077, with dedicated cells outside the vanilla prison in Santo Domingo. Wait out your sentence or sleep through it, then open the door and walk free.
 
-[b]Version 0.10.0-preview.4 | Windows PC[/b]
+[b]Version 0.10.0 | Windows PC[/b]
 [b]Languages:[/b] English and Chinese automatically follow the game's text language. Chinese language settings use the Chinese catalog; other languages use English. Settings, CET, notifications, bed/inventory prompts, item descriptions, and ripperdoc dialog are localized.
 
 [size=4][b]Features[/b][/size]
@@ -35,7 +35,7 @@ Install versions matching your game: [b]Cyber Engine Tweaks, RED4ext, redscript,
 [size=4][b]Installation[/b][/size]
 Download the runtime ZIP from this page's Files tab. No source checkout, Python, or build tools are required. Dependencies are installed separately. Close the game before installing/updating.
 
-[b]Vortex:[/b] Install Arrest-and-Jail-0.10.0-preview.4.zip, disable the old AAJ version, enable the new one, and deploy. Use one AAJ version per profile.
+[b]Vortex:[/b] Install Arrest-and-Jail-0.10.0.zip, disable the old AAJ version, enable the new one, and deploy. Use one AAJ version per profile.
 
 [b]Manual:[/b] Extract the same runtime ZIP into the Cyberpunk 2077 installation folder, merging bin, r6, and archive with the existing folders.
 
@@ -70,7 +70,7 @@ Menus/blocked states pause normal countdown. Completed sleep settles the remaini
 [size=4][b]Handcuffs and keys[/b][/size]
 Obtain cuffs and a key through CET's Handcuffs and keys controls. Wear them independently of jail: click cuffs in the inventory to equip, then click again or use a key to attempt unlocking. EquipmentEx's right-wrist wardrobe slot follows the same rules.
 
-Keys are reusable/droppable. Unlocking has a [b]50% failure chance[/b], dropping the key at your feet for retrieval and another attempt. General/junk vendors are configured to sell keys for €$250; old saves may need a restock. Keys are confiscated on admission and not returned through property storage.
+Keys are reusable/droppable. Unlocking has a [b]50% failure chance[/b], dropping the key at your feet for retrieval and another attempt. General/junk vendors stock loose cuffs at €$500 and keys at €$250; old saves may need a restock. Keys are confiscated on admission and not returned through property storage.
 
 While cuffed, weapons and active combat cyberware are restricted; upper-body clothing/outfits cannot change. Lower-body clothing, headwear, and other unrestricted slots remain usable. A ripperdoc offers €$500 removal when you open their interface while cuffed, leaving cuffs in inventory.
 
@@ -88,7 +88,7 @@ Compile checks cover EquipmentEx present/absent and Mod Settings present/absent.
 
 The developer has tested the 0.9.17 jail/property loop, handcuffs, vendors, dropped keys, clothing/cyberware restrictions, and ripperdoc removal. In 0.10.0-preview.3, the developer also confirmed ordinary-cell door hacking, escape and recapture in game. NPC movement around the updated walls still needs in-game testing.
 
-The preview adds ordinary-cell escape. Enable confinement and finish one normal confinement sentence in this version on the same save. Hack the ordinary cell door, then cross the exterior corridor before time expires to trigger a three-star pursuit. Property stays in custody, and the next eligible arrest sends you to confinement. Recapture adds a blindfold that blocks scanning. Use the bed to sleep through confinement. Direct three-/four-star admission allows a 6 RAM cyberdeck hack on the confinement door. Crossing that exit triggers a five-star pursuit. Space admission is pending, and emergency release can recover stored property.
+Version 0.10.0 adds ordinary-cell escape. Enable confinement and finish one normal confinement sentence in this version on the same save. Hack the ordinary cell door, then cross the exterior corridor before time expires to trigger a three-star pursuit. Property stays in custody, and the next eligible arrest sends you to confinement. Recapture equips a face-slot blindfold. Nearby beds and doors have dim outlines. Opening the scanner shows a centred warning over black. The blindfold blocks target scans, tagging, pulses and quickhack uploads. At checkout, stored property returns even while the jail finishes collecting loose and worn cuffs. Use the bed to sleep through confinement. Direct three-/four-star admission allows a 6 RAM cyberdeck hack on the confinement door. Crossing that exit triggers a five-star pursuit. Space admission is pending, and emergency release can recover stored property.
 
 [size=4][b]Recovery and removal[/b][/size]
 For stuck sleep, press Emergency release / Abort sleep once, wait for control, then press again if release is needed. Emergency release returns to the pre-arrest position without advancing time; paid fines/debt remain.

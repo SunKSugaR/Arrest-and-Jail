@@ -70,7 +70,7 @@ function Restrictions:sync(state)
     local handcuffs=serving and not unlocked and state.schema==2 and state.restraintPolicy==1 and self.config.severeHandcuffsEnabled==true
     local combat=serving and (self.config.prisonCombatRestriction==true or handcuffs)
     local police=serving and self.config.prisonPoliceSuppression==true
-    local blindfold=serving and state.facilityId==2 and state.blindfolded==1
+    local blindfold=(serving and state.facilityId==2 and state.blindfolded==1) or (player and bridge:WearingBlindfold(player))
     if self.api.loading or not player or (not combat and not police and not manual and not blindfold) then
         bridge:Reset(player);self.error=nil;return true
     end

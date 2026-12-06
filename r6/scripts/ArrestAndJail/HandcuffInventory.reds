@@ -69,8 +69,7 @@ private final func NewShowItemHints(itemData: wref<UIInventoryItem>) {
   if id != t"Items.AAJHandcuffs" && id != t"Items.AAJHandcuffKey" { return; }
   this.aajCuffHints = true;
   this.m_buttonHintsController.RemoveButtonHint(n"disassemble_item");
-  // The key is an ordinary droppable item; the cuffs are not.
-  if id == t"Items.AAJHandcuffs" { this.m_buttonHintsController.RemoveButtonHint(n"drop_item"); }
+  if id == t"Items.AAJHandcuffs" && itemData.IsEquipped() { this.m_buttonHintsController.RemoveButtonHint(n"drop_item"); }
   this.m_buttonHintsController.RemoveButtonHint(n"preview_item");
   this.m_buttonHintsController.RemoveButtonHint(n"equip_item");
   this.m_buttonHintsController.RemoveButtonHint(n"use_item");
@@ -102,7 +101,15 @@ private final func SetInventoryItemButtonHintsHoverOut() {
 @wrapMethod(UIInventoryItem)
 public final func IsEquipped(opt force: Bool) -> Bool {
   if this.GetTweakDBID() == t"Items.AAJHandcuffs" {
-    return AAJHandcuffEquipment.IsEquipped(GetPlayer(GetGameInstance()));
+    let player = GetPlayer(GetGameInstance());
+    return this.GetItemData().GetID() == GameInstance.GetTransactionSystem(player.GetGame()).GetActiveItemInSlot(player, t"AttachmentSlots.AAJHandcuffs");
   }
   return wrappedMethod(force);
+}
+
+@wrapMethod(RPGManager)
+public final static func CanItemBeDropped(puppet: ref<GameObject>, itemData: ref<gameItemData>) -> Bool {
+  if IsDefined(itemData) && ItemID.GetTDBID(itemData.GetID()) == t"Items.AAJHandcuffs"
+    && itemData.GetID() == GameInstance.GetTransactionSystem(puppet.GetGame()).GetActiveItemInSlot(puppet, t"AttachmentSlots.AAJHandcuffs") { return false; }
+  return wrappedMethod(puppet, itemData);
 }

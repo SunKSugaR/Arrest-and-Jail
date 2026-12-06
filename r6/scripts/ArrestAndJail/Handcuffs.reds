@@ -124,7 +124,8 @@ public class AAJHandcuffEquipment extends IScriptable {
         return false;
       }
       if !ts.HasItem(player, query) {
-        if !ts.GiveItem(player, ItemID.FromTDBID(t"Items.AAJHandcuffs"), 1) {
+        let issued = ItemID.CreateFromSeedWithOffset(t"Items.AAJHandcuffs", Cast<Uint32>(RandRange(1, 2147483646)), 0);
+        if !ts.GiveItem(player, issued, 1) {
           this.status = "item_creation_failed";
           return false;
         }
@@ -183,6 +184,8 @@ public final func AAJRefreshCuffItem(player: ref<PlayerPuppet>, data: wref<gameI
   if record != t"Items.AAJHandcuffs" && record != t"Items.AAJHandcuffKey" { return false; }
   if ItemID.HasFlag(data.GetID(), gameEItemIDFlag.Preview) { return false; }
   // Repair persisted hidden dynamic tags on these inventory items only.
+  // EquipmentEx could copy the old Quest record tag onto pre-upgrade cuffs.
+  if record == t"Items.AAJHandcuffs" { data.RemoveDynamicTag(n"Quest"); }
   data.RemoveDynamicTag(n"HideInUI");
   data.RemoveDynamicTag(n"HideInBackpackUI");
   if InventoryDataManagerV2.IsItemBlacklisted(data) || data.HasTag(n"HideInBackpackUI") { return false; }

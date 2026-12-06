@@ -651,8 +651,8 @@
   },
   {
     "key": "AAJ-UI-144",
-    "en-us": "Obtain cuffs here, then wear them from inventory or EquipmentEx's right-wrist wardrobe slot. Wardrobe removal attempts a key unlock. Unlocking has a 50% chance to drop the key; pick it up and retry. Admission confiscates keys. General/junk vendors sell keys, and ripperdocs offer paid removal.",
-    "zh-cn": "领取后可从背包或 EquipmentEx 衣柜（右手腕）佩戴手铐，在衣柜取下等同用钥匙解锁。钥匙解锁有一半几率脱手掉到脚边，捡起后再试；入狱时钥匙会被没收。杂货店与旧货店出售钥匙，义体医生也可以收费取下手铐。"
+    "en-us": "Obtain cuffs here, then wear them from inventory or EquipmentEx's right-wrist wardrobe slot. Wardrobe removal attempts a key unlock. Unlocking has a 50% chance to drop the key; pick it up and retry. Admission confiscates keys. General/junk vendors sell cuffs and keys, and ripperdocs offer paid removal.",
+    "zh-cn": "领取后可从背包或 EquipmentEx 衣柜（右手腕）佩戴手铐，在衣柜取下等同用钥匙解锁。钥匙解锁有一半几率脱手掉到脚边，捡起后再试；入狱时钥匙会被没收。杂货店与旧货店出售手铐和钥匙，义体医生也可以收费取下手铐。"
   },
   {
     "key": "AAJ-UI-145",
@@ -666,8 +666,8 @@
   },
   {
     "key": "AAJ-UI-148",
-    "en-us": "Inventory: All Items / Quest Items. If an owned item is missing from an old save's display, request it again to refresh the entry without duplicating it.",
-    "zh-cn": "背包位置：全部物品 / 任务物品。旧存档已有物品但未显示时，再点一次对应的领取按钮可刷新显示，不会重复发放。"
+    "en-us": "Inventory: All Items. If an owned item is missing from an old save's display, request it again to refresh the entry without duplicating it.",
+    "zh-cn": "背包位置：全部物品。旧存档已有物品但未显示时，再点一次对应的领取按钮可刷新显示，不会重复发放。"
   },
   {
     "key": "AAJ-UI-149",
@@ -1318,5 +1318,20 @@
     "key": "AAJ-UI-282",
     "en-us": "Confinement escape reported. NCPD has requested a five-star pursuit.",
     "zh-cn": "禁闭室越狱已被发现，NCPD 已请求五星追捕。"
+  },
+  {
+    "key": "AAJ-UI-283",
+    "en-us": "Scanner active · Blindfold blocks target identification",
+    "zh-cn": "扫描已开启 · 眼罩阻挡目标识别"
+  },
+  {
+    "key": "AAJ-UI-284",
+    "en-us": "Waiting for inventory to register prison restraints for collection.",
+    "zh-cn": "正在等待背包就绪，以登记待收回的用具。"
+  },
+  {
+    "key": "AAJ-UI-285",
+    "en-us": "Blindfold blocks target identification",
+    "zh-cn": "眼罩阻挡目标识别"
   }
 ]

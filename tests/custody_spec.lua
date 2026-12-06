@@ -8,6 +8,9 @@ io={open=function(path)
 end}
 local function fixture()
     local b={phase=0,result=0,calls=0,returns=0,requests=0}
+    function b:GearPending()return self.gear==true end
+    function b:GearStatus()return self.gear and 'cuff_removal_pending' or 'complete' end
+    function b:RetryGearReturn()self.gearRetries=(self.gearRetries or 0)+1 end
     function b:Phase()return self.phase end
     function b:Pending()return self.phase~=0 end
     function b:Store(player,...)
@@ -56,7 +59,8 @@ do
     local c,a,b=fixture();b.phase=2
     c:update({phase=1,custodyPolicy=0});assert(b.requests==1) -- failed booking/old sentence
     a.state={phase=1};c:retry();assert(b.requests==1)
-    a.state={phase=2};c:retry();assert(b.requests==2)
+    a.state={phase=2};c:retry();assert(b.requests==1)
+    a.state.releaseArrived=1;c:retry();assert(b.requests==2)
 end
 do
     local c,a,b=fixture();b.phase=2;assert(c:pending())
@@ -111,6 +115,18 @@ do
     assert(notice:find('2 件',1,true) and notice:find('1 个药品',1,true))
     b.hotkeyWarnings=0;b.warnings=0
     assert(not c:returnNotice():find('快捷槽未恢复',1,true))
+end
+do
+    local c,a,b=fixture();b.gear=true
+    c:update({phase=1,custodyPolicy=1});c:update({phase=0,escapeCase=1});c:update({phase=2})
+    assert(not b.gearRetries)
+    c:update({phase=2,releaseArrived=1});c:update({phase=0})
+    assert(b.gearRetries==2 and b.returns==0)
+    a.state.gearRecovery=1
+    function a:collectPrisonGear()return self.ready end
+    function a:setFact(k,v)self.state[k]=v end
+    c:update(a.state);assert(a.state.gearRecovery==1)
+    a.ready=true;c:update(a.state);assert(a.state.gearRecovery==0)
 end
 io=originalIO
 do

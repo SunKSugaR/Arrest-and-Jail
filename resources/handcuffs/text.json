@@ -22,5 +22,17 @@
     "key": "AAJ-HandcuffKey-Description",
     "en-us": "Use to unlock AAJ handcuffs. Reusable and droppable; unlocking has a 50% chance to drop the key. Confiscated on admission. Sold at general and junk vendors.",
     "zh-cn": "用于解锁 AAJ 手铐。可重复使用、可丢弃，解锁有一半几率脱手掉落。入狱时没收，杂货店与旧货店有售。"
+  },
+  {
+    "id": 812400900005,
+    "key": "AAJ-Blindfold-Name",
+    "en-us": "AAJ Custody Blindfold",
+    "zh-cn": "AAJ 收押眼罩"
+  },
+  {
+    "id": 812400900006,
+    "key": "AAJ-Blindfold-Description",
+    "en-us": "An opaque detention visor. Feel out nearby surfaces to find the bed and exit.",
+    "zh-cn": "不透光的收押面罩。凭近处的轮廓辨认床铺和出口。"
   }
 ]

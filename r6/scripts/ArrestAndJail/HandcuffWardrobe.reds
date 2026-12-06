@@ -95,6 +95,14 @@ public func AAJSyncWardrobe(player: ref<PlayerPuppet>, service: ref<AAJPrisonRes
     quests.SetFact(n"aaj_wardrobe_locked", 0);
     quests.SetFact(n"aaj_wardrobe_cuffs", 1);
   }
+  let phase = quests.GetFactStr("arrest_jail_v1_phase");
+  if (phase == 2 && quests.GetFactStr("arrest_jail_v1_releaseArrived") == 1) || phase == 0 {
+    let custody = GameInstance.GetScriptableSystemsContainer(player.GetGame()).Get(n"AAJCustodySystem") as AAJCustodySystem;
+    if phase == 2 || (IsDefined(custody) && custody.GearPending()) {
+      service.wardrobeSnapshot = false;
+      return "";
+    }
+  }
   let message = "";
   let locked = AAJHandcuffLocks.Active(player) || quests.GetFact(n"aaj_cuff_manual") == 1;
   // About 3 s of syncs after attaching, so the outfit restored from the save is

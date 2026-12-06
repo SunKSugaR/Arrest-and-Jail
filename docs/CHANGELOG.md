@@ -1,6 +1,18 @@
 # Changelog
 
-Current package version: **0.10.0-preview.4**. This file consolidates the former per-build release notes. Earlier investigations and deployment records remain in Git history. The developer reported on 2026-12-06 that implemented gameplay has passed in-game testing. Historical entries describe how that baseline developed.
+Current package version: **0.10.0**. This file consolidates the former per-build release notes. Earlier investigations and deployment records remain in Git history. The developer reported on 2026-12-06 that implemented gameplay has passed in-game testing. Historical entries describe how that baseline developed.
+
+## 0.10.0 — Escape, recapture and blindfolded scanning
+
+Ordinary-cell escape leads to a three-star pursuit and blindfolded confinement on recapture. A direct three- or four-star confinement admission allows a 6 RAM door hack. Checkout resumes stored-property returns independently of restraint collection. While blindfolded, opening the scanner shows the centred warning. Target scanning, tagging, pulses, target switching and quickhack submissions are blocked, including a previously selected command. The scanner controls return when the blindfold is removed.
+
+## 0.10.0-preview.6 — Blindfold object outlines and checkout recovery
+
+Within four metres the blindfold highlights the visible edges of the bed and door. Scanning blacks out the scene and centres the notice in the game's warning colour. On arrival at the release point, personal property returns from the existing ledger while the jail tracks outstanding gear by instance. Loading a save interrupted at restraint collection resumes checkout. In-game verification of this update is pending.
+
+## 0.10.0-preview.5 — Restraint checkout and blindfold vision
+
+Loose cuffs can be bought and dropped. Checkout collects the cuffs in the cell before returning stored belongings. Recapture equips a face garment and restores the prior face item on checkout. The blindfold draws nearby collision contours over black. Scanner input stays enabled and gives a localized blackout notice.
 
 ## 0.10.0-preview.4 — Confinement escape and recapture blindfold
 

@@ -160,6 +160,9 @@ function Core:startRelease(emergency)
     end
     if state.phase == 0 then
         if emergency and (state.escapeCase or 0)>0 then
+            if state.escapeCase>=3 and self.api.collectPrisonGear and not self.api:collectPrisonGear() then
+                self.api:setFact('gearRecovery',1)
+            end
             self.api:setFact('escapeCase',0)
             if self.api.custody and self.api.custody:pending() then return self.api.custody:retry() end
             return self:message(L("AAJ-UI-081"))
@@ -173,7 +176,7 @@ function Core:startRelease(emergency)
         return self:message(L("AAJ-UI-053"))
     end
     if self.api.nativeSleep and self.api.nativeSleep:active() then return self:message(L("AAJ-UI-029")) end
-    if state.prisonMode == 1 and not emergency then
+    if state.prisonMode == 1 and not emergency and state.releaseArrived ~= 1 then
         if not self.api:prisonReady() then return self:message(L("AAJ-UI-054")) end
         if state.remaining > 0 then return self:message(L("AAJ-UI-055")) end
         if state.phase ~= 2 and not (self.api.nativePrison and self.api.prison:isDoorOpen()) and (not Core.validPosition(state.gate)
@@ -372,6 +375,12 @@ function Core:update(dt)
                 -- Release owned weapon restrictions BEFORE custody restores equipment.
                 -- This also runs when an unfinished return is resumed from a save.
                 if self.api.restrictions then self.api.restrictions:sync(state) end
+                if self.api.collectPrisonGear and state.gearCollected~=1 then
+                    if self.api:collectPrisonGear() then
+                        state.gearCollected=1
+                        self.api:writeState(state)
+                    end
+                end
                 if state.emergency ~= 1 then
                     -- Absolute target prevents adding the sentence again after reload/failure.
                     self.api:advanceTimeTo(state.releaseTime)
@@ -380,6 +389,9 @@ function Core:update(dt)
                     if not self.api.custody then return self:message(L("AAJ-UI-080")) end
                     local done,message=self.api.custody:restore()
                     if not done then self.api.custody:notice(message);return end
+                end
+                if self.api.collectPrisonGear and state.gearCollected~=1 then
+                    return self:message(L("AAJ-UI-284"))
                 end
                 if state.facilityId==2 and state.prisonMode==1 and state.emergency~=1 and self.api.setFact then
                     self.api:setFact('confinementCompleted',1)

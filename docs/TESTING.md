@@ -1,6 +1,6 @@
 # Testing and verification limits
 
-Current version: **0.10.0-preview.4**. This is a regression guide for future changes and bug reproduction.
+Current version: **0.10.0**. This is a regression guide for future changes and bug reproduction.
 
 ## Gameplay test record
 
@@ -26,17 +26,20 @@ For changed scripts/resources, use [Development](DEVELOPMENT.md). Keep reports t
 
 ## Installation and facilities
 
-- One AAJ version installed; CET reports 0.10.0-preview.4 and no AAJ script errors. Personal data and other mods preserved.
+- One AAJ version installed; CET reports 0.10.0 and no AAJ script errors. Personal data and other mods preserved.
 - Visit/test both cells from nearby and a distant district. Check floor, furniture, lighting, parking, and doorway clearance.
 - Both wall-query counts reach 5 before entry. Timeout returns to origin without fine or property loss.
 - Observe actual police paths along walls/doorways, distinguishing movement, animation displacement, and spawning inside. Record unit type and `fixedWorld`/`wallNPC`/`wallPlayer`.
 - Switching after leaving the current devices creates no competing beds or missing floor. Old-location sentences finish before safe migration.
 
+- Buy cuffs and keys at a refreshed general or junk vendor. Drop and retrieve loose cuffs, including a pair from a previous version. Check normal and emergency checkout with multiple pairs, a stored personal pair, and a save/load mid-return. Load a preview.5 save stopped at restraint collection. Confirm that the existing ledger returns the deposited belongings, loose and worn jail cuffs are collected, and a subsequent reload preserves the returned inventory.
+- Wear face gear and an EquipmentEx eye-slot appearance before recapture. Save/load in confinement and during release. Check both previews during confinement, and verify the original face gear and outfit appearance after release.
+
 ## Arrests and sentences
 
 - Direct three-/four-star admission with no escape history. With cuffs and combat restriction on, confirm the scanner quotes 6 RAM on the confinement door, denies 5 RAM (also with Overclock), and debits 6 once on success. Repeat without a cyberdeck. Check unrelated targets and ordinary-door pricing.
 - Walk through the open confinement exit before expiry. Expect five stars, retained property and no lower-tier booking after heat decays or a reload. Emergency release recovers the ledger once. Check that remaining inside or sleeping gives normal release.
-- Escape ordinary custody and get caught. Check that confinement applies a blindfold even with both restriction settings off. Verify scanning and hacking are blocked, near bed/door outlines are readable, the native bed skips time, and the door allows normal release. Check loading the serving save, emergency release, a pre-arrest save and player detach for lingering shade, highlights or scan locks.
+- Escape ordinary custody and get caught. Check that confinement applies a blindfold even with both restriction settings off. Turn past the bed and door within four metres and confirm their visible edges are recognisable without aiming at their centres. Check the range boundary, distant visibility, and the centred warning over solid black when holding or toggling the scanner. Aim at a fresh device or NPC long enough to scan it. Attempt to tag it, change targets, pulse and submit a quickhack using both the scanner list and a shortcut. Check after removing the mask that the target is still unscanned and untagged, RAM is unchanged and the door stayed locked. Repeat by putting on the mask over an open scanner with a selected hack. Verify scanning and uploading work again with the mask removed. Open inventory and wardrobe and check the visor on both preview puppets. Verify the native bed skips time, and the door allows normal release. Check loading the serving save, emergency release, a pre-arrest save and player detach for lingering shade, highlights or scan locks.
 
 - Test the scanner with a cyberdeck equipped and quickhacks available. Scan the same ordinary door before admission, during an eligible sentence, and after release. Confirm that the native remote door action appears during the sentence, also after reloading a serving save. Repeat with a non-deck OS. If the action is missing, export support logs while serving and inspect the `escapeDoor` section of `police-audit.json`.
 

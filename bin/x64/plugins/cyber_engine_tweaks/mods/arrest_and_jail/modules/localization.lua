@@ -132,10 +132,10 @@ local catalog = {
     ["AAJ-UI-140"]={"Cannot use handcuffs while loading.","载入期间不能操作手铐。"},
     ["AAJ-UI-142"]={"Handcuff bridge not loaded. Check redscript.","手铐桥接未加载，请检查 REDscript。"},
     ["AAJ-UI-143"]={"Handcuff action result: ","手铐操作结果："},
-    ["AAJ-UI-144"]={"Obtain cuffs here, then wear them from inventory or EquipmentEx's right-wrist wardrobe slot. Wardrobe removal attempts a key unlock. Unlocking has a 50% chance to drop the key; pick it up and retry. Admission confiscates keys. General/junk vendors sell keys, and ripperdocs offer paid removal.","领取后可从背包或 EquipmentEx 衣柜（右手腕）佩戴手铐，在衣柜取下等同用钥匙解锁。钥匙解锁有一半几率脱手掉到脚边，捡起后再试；入狱时钥匙会被没收。杂货店与旧货店出售钥匙，义体医生也可以收费取下手铐。"},
+    ["AAJ-UI-144"]={"Obtain cuffs here, then wear them from inventory or EquipmentEx's right-wrist wardrobe slot. Wardrobe removal attempts a key unlock. Unlocking has a 50% chance to drop the key; pick it up and retry. Admission confiscates keys. General/junk vendors sell cuffs and keys, and ripperdocs offer paid removal.","领取后可从背包或 EquipmentEx 衣柜（右手腕）佩戴手铐，在衣柜取下等同用钥匙解锁。钥匙解锁有一半几率脱手掉到脚边，捡起后再试；入狱时钥匙会被没收。杂货店与旧货店出售手铐和钥匙，义体医生也可以收费取下手铐。"},
     ["AAJ-UI-145"]={"While cuffed, upper-body clothing and outfits cannot change, and active/arm cyberware cannot be used.","戴铐期间：上衣（外套、内衣、整套服装）不能穿脱，主动义体和手臂义体无法使用。"},
     ["AAJ-UI-146"]={" EquipmentEx is not installed; use the inventory instead of its wardrobe slot."," 未检测到 EquipmentEx，衣柜栏位不可用。"},
-    ["AAJ-UI-148"]={"Inventory: All Items / Quest Items. If an owned item is missing from an old save's display, request it again to refresh the entry without duplicating it.","背包位置：全部物品 / 任务物品。旧存档已有物品但未显示时，再点一次对应的领取按钮可刷新显示，不会重复发放。"},
+    ["AAJ-UI-148"]={"Inventory: All Items. If an owned item is missing from an old save's display, request it again to refresh the entry without duplicating it.","背包位置：全部物品。旧存档已有物品但未显示时，再点一次对应的领取按钮可刷新显示，不会重复发放。"},
     ["AAJ-UI-149"]={"Handcuff bridge not loaded.","手铐桥接未加载。"},
     ["AAJ-UI-151"]={"Obtain handcuffs","领取手铐"},
     ["AAJ-UI-152"]={"Obtain handcuff key","领取手铐钥匙"},
@@ -266,6 +266,9 @@ local catalog = {
     ["AAJ-UI-280"]={"Wanted for escape from confinement. Space custody is pending. Emergency release can recover your stored property.","禁闭越狱记录在案，太空关押待开放。可通过紧急释放取回扣押物品。"},
     ["AAJ-UI-281"]={"Blindfold fitted after recapture. Find the bed to sleep through confinement.","越狱再捕，已戴上眼罩。摸到床边睡觉即可跳过禁闭刑期。"},
     ["AAJ-UI-282"]={"Confinement escape reported. NCPD has requested a five-star pursuit.","禁闭室越狱已被发现，NCPD 已请求五星追捕。"},
+    ["AAJ-UI-283"]={"Scanner active · Blindfold blocks target identification","扫描已开启 · 眼罩阻挡目标识别"},
+    ["AAJ-UI-284"]={"Waiting for inventory to register prison restraints for collection.","正在等待背包就绪，以登记待收回的用具。"},
+    ["AAJ-UI-285"]={"Blindfold blocks target identification","眼罩阻挡目标识别"},
 }
 -- Remember recent rendered messages so the CET panel can refresh its last notice
 -- after a language change, including formatted values. History is bounded.

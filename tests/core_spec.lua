@@ -505,16 +505,23 @@ end)
 test('normal release removes combat restrictions before returning and equipping custody items',function()
     local c,a=nativeFixture();c.config=copy(config);c.config.custodyEnabled=true;a.secure=true
     local cleaned,returns=false,0
+    local collections=0
+    function a:collectPrisonGear()
+        assert(cleaned and self.state.releaseArrived==1)
+        collections=collections+1
+        return collections==2
+    end
     a.restrictions={sync=function(_,state)
         eq(state.releaseArrived,1);eq(a.state.releaseArrived,1);cleaned=true
     end}
     a.custody={pending=function()return false end,store=function()return 1 end,notice=function()end,
-        restore=function()assert(cleaned,'equipment restored while restricted');returns=returns+1;return returns>1 end}
+        restore=function()assert(cleaned,'equipment restored while restricted');returns=returns+1;return returns>2 end}
     book(c);c:completeNativeRest(a.state.releaseTime);a.open=true;c:update(.25)
     c:update(.25);eq(cleaned,false);eq(returns,0) -- still inside, not yet authorized to restore
     a.location=pos(96);c:update(.25);eq(cleaned,true);eq(returns,1)
-    cleaned=false;a.location=pos(999);c:reset();c:update(.25);c:update(.25)
-    eq(cleaned,true);eq(returns,2);eq(a.state.phase,0)
+    eq(collections,1);c:update(.25);eq(returns,2);eq(a.state.gearCollected,1)
+    cleaned=false;a.location=pos(999);a.prisonLoaded=false;c:reset();c:update(.25);c:update(.25)
+    eq(cleaned,true);eq(returns,3);eq(collections,2);eq(a.state.phase,0)
 end)
 
 test('emergency return also clears restrictions before restoring equipment',function()
@@ -701,7 +708,8 @@ test('direct confinement escape promotes to five stars and keeps the case across
     c:reset();a.wanted=0;c:update(.25);c:update(.25);eq(a.state.escapeCase,3)
     for _,heat in ipairs({5,3,1}) do a.wanted=heat;c:surrender();eq(c.pending,nil) end
     a.custody={pending=function()return true end,retry=function()eq(a.state.escapeCase,0);a.returned=true end}
-    c:startRelease(true);assert(a.returned)
+    function a:collectPrisonGear()return self.canCollect==true end
+    c:startRelease(true);eq(a.state.escapeCase,0);eq(a.state.gearRecovery,1);assert(a.returned)
 end)
 
 test('corridor boundary excludes sideways, vertical and teleport travel',function()

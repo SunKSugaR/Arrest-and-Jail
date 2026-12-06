@@ -62,7 +62,7 @@ public let aajPaid: Bool;
 public final func AAJCanBreach() -> Bool {
   let q = GameInstance.GetQuestsSystem(this.GetGameInstance());
   let facility = q.GetFactStr("arrest_jail_v1_facilityId");
-  return this.ExposeQuickHakcsIfNotConnnectedToAP() && this.IsLocked()
+  return !AAJBlindfold.BlocksScanner(GetPlayer(this.GetGameInstance())) && this.ExposeQuickHakcsIfNotConnnectedToAP() && this.IsLocked()
     && q.GetFactStr("arrest_jail_v1_phase") == 1 && q.GetFactStr("arrest_jail_v1_remaining") > 0
     && q.GetFactStr("arrest_jail_v1_escapeHack") == 1 && q.GetFactStr("arrest_jail_v1_blindfolded") == 0
     && q.GetFactStr("arrest_jail_v1_breached") == 0 && q.GetFactStr("arrest_jail_v1_profileId") == facility

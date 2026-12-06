@@ -13,7 +13,7 @@ function Custody:pending()
 end
 function Custody:status()
     local b=self:bridge()
-    return b and b:Summary() or 'custody_bridge_unavailable'
+    return b and (b:Summary()..' checkout='..b:GearStatus()) or 'custody_bridge_unavailable'
 end
 function Custody:store(recapture)
     local b=self:bridge()
@@ -55,7 +55,15 @@ end
 function Custody:update(state)
     if (state.escapeCase or 0)>0 then return end
     local b=self:bridge()
-    if not b or not b:Pending() then return end
+    if not b then return end
+    if state.gearRecovery==1 then
+        -- Snapshot retries belong to the emergency checkout that requested them.
+        if state.phase~=0 or self.api:collectPrisonGear() then self.api:setFact('gearRecovery',0) end
+    end
+    if (state.phase==0 or (state.phase==2 and state.releaseArrived==1)) and b:GearPending() then
+        b:RetryGearReturn(self.api:player())
+    end
+    if not b:Pending() then return end
     if b:Phase()==3 then
         -- Keep preview.7's existing ledger and container; repair only its known latch.
         if b:RecoverLegacyReturn() then self:capture('legacy_return_resumed') end
@@ -74,7 +82,7 @@ function Custody:notice(message)
 end
 function Custody:retry()
     local state=self.api:readState()
-    if (state.escapeCase or 0)>0 or (state.phase~=0 and state.phase~=2) then
+    if (state.escapeCase or 0)>0 or (state.phase~=0 and (state.phase~=2 or state.releaseArrived~=1)) then
         return self.api:notify(L("AAJ-UI-093"))
     end
     self.lastNotice=nil
@@ -96,7 +104,7 @@ end
 function Custody:capture(reason,isError,force)
     local b=self:bridge()
     if not b then return false end
-    local signature=reason..' '..b:Summary()
+    local signature=reason..' '..b:Summary()..' checkout='..b:GearStatus()
     if not force and signature==self.lastAudit then return true end
     local ok,err=pcall(function()
         local lines={'AAJ custody diagnostics (not a recovery source)',signature}

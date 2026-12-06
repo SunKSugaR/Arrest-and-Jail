@@ -33,7 +33,7 @@ XL_CONFIG = ROOT / 'archive/pc/mod/arrest_and_jail_native_lab.archive.xl'
 def localization():
     entries = json.loads(TEXT_SOURCE.read_text(encoding='utf-8'))
     ids = [entry['id'] for entry in entries]
-    assert len(set(ids)) == len(ids) == 4
+    assert ids and len(set(ids)) == len(ids)
     assert all(0 < ident < 2**53 for ident in ids), 'CET numeric LocKey must be exact'
     used = set(map(int, re.findall(r'LocKey\((\d+)\)', ITEM_LUA.read_text(encoding='utf-8'))))
     assert used == set(ids), 'Item localization keys must have matching text resources'

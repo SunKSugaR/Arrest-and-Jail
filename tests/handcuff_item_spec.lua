@@ -2,7 +2,7 @@ local Item=require('modules/handcuff_item')
 local db,names,ids,loc,res=TweakDB,CName,TweakDBID,LocKey,ResRef
 local ready,err=Item.ready,Item.error
 local records={['AttachmentSlots.Chest']={},['Items.Glasses_01_basic_01']={},['UIIcon.Filter_QuestItems']={},
-    ['OutfitSlots.WristRight']={}}
+    ['OutfitSlots.WristRight']={},['Items.Visor_01_basic_01']={},['OutfitSlots.Eyes']={}}
 -- Vendors: one drugstore, one clothing store. Only the drugstore stocks keys.
 local vendorFlats={['Vendors.medic.vendorType']='VendorType.Market',['Vendors.medic.itemStock']={'Vendors.old'},
     ['Vendors.clothes.vendorType']='VendorType.Clothes',['Vendors.clothes.itemStock']={}}
@@ -31,14 +31,14 @@ TweakDB={GetRecord=function(_,key)return records[key]end,
     GetFlat=function(_,key)local v=vendorFlats[key];if type(v)=='table' then local c={} for i,x in ipairs(v) do c[i]=x end return c end;return v end,
     CloneRecord=function(_,target,source)
         assert(records[source]);assert(not records[target])
-        assert(target=='Items.AAJHandcuffs' or target=='Items.AAJHandcuffKey' or target=='AttachmentSlots.AAJHandcuffs'
+        assert(target=='Items.AAJBlindfold' or target=='Items.AAJHandcuffs' or target=='Items.AAJHandcuffKey' or target=='AttachmentSlots.AAJHandcuffs'
             or target=='UIIcon.AAJHandcuffs' or target=='UIIcon.AAJHandcuffKey')
         records[target]={};clones=clones+1;return true
     end,
     SetFlat=function(_,key,value)
         if key:match('^Vendors%.') then assert(key=='Vendors.medic.itemStock');vendorFlats[key]=value;return true end
         assert(key:match('^Items%.AAJHandcuffs%.') or key:match('^Items%.AAJHandcuffKey%.') or key:match('^AttachmentSlots%.AAJHandcuffs%.')
-            or key:match('^AAJ%.HandcuffKey')
+            or key:match('^AAJ%.Handcuff') or key:match('^Items%.AAJBlindfold%.')
             or key:match('^UIIcon%.AAJHandcuffs%.') or key:match('^UIIcon%.AAJHandcuffKey%.'))
         if key==fail then return false end
         if key:match('%.displayName$') or key:match('%.localizedDescription$') then
@@ -46,11 +46,11 @@ TweakDB={GetRecord=function(_,key)return records[key]end,
         end
         flats[key]=value;return true
     end}
-assert(Item.registerRecords());assert(clones==5 and created==3)
-assert(Item.registerRecords());assert(clones==5 and created==3)
+assert(Item.registerRecords());assert(clones==6 and created==6)
+assert(Item.registerRecords());assert(clones==6 and created==6)
 -- Stocked once in the drugstore, idempotent, existing stock preserved.
 local stock=vendorFlats['Vendors.medic.itemStock']
-assert(#stock==2 and stock[1]=='Vendors.old' and stock[2]=='AAJ.HandcuffKeyVendorItem' and Item.keyVendors==1)
+assert(#stock==3 and stock[3]=='AAJ.HandcuffVendorItem' and stock[1]=='Vendors.old' and stock[2]=='AAJ.HandcuffKeyVendorItem' and Item.keyVendors==1)
 assert(#vendorFlats['Vendors.clothes.itemStock']==0)
 assert(flats['AAJ.HandcuffKeyVendorItem.item']=='Items.AAJHandcuffKey')
 assert(flats['AAJ.HandcuffKeyBuyPrice.value']==250 and flats['AAJ.HandcuffKeyBuyPrice.statType']=='BaseStats.Price')
@@ -73,7 +73,9 @@ assert(#flats['Items.AAJHandcuffs.equipPrereqs']==0)
 assert(flats['Items.AAJHandcuffs.isGarment']==false)
 assert(flats['Items.AAJHandcuffs.useHeadgearGarmentAggregator']==false)
 assert(#flats['Items.AAJHandcuffs.appearanceSuffixes']==0)
-assert(#flats['Items.AAJHandcuffs.objectActions']==0)
+assert(flats['Items.AAJHandcuffs.objectActions'][1]=='ItemAction.Drop')
+assert(#flats['Items.AAJHandcuffs.tags']==1 and flats['Items.AAJHandcuffs.tags'][1]=='AAJHandcuffs')
+assert(flats['Items.AAJBlindfold.placementSlots'][2]=='OutfitSlots.Eyes')
 assert(#flats['Items.AAJHandcuffs.OnLooted']==0)
 assert(#flats['Items.AAJHandcuffKey.placementSlots']==0)
 assert(flats['Items.AAJHandcuffs.displayName'].id==812400900001)
@@ -87,7 +89,7 @@ assert(not TweakDB:SetFlat('Items.AAJHandcuffKey.localizedDescription','Reusable
 LocKey=function(id)return tostring(id)end
 assert(not Item.registerRecords());assert(not Item.ready)
 LocKey=makeLocKey
-assert(Item.registerRecords());assert(clones==5)
+assert(Item.registerRecords());assert(clones==6)
 fail='UIIcon.AAJHandcuffs.atlasResourcePath'
 assert(not Item.registerRecords());assert(not Item.ready)
 fail=nil;assert(Item.registerRecords())

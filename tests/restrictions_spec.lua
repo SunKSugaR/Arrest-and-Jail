@@ -36,7 +36,7 @@ local bridge={Pulse=function(_,p,combat,police,radius,handcuffs)
     eq(p,player);pulses=pulses+1;last={combat=combat,police=police,radius=radius,handcuffs=handcuffs};return not failed
 end,Reset=function(_,p)assert(p==nil or p==player);resets=resets+1;last=nil end,
 Diagnostic=function()return 'native diagnostic' end,
-ManualRequested=function()return manual==true end,CustodyUnlocked=function()return unlocked==true end,
+WearingBlindfold=function()return false end,ManualRequested=function()return manual==true end,CustodyUnlocked=function()return unlocked==true end,
 WardrobeSync=function(_,p)eq(p,player);local w=wardrobe;wardrobe=nil;return w or '' end,
 ConsumeKeyNotice=function()local k=keyNotice;keyNotice=false;return k==true end}
 Game={GetScriptableServiceContainer=function()return {GetService=function(_,name)

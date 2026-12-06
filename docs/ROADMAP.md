@@ -1,6 +1,6 @@
 # Roadmap
 
-This roadmap tracks the next steps after 0.10.0-preview.4. Current gameplay is in the [README](../README.md). Enable new workflows only after their facilities, recovery, and actual behaviour are validated.
+This roadmap tracks the next steps after 0.10.0. Current gameplay is in the [README](../README.md). Enable new workflows only after their facilities, recovery, and actual behaviour are validated.
 
 ## Release priorities
 
@@ -26,12 +26,12 @@ Profiles retain stable IDs and configurable wanted ranges, facilities, fines, cu
 
 ## Escape and recapture
 
-The ordinary-to-confinement path is available in the local preview. Verify the scanner action, corridor crossing, restored pursuit and both batches of stored property in game before a public release.
+The ordinary-to-confinement path is part of 0.10.0. Continue checking the scanner action, corridor crossing, pursuit and both batches of stored property when updating either facility.
 
 Confinement escape now requests five stars and retains a special escape case after heat loss. Connect that case to the space laboratory once admission, safe return and property recovery work. Preserve the ledger across the transfer and prevent lower-tier bookings while the case is open.
 
 ## Blindfold and limited perception
 
-The preview applies the blindfold on recapture after ordinary escape. Check the first-person shade, three-metre bed/door outlines, occlusion and prompt readability in game. Test sleep, waking, release, emergency recovery and save changes with both handcuffs and combat restrictions disabled. Third-person wearable art is future work.
+Version 0.10.0 applies the blindfold on recapture after ordinary escape. Check bed and door object outlines, scanner blackout, prompt readability and performance in game. Test sleep, waking, release, emergency recovery and save changes with both handcuffs and combat restrictions disabled. Verify the face garment on both body types in inventory, the native wardrobe and EquipmentEx.
 
 No release date is promised for these items.

@@ -236,7 +236,12 @@ public class AAJPrisonRestrictions extends ScriptableService {
       this.ready = valid;
       if !valid { this.RemoveEffects(this.player); }
     }
-    if this.BlindfoldRequired() {
+    let forcedMask = this.BlindfoldRequired();
+    if forcedMask {
+      let custody = GameInstance.GetScriptableSystemsContainer(this.player.GetGame()).Get(n"AAJPrisonGear") as AAJPrisonGear;
+      if !IsDefined(custody) || !custody.FitBlindfold(this.player) { valid = false; }
+    }
+    if forcedMask || AAJBlindfoldWorn(this.player) {
       if !IsDefined(this.blindfold) { this.blindfold = new AAJBlindfold(); }
       if !this.blindfold.Update(this.player, !this.PoseSuspended()) { valid = false; }
     } else {
@@ -265,6 +270,8 @@ public class AAJPrisonRestrictions extends ScriptableService {
     this.EnforceEmptyHands();
     return valid;
   }
+
+  public final func WearingBlindfold(player: ref<PlayerPuppet>) -> Bool { return AAJBlindfoldWorn(player); }
 
   public final func BlindfoldRequired() -> Bool {
     if !this.InScope() { return false; }
@@ -317,14 +324,14 @@ public class AAJPrisonRestrictions extends ScriptableService {
     this.manualCuffs = this.ManualRequested(player);
     let prisonScope = this.InScope();
     if prisonScope && this.PlayerAvailable() { this.ConfiscateKeys(player); }
-    if !this.PlayerAvailable() || (!prisonScope && !this.manualCuffs) { this.Reset(player); return true; }
+    if !this.PlayerAvailable() || (!prisonScope && !this.manualCuffs && !AAJBlindfoldWorn(player)) { this.Reset(player); return true; }
     this.combat = (combat && prisonScope) || this.manualCuffs;
     this.police = police && prisonScope;
     let quests = GameInstance.GetQuestsSystem(player.GetGame());
     this.handcuffs = this.manualCuffs || (handcuffs && prisonScope && combat
       && !this.CustodyUnlocked(player) && quests.GetFactStr("arrest_jail_v1_schema") == 2
       && quests.GetFactStr("arrest_jail_v1_restraintPolicy") == 1);
-    if !this.combat && !this.police && !this.handcuffs && !this.BlindfoldRequired() { this.Reset(player); return true; }
+    if !this.combat && !this.police && !this.handcuffs && !this.BlindfoldRequired() && !AAJBlindfoldWorn(player) { this.Reset(player); return true; }
     this.pulseUntil = this.Now() + 1.5;
     let valid = this.Reconcile();
     this.Schedule();
@@ -337,7 +344,7 @@ public class AAJPrisonRestrictions extends ScriptableService {
     this.lastScopeReason = this.ScopeReason();
     if this.Now() > this.pulseUntil || !this.PlayerAvailable() { this.Reset(this.player); return; }
     if !this.InScope() {
-      if !this.manualCuffs { this.Reset(this.player); return; }
+      if !this.manualCuffs && !AAJBlindfoldWorn(this.player) { this.Reset(this.player); return; }
       // Personal cuffs must never extend the prison police lock beyond its radius.
       this.police = false;
     }
@@ -535,7 +542,7 @@ private final func OnTogglePreventionSystem(evt: ref<TogglePreventionSystem>) {
 @wrapMethod(QuickhackModule)
 public final static func IsQuickhackBlockedByScene(player: ref<GameObject>) -> Bool {
   let service = AAJPrisonRestrictions.Get();
-  if IsDefined(service) && service.BlindfoldRequired() { return true; }
+  if AAJBlindfold.BlocksScanner(player) { return true; }
   if IsDefined(service) && service.CombatBlocked(player) {
     let hud = GameInstance.GetScriptableSystemsContainer(player.GetGame()).Get(n"HUDManager") as HUDManager;
     let target: ref<Door>;

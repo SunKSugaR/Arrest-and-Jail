@@ -4,7 +4,7 @@ local Adapter = {}
 Adapter.__index = Adapter
 local PREFIX = 'arrest_jail_v1_'
 local fields = {'remaining', 'releaseTime', 'stars', 'fine', 'paid', 'emergency', 'prisonMode',
-    'schema','profileId','facilityId','custodyPolicy','restraintPolicy','sentenceSeconds','sentenceHours','automatic','testFree','releaseArrived','transferStaged','breached','blindfolded'}
+    'schema','profileId','facilityId','custodyPolicy','restraintPolicy','sentenceSeconds','sentenceHours','automatic','testFree','releaseArrived','transferStaged','breached','blindfolded','gearCollected'}
 local Layout = require('modules/layout')
 
 local function round(n)
@@ -53,7 +53,7 @@ function Adapter:writePositionFact(name, p)
 end
 
 function Adapter:readState()
-    local state = {phase = self:fact('phase'), escapeCase = self:fact('escapeCase')}
+    local state = {phase = self:fact('phase'), escapeCase = self:fact('escapeCase'), gearRecovery = self:fact('gearRecovery')}
     if state.phase ~= 0 then
         for _, key in ipairs(fields) do state[key] = self:fact(key) end
         state.jail, state.release = self:readPositionFact('cell'), self:readPositionFact('exit')
@@ -113,6 +113,10 @@ function Adapter:arrestBridge()
 end
 
 function Adapter:player() return Game.GetPlayer() end
+function Adapter:collectPrisonGear()
+    local custody=self:custodyBridge()
+    return custody and custody:StartGearReturn(self:player())
+end
 function Adapter:custodyBridge()
     return Game.GetScriptableSystemsContainer():Get(CName.new('AAJCustodySystem'))
 end

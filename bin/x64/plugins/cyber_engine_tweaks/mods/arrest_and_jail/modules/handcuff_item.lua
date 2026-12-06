@@ -18,12 +18,11 @@ local function price(id,value)
     return TweakDBID.new(id)
 end
 
-local function stockKey()
-    local ware='AAJ.HandcuffKeyVendorItem'
+local function stockItem(ware,item)
     if not TweakDB:GetRecord(ware) then
         assert(TweakDB:CreateRecord(ware,'gamedataVendorItem_Record'),'Cannot create key stock')
     end
-    assert(TweakDB:SetFlat(ware..'.item',TweakDBID.new('Items.AAJHandcuffKey')),'Cannot set key stock item')
+    assert(TweakDB:SetFlat(ware..'.item',TweakDBID.new(item)),'Cannot set stock item')
     local wareID,types,count=TweakDBID.new(ware),{},0
     for _,name in ipairs(Item.keyVendorTypes) do types[#types+1]=TweakDBID.new(name) end
     for _,vendor in ipairs(TweakDB:GetRecords('gamedataVendor_Record') or {}) do
@@ -78,9 +77,10 @@ function Item.registerRecords()
             itemType=TweakDBID.new('ItemType.Gen_Misc'),
             itemCategory=TweakDBID.new('ItemCategory.Clothing'),
             placementSlots=placement,
-            tags={CName.new('Quest'),CName.new('AAJHandcuffs')},
+            tags={CName.new('AAJHandcuffs')},
             OnEquip={},OnAttach={},OnLooted={},equipPrereqs={},visualTags={},statModifiers={},statModifierGroups={},
-            objectActions={},buyPrice={},sellPrice={}}
+            objectActions={TweakDBID.new('ItemAction.Drop')},
+            buyPrice={price('AAJ.HandcuffBuyPrice',500)},sellPrice={price('AAJ.HandcuffSellPrice',80)}}
         for key,value in pairs(flats) do
             assert(TweakDB:SetFlat(id..'.'..key,value),'Cannot set cuff item '..key)
         end
@@ -97,7 +97,17 @@ function Item.registerRecords()
             buyPrice={price('AAJ.HandcuffKeyBuyPrice',250)},sellPrice={price('AAJ.HandcuffKeySellPrice',40)}}) do
             assert(TweakDB:SetFlat(keyId..'.'..key,value),'Cannot set cuff key '..key)
         end
-        Item.keyVendors=stockKey()
+        Item.keyVendors=stockItem('AAJ.HandcuffKeyVendorItem',keyId)
+        stockItem('AAJ.HandcuffVendorItem',id)
+
+        -- Inherit the visor's gendered garment appearances and native paperdoll support.
+        local mask='Items.AAJBlindfold'
+        if not TweakDB:GetRecord(mask) then assert(TweakDB:CloneRecord(mask,'Items.Visor_01_basic_01')) end
+        assert(TweakDB:SetFlat(mask..'.displayName',LocKey(812400900005)))
+        assert(TweakDB:SetFlat(mask..'.localizedDescription',LocKey(812400900006)))
+        if TweakDB:GetRecord('OutfitSlots.Eyes') then
+            assert(TweakDB:SetFlat(mask..'.placementSlots',{TweakDBID.new('AttachmentSlots.Eyes'),TweakDBID.new('OutfitSlots.Eyes')}))
+        end
     end)
     Item.ready=ok;Item.error=not ok and tostring(err) or nil
     return ok,err

@@ -103,6 +103,74 @@ public class AAJCustodySystem extends ScriptableSystem {
   private persistent let originalChargePools: CName;
   private persistent let returnedChargePools: CName;
   private persistent let cleanupGuards: Int32;
+  private persistent let checkoutCuffs: array<ItemID>;
+  private persistent let checkoutPending: Bool;
+  private let checkoutStatus: CName;
+
+  // A save can already be part-way through a manual property return. Any cuff
+  // instance on that ledger belongs to the player, even if it is now in hand.
+  private final func DepositedCuffs(id: ItemID) -> Bool {
+    for entry in this.entries {
+      if entry.item == id && entry.state != 5 { return true; }
+    }
+    return false;
+  }
+
+  private final func RememberCuff(id: ItemID, protectLedger: Bool) {
+    if ItemID.IsValid(id) && ItemID.GetTDBID(id) == t"Items.AAJHandcuffs"
+      && !ItemID.HasFlag(id, gameEItemIDFlag.Preview) && (!protectLedger || !this.DepositedCuffs(id))
+      && !ArrayContains(this.checkoutCuffs, id) { ArrayPush(this.checkoutCuffs, id); }
+  }
+
+  public final func StartGearReturn(player: ref<PlayerPuppet>) -> Bool {
+    if !IsDefined(player) || !player.IsAttached() { return false; }
+    let ts = GameInstance.GetTransactionSystem(player.GetGame());
+    let items: array<wref<gameItemData>>;
+    if !ts.GetItemList(player, items) { return false; }
+    let quests = GameInstance.GetQuestsSystem(player.GetGame());
+    let protectLedger = this.Pending() || quests.GetFactStr("arrest_jail_v1_custodyPolicy") == 1
+      || quests.GetFactStr("arrest_jail_v1_gearRecovery") == 1;
+    for data in items { this.RememberCuff(data.GetID(), protectLedger); }
+    this.RememberCuff(ts.GetActiveItemInSlot(player, t"AttachmentSlots.AAJHandcuffs"), protectLedger);
+    this.checkoutPending = true;
+    quests.SetFact(n"aaj_cuff_manual", 0);
+    this.RetryGearReturn(player);
+    return true;
+  }
+
+  public final func GearPending() -> Bool { return this.checkoutPending; }
+  public final func GearStatus() -> String { return NameToString(this.checkoutStatus); }
+
+  public final func RetryGearReturn(player: ref<PlayerPuppet>) {
+    if !this.checkoutPending || !IsDefined(player) || !player.IsAttached() { return; }
+    let ts = GameInstance.GetTransactionSystem(player.GetGame());
+    let i = ArraySize(this.checkoutCuffs) - 1;
+    while i >= 0 {
+      let id = this.checkoutCuffs[i];
+      if AAJWithdrawOutfitCuffs(player, id) {
+        if ts.GetActiveItemInSlot(player, t"AttachmentSlots.AAJHandcuffs") == id {
+          AAJHandcuffEquipment.Cleanup(player);
+        }
+        let count = ts.GetItemQuantity(player, id);
+        if count > 0 {
+          let data = ts.GetItemData(player, id);
+          if IsDefined(data) { data.RemoveDynamicTag(n"Quest"); }
+          ts.RemoveItem(player, id, count);
+        }
+        if ts.GetItemQuantity(player, id) == 0 { ArrayErase(this.checkoutCuffs, i); }
+      }
+      i -= 1;
+    }
+    let gear = GameInstance.GetScriptableSystemsContainer(player.GetGame()).Get(n"AAJPrisonGear") as AAJPrisonGear;
+    let maskReady = IsDefined(gear) && gear.ReturnBlindfold(player);
+    if ArraySize(this.checkoutCuffs) > 0 { this.checkoutStatus = n"cuff_removal_pending"; }
+    else if !maskReady { this.checkoutStatus = n"blindfold_removal_pending"; }
+    else {
+      this.checkoutPending = false;
+      this.checkoutStatus = n"complete";
+      GameInstance.GetQuestsSystem(player.GetGame()).SetFact(n"aaj_wardrobe_cuffs", 0);
+    }
+  }
 
   public final func Phase() -> Int32 { return this.phase; }
   public final func Problem() -> String { return NameToString(this.problem); }
