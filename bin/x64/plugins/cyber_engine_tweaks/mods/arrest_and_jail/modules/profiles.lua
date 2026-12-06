@@ -38,6 +38,8 @@ function Profiles.resolve(config, stars, facilityTest)
         sentenceHours=math.floor(stars*config.gameHoursPerStar*s)}
 end
 function Profiles.forPursuit(config, stars, escapeCase)
+    -- A confinement escape awaits special admission even after heat decays.
+    if (escapeCase or 0)>=3 then return nil,L("AAJ-UI-280") end
     if (escapeCase or 0)==0 or stars<1 or stars>4 then return Profiles.resolve(config,stars) end
     -- The open case is for an ordinary escape. Its destination is the saved
     -- category's successor even after police heat decays or settings change.

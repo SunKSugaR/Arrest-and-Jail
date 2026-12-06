@@ -676,6 +676,32 @@ test('ordinary escape requires a live outward crossing; heat loss preserves conf
     a.wanted=5;c:surrender();eq(c.pending,nil)
     a.wanted=1;c:surrender();eq(c.pending.policy.profileId,2);eq(c.pending.stars,1)
     c:update(.25);c:update(.25);eq(a.state.phase,1);eq(a.state.escapeCase,0);eq(a.state.facilityId,2)
+    eq(a.state.blindfolded,1)
+    c:reset();a.state.breached=1;walk(-3);walk(-3.4);eq(a.state.phase,1)
+    assert(c:completeNativeRest(a.state.releaseTime));eq(a.state.remaining,0)
+end)
+
+test('direct confinement escape promotes to five stars and keeps the case across lost heat',function()
+    local Layout=require('modules/layout')
+    local c,a=fixture()
+    a.nativePrison,a.prisonLoaded=true,true
+    a.prison={isDoorOpen=function()return true end,secured=function()return true end}
+    local origin={x=20,y=30,z=2,yaw=20}
+    a.severeMeta=Layout.snapshot(origin,2)
+    a.severeCell,a.severeExit=a.severeMeta.jail,a.severeMeta.release
+    a.custody={pending=function()return false end,store=function(_,recapture)assert(not recapture);return 1 end}
+    function a:setFact(k,v)self.state[k]=v end
+    function a:clearState()self.state={phase=0,escapeCase=self.state.escapeCase}end
+    function a:startEscapePursuit(stars)eq(stars,5);self.wanted=stars;return true end
+    c:directJail(4);c:update(.25);c:update(.25)
+    eq(a.state.facilityId,2);eq(a.state.blindfolded,0);a.state.breached=1
+    a.location=Layout.world(origin,{x=0,y=-2.9,z=.04});c:update(.25)
+    a.location=Layout.world(origin,{x=0,y=-3.4,z=.04});c:update(.25)
+    eq(a.state.phase,0);eq(a.state.escapeCase,4)
+    c:reset();a.wanted=0;c:update(.25);c:update(.25);eq(a.state.escapeCase,3)
+    for _,heat in ipairs({5,3,1}) do a.wanted=heat;c:surrender();eq(c.pending,nil) end
+    a.custody={pending=function()return true end,retry=function()eq(a.state.escapeCase,0);a.returned=true end}
+    c:startRelease(true);assert(a.returned)
 end)
 
 test('corridor boundary excludes sideways, vertical and teleport travel',function()

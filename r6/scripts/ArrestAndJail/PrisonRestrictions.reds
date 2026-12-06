@@ -20,6 +20,7 @@ public class AAJPrisonRestrictions extends ScriptableService {
   private let delay: DelayID;
   private let ready: Bool;
   private let lastScopeReason: String;
+  private let blindfold: ref<AAJBlindfold>;
   private let handcuffs: Bool;
   private let manualCuffs: Bool;
   private let cuffs: ref<AAJHandcuffEquipment>;
@@ -180,6 +181,7 @@ public class AAJPrisonRestrictions extends ScriptableService {
   }
 
   public final func Reset(player: ref<PlayerPuppet>) {
+    if IsDefined(this.blindfold) { this.blindfold.Remove(); this.blindfold = null; }
     this.handcuffs = false;
     this.manualCuffs = false;
     if IsDefined(this.cuffs) { this.cuffs.Reset(); }
@@ -234,6 +236,12 @@ public class AAJPrisonRestrictions extends ScriptableService {
       this.ready = valid;
       if !valid { this.RemoveEffects(this.player); }
     }
+    if this.BlindfoldRequired() {
+      if !IsDefined(this.blindfold) { this.blindfold = new AAJBlindfold(); }
+      if !this.blindfold.Update(this.player, !this.PoseSuspended()) { valid = false; }
+    } else {
+      if IsDefined(this.blindfold) { this.blindfold.Remove(); this.blindfold = null; }
+    }
     this.SetPolice(this.player, this.police);
     if this.handcuffs {
       if !IsDefined(this.cuffs) { this.cuffs = new AAJHandcuffEquipment(); }
@@ -256,6 +264,12 @@ public class AAJPrisonRestrictions extends ScriptableService {
     }
     this.EnforceEmptyHands();
     return valid;
+  }
+
+  public final func BlindfoldRequired() -> Bool {
+    if !this.InScope() { return false; }
+    let q = GameInstance.GetQuestsSystem(this.player.GetGame());
+    return q.GetFactStr("arrest_jail_v1_blindfolded") == 1 && q.GetFactStr("arrest_jail_v1_facilityId") == 2;
   }
 
   public final func SuspendHandcuffs() {
@@ -310,7 +324,7 @@ public class AAJPrisonRestrictions extends ScriptableService {
     this.handcuffs = this.manualCuffs || (handcuffs && prisonScope && combat
       && !this.CustodyUnlocked(player) && quests.GetFactStr("arrest_jail_v1_schema") == 2
       && quests.GetFactStr("arrest_jail_v1_restraintPolicy") == 1);
-    if !this.combat && !this.police && !this.handcuffs { this.Reset(player); return true; }
+    if !this.combat && !this.police && !this.handcuffs && !this.BlindfoldRequired() { this.Reset(player); return true; }
     this.pulseUntil = this.Now() + 1.5;
     let valid = this.Reconcile();
     this.Schedule();
@@ -517,12 +531,23 @@ private final func OnTogglePreventionSystem(evt: ref<TogglePreventionSystem>) {
   wrappedMethod(evt);
 }
 
-// Keep ordinary scanning available. No global NoScanning or safe-area override.
-// Future door hacking also needs a NoCombat clone without its NoQuickHacks tag.
+// Allow the authorized cell door through AAJ combat restrictions; vanilla scene gates still apply.
 @wrapMethod(QuickhackModule)
 public final static func IsQuickhackBlockedByScene(player: ref<GameObject>) -> Bool {
   let service = AAJPrisonRestrictions.Get();
-  if IsDefined(service) && service.CombatBlocked(player) { return true; }
+  if IsDefined(service) && service.BlindfoldRequired() { return true; }
+  if IsDefined(service) && service.CombatBlocked(player) {
+    let hud = GameInstance.GetScriptableSystemsContainer(player.GetGame()).Get(n"HUDManager") as HUDManager;
+    let target: ref<Door>;
+    if IsDefined(hud) {
+      target = GameInstance.FindEntityByID(player.GetGame(), hud.GetCurrentTargetID()) as Door;
+    }
+    if !IsDefined(hud) || !EntityID.IsDefined(hud.GetCurrentTargetID()) {
+      target = GameInstance.GetTargetingSystem(player.GetGame()).GetLookAtObject(player, true, false) as Door;
+    }
+    if !IsDefined(target) || !GameInstance.GetDynamicEntitySystem().IsTagged(target.GetEntityID(), n"aaj_prison_native_door_v1")
+      || !(target.GetDevicePS() as DoorControllerPS).AAJCanBreach() { return true; }
+  }
   return wrappedMethod(player);
 }
 

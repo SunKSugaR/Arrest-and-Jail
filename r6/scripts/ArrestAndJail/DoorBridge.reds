@@ -50,20 +50,91 @@ public final func AAJRefreshEscapeScanner() {
   QuickhackModule.RequestRefreshQuickhackMenu(this.GetGame(), this.GetEntityID());
 }
 
+// Keep the native event class and deck action record so the scanner still
+// matches the equipped OS. Only quotes created for the serving cell carry a PS.
+@addField(QuickHackToggleOpen)
+public let aajPaidDoor: wref<DoorControllerPS>;
+
+@addField(QuickHackToggleOpen)
+public let aajPaid: Bool;
+
+@addMethod(DoorControllerPS)
+public final func AAJCanBreach() -> Bool {
+  let q = GameInstance.GetQuestsSystem(this.GetGameInstance());
+  let facility = q.GetFactStr("arrest_jail_v1_facilityId");
+  return this.ExposeQuickHakcsIfNotConnnectedToAP() && this.IsLocked()
+    && q.GetFactStr("arrest_jail_v1_phase") == 1 && q.GetFactStr("arrest_jail_v1_remaining") > 0
+    && q.GetFactStr("arrest_jail_v1_escapeHack") == 1 && q.GetFactStr("arrest_jail_v1_blindfolded") == 0
+    && q.GetFactStr("arrest_jail_v1_breached") == 0 && q.GetFactStr("arrest_jail_v1_profileId") == facility
+    && (facility == 2 || (facility == 1 && q.GetFactStr("arrest_jail_v1_confinementCompleted") == 1));
+}
+
+@wrapMethod(DoorControllerPS)
+protected func ActionQuickHackToggleOpen() -> ref<QuickHackToggleOpen> {
+  let action = wrappedMethod();
+  if GameInstance.GetDynamicEntitySystem().IsTagged(this.GetMyEntityID(), n"aaj_prison_native_door_v1")
+    && GameInstance.GetQuestsSystem(this.GetGameInstance()).GetFactStr("arrest_jail_v1_facilityId") == 2 {
+    action.aajPaidDoor = this;
+  }
+  return action;
+}
+
+@wrapMethod(ScriptableDeviceAction)
+public func GetCost() -> Int32 {
+  let hack = this as QuickHackToggleOpen;
+  if IsDefined(hack) && IsDefined(hack.aajPaidDoor) { return 6; }
+  return wrappedMethod();
+}
+
+@wrapMethod(BaseScriptableAction)
+public final func CanSkipPayCost(isJustConsulting: Bool) -> Bool {
+  let hack = this as QuickHackToggleOpen;
+  if IsDefined(hack) && IsDefined(hack.aajPaidDoor) { return false; }
+  return wrappedMethod(isJustConsulting);
+}
+
+@wrapMethod(BaseScriptableAction)
+public final func CanPayCost(opt user: ref<GameObject>, opt checkForOverclockedState: Bool) -> Bool {
+  let hack = this as QuickHackToggleOpen;
+  if IsDefined(hack) && IsDefined(hack.aajPaidDoor) {
+    let player: ref<PlayerPuppet> = this.GetExecutor() as PlayerPuppet;
+    if IsDefined(user) { player = user as PlayerPuppet; }
+    return IsDefined(player) && EquipmentSystem.IsCyberdeckEquipped(player) && hack.aajPaidDoor.AAJCanBreach()
+      && GameInstance.GetStatPoolsSystem(player.GetGame()).GetStatPoolValue(
+        Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Memory, false) >= 6.0;
+  }
+  return wrappedMethod(user, checkForOverclockedState);
+}
+
+@wrapMethod(BaseScriptableAction)
+public func PayCost(opt checkForOverclockedState: Bool) -> Bool {
+  let hack = this as QuickHackToggleOpen;
+  if IsDefined(hack) && IsDefined(hack.aajPaidDoor) {
+    if hack.aajPaid { return true; } // The queue may have paid before the upload starts.
+    if !this.CanPayCost() { return false; }
+    let player = this.GetExecutor();
+    let pools = GameInstance.GetStatPoolsSystem(player.GetGame());
+    let id = Cast<StatsObjectID>(player.GetEntityID());
+    let ram = pools.GetStatPoolValue(id, gamedataStatPoolType.Memory, false);
+    pools.RequestSettingStatPoolValue(id, gamedataStatPoolType.Memory, ram - 6.0, player, false);
+    this.paymentQuantity = 6;
+    hack.aajPaid = true;
+    GameObject.PlaySoundEvent(player, n"ui_focus_mode_quickhack");
+    return true;
+  }
+  return wrappedMethod(checkForOverclockedState);
+}
+
 @wrapMethod(DoorControllerPS)
 public final func OnQuickHackToggleOpen(evt: ref<QuickHackToggleOpen>) -> EntityNotificationType {
   let system = GameInstance.GetDynamicEntitySystem();
   if IsDefined(system) && system.IsTagged(this.GetMyEntityID(), n"aaj_prison_native_door_v1") {
     let quests = GameInstance.GetQuestsSystem(this.GetGameInstance());
-    if quests.GetFactStr("arrest_jail_v1_phase") == 1 && quests.GetFactStr("arrest_jail_v1_remaining") > 0 {
-      if quests.GetFactStr("arrest_jail_v1_escapeHack") != 1 || !this.ExposeQuickHakcsIfNotConnnectedToAP()
-        || !IsDefined(evt.GetExecutor()) || !evt.GetExecutor().IsPlayer()
-        || quests.GetFactStr("arrest_jail_v1_facilityId") != 1 || quests.GetFactStr("arrest_jail_v1_profileId") != 1
-        || quests.GetFactStr("arrest_jail_v1_confinementCompleted") != 1 {
-        return EntityNotificationType.DoNotNotifyEntity;
-      }
-      quests.SetFactStr("arrest_jail_v1_breached", 1);
+    if !this.AAJCanBreach() || !IsDefined(evt.GetExecutor()) || !evt.GetExecutor().IsPlayer()
+      || (quests.GetFactStr("arrest_jail_v1_facilityId") == 2 && (!evt.aajPaid || evt.aajPaidDoor != this)) {
+      return EntityNotificationType.DoNotNotifyEntity;
     }
+    quests.SetFactStr("arrest_jail_v1_breached", 1);
   }
   return wrappedMethod(evt);
 }

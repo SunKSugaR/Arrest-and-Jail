@@ -1,6 +1,10 @@
 # Changelog
 
-Current package version: **0.10.0-preview.3**. This file consolidates the former per-build release notes. Earlier investigations and deployment records remain in Git history. The developer reported on 2026-12-06 that implemented gameplay has passed in-game testing. Historical entries describe how that baseline developed.
+Current package version: **0.10.0-preview.4**. This file consolidates the former per-build release notes. Earlier investigations and deployment records remain in Git history. The developer reported on 2026-12-06 that implemented gameplay has passed in-game testing. Historical entries describe how that baseline developed.
+
+## 0.10.0-preview.4 — Confinement escape and recapture blindfold
+
+Direct confinement admission offers a 6 RAM cyberdeck door hack. An outward crossing opens a five-star escape case, retaining stored property until emergency recovery or a future special-facility admission. Ordinary escape followed by recapture now applies a save-local blindfold with limited sight, nearby bed/door outlines, and a scanner lock. Sleeping and normal release remain available. In-game verification for these additions is pending.
 
 ## 0.10.0-preview.3 — Ordinary door scanner interaction
 

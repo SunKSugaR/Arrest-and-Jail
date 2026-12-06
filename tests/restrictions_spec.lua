@@ -8,16 +8,22 @@ local function eq(a,b)assert(a==b,tostring(a)..' ~= '..tostring(b))end
 
 -- Clone only AAJ records, without editing the original effects or their flats.
 local records,clones={},0
+CName={new=function(v)return v end}
 for _,name in ipairs(Restrictions.effects) do records['GameplayRestriction.'..name]={source=name} end
 TweakDB={GetRecord=function(_,name)return records[name]end,
     CloneRecord=function(_,target,source)
         assert(target:match('^AAJ%.Prison'));assert(source:match('^GameplayRestriction%.'))
         assert(records[source]);records[target]={source=source};clones=clones+1;return true
+    end,GetFlat=function(_,key)
+        assert(key:match('^GameplayRestriction%.'));return {{value='Keep'}, {value='NoQuickHacks'}, 'NoQuickHacks'}
     end,SetFlat=function(_,key,value)
+        if key:match('^AAJ%.Prison.+%.gameplayTags$') then
+            eq(#value,1);eq(value[1].value,'Keep');return true
+        end
         assert(key:match('^AAJ%.Prison.+%.savable$'));eq(value,false);return true
     end}
-assert(Restrictions.registerRecords());eq(clones,4)
-assert(Restrictions.registerRecords());eq(clones,4) -- onTweak plus onInit/reload is idempotent.
+assert(Restrictions.registerRecords());eq(clones,5)
+assert(Restrictions.registerRecords());eq(clones,5) -- onTweak plus onInit/reload is idempotent.
 records['GameplayRestriction.NoCyberware']=nil
 assert(not Restrictions.registerRecords() and Restrictions.recordError:find('NoCyberware',1,true))
 records['GameplayRestriction.NoCyberware']={source='NoCyberware'}
@@ -44,6 +50,10 @@ local api={player=function()return player end,readState=function()return state e
 local config={cellRadius=8,prisonCombatRestriction=false,prisonPoliceSuppression=false}
 local r=Restrictions.new(api,config)
 assert(r:sync());eq(pulses,0);eq(resets,1)
+state={phase=1,facilityId=2,blindfolded=1}
+assert(r:sync());assert(last and not last.combat and not last.police and not last.handcuffs)
+state.releaseArrived=1;assert(r:sync());eq(last,nil)
+state={phase=1}
 config.prisonCombatRestriction=true
 assert(r:sync());assert(last.combat and not last.police);eq(last.radius,10)
 config.prisonCombatRestriction=false;config.prisonPoliceSuppression=true

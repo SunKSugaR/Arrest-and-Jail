@@ -6,7 +6,7 @@
 
 Give an NCPD pursuit a different ending. Surrender to the police, pay your fine, and serve time in a dedicated holding cell outside Night City's prison. Wait out your sentence or sleep through it, then open the door and walk free.
 
-**Version: 0.10.0-preview.3 · Cyberpunk 2077 · Windows PC**
+**Version: 0.10.0-preview.4 · Cyberpunk 2077 · Windows PC**
 
 AAJ includes arrest on knockdown, a separate confinement cell for higher wanted levels, optional property storage, and wearable handcuffs with keys. Fines, sentence lengths, and several restrictions are configurable.
 
@@ -31,7 +31,7 @@ Compatibility checks cover builds with and without EquipmentEx and with and with
 
 ## Installation and updates
 
-Download **`Arrest-and-Jail-0.10.0-preview.3.zip` from Nexus or GitHub release assets**. This is the ready-to-install runtime package; players do not need Python or build tools. The developer package named `Arrest-and-Jail-0.10.0-preview.3-Vortex.zip` contains the same runtime files. GitHub's **Code → Download ZIP** and automatic **Source code** assets are source snapshots, not installers. See [Installation](docs/INSTALL.md).
+Download **`Arrest-and-Jail-0.10.0-preview.4.zip` from Nexus or GitHub release assets**. This is the ready-to-install runtime package; players do not need Python or build tools. The developer package named `Arrest-and-Jail-0.10.0-preview.4-Vortex.zip` contains the same runtime files. GitHub's **Code → Download ZIP** and automatic **Source code** assets are source snapshots, not installers. See [Installation](docs/INSTALL.md).
 
 ### Vortex
 
@@ -49,7 +49,7 @@ Use one installation method for AAJ. When switching away from Vortex, remove AAJ
 
 Keep your saves, CET bindings, Mod Settings configuration, and AAJ's `settings.json`, `prison.json`, and `locations.json`. The runtime ZIP does not include these personal files. If you edited `config.lua` directly, merge your changes when upgrading; it contains shipped defaults. Existing sentences retain their saved location and rules until release.
 
-The CET startup log should report `[Arrest and Jail] v0.10.0-preview.3 loaded`.
+The CET startup log should report `[Arrest and Jail] v0.10.0-preview.4 loaded`.
 
 ## Getting started
 
@@ -82,9 +82,13 @@ Sentences, debt, and the property ledger follow the game save. Loading an earlie
 
 ## Escape and recapture (preview)
 
-Enable three-/four-star admission and complete one normal confinement release on this version in the same save. The CET no-fine admission also qualifies. In the ordinary cell, use a cyberdeck to quickhack the door while serving. Cuffs and the optional combat restriction can block quickhacks. You can stay inside, sleep, or let the sentence expire after opening it.
+Enable three-/four-star admission and complete one normal confinement release in the same save. The CET no-fine admission also qualifies. In the ordinary cell, use a cyberdeck to quickhack the door while serving. AAJ allows this door action while its combat restriction or handcuffs are active. You can stay inside, sleep, or let the sentence expire after opening it.
 
 Cross the exterior corridor directly in front of the open door before the sentence ends to trigger a three-star pursuit. Held property stays in the vault. Even after losing the stars or reloading, the next eligible one- to four-star arrest uses confinement, with at least the three-star fine and sentence under default rules. Newly acquired eligible possessions join the original ledger. Release returns both batches. While at large, the emergency release action closes the case and starts property recovery.
+
+A direct three- or four-star admission leaves V able to scan. With a cyberdeck, the confinement door costs **6 RAM**. Cross the corridor before the sentence ends to trigger a five-star pursuit. The save keeps the special escape case and held property even if the stars disappear. Space admission is pending. Use emergency release while at large to close the case and recover property.
+
+Recapture after an ordinary escape adds a blindfold for that confinement sentence. It blocks scanning and hacking, dims first-person vision, and highlights the bed or door when you look at it within three metres. Sleep at the bed to skip the sentence, then leave through the door. Older in-progress sentences without a recorded recapture keep their prior vision.
 
 ## Settings
 
@@ -154,4 +158,4 @@ Back up personal JSON configuration before removing the CET folder if you want t
 - [Roadmap](docs/ROADMAP.md)
 - [Nexus description in BBCode](docs/NEXUS-DESCRIPTION.txt) and [short summary](docs/NEXUS-SUMMARY.txt)
 
-To prepare public release files without installing, run `python tools/package_release.py`; upload artifacts appear under `dist/nexus/0.10.0-preview.3/`. The local development/deployment workflow remains `python tools/build_and_deploy.py`. See the development guide for prerequisites.
+To prepare public release files without installing, run `python tools/package_release.py`; upload artifacts appear under `dist/nexus/0.10.0-preview.4/`. The local development/deployment workflow remains `python tools/build_and_deploy.py`. See the development guide for prerequisites.

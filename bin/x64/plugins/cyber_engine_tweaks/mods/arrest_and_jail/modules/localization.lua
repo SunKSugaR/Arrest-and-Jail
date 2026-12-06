@@ -263,6 +263,9 @@ local catalog = {
     ["AAJ-UI-277"]={" | Cuff model could not load. Retry wearing or reload the save."," | 手铐模型加载失败，可重新点击佩戴或重新载入存档。"},
     ["AAJ-UI-278"]={"Wanted for escape. Your property stays in custody until release from confinement.","越狱记录在案。扣押物品将在禁闭释放时归还。"},
     ["AAJ-UI-279"]={"Escape reported. NCPD has been alerted.","越狱已被发现，NCPD 已接警。"},
+    ["AAJ-UI-280"]={"Wanted for escape from confinement. Space custody is pending. Emergency release can recover your stored property.","禁闭越狱记录在案，太空关押待开放。可通过紧急释放取回扣押物品。"},
+    ["AAJ-UI-281"]={"Blindfold fitted after recapture. Find the bed to sleep through confinement.","越狱再捕，已戴上眼罩。摸到床边睡觉即可跳过禁闭刑期。"},
+    ["AAJ-UI-282"]={"Confinement escape reported. NCPD has requested a five-star pursuit.","禁闭室越狱已被发现，NCPD 已请求五星追捕。"},
 }
 -- Remember recent rendered messages so the CET panel can refresh its last notice
 -- after a language change, including formatted values. History is bounded.

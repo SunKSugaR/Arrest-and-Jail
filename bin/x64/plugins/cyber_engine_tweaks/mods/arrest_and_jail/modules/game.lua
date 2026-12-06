@@ -4,7 +4,7 @@ local Adapter = {}
 Adapter.__index = Adapter
 local PREFIX = 'arrest_jail_v1_'
 local fields = {'remaining', 'releaseTime', 'stars', 'fine', 'paid', 'emergency', 'prisonMode',
-    'schema','profileId','facilityId','custodyPolicy','restraintPolicy','sentenceSeconds','sentenceHours','automatic','testFree','releaseArrived','transferStaged','breached'}
+    'schema','profileId','facilityId','custodyPolicy','restraintPolicy','sentenceSeconds','sentenceHours','automatic','testFree','releaseArrived','transferStaged','breached','blindfolded'}
 local Layout = require('modules/layout')
 
 local function round(n)
@@ -258,12 +258,12 @@ end
 
 function Adapter:stars() return tonumber(Game.GetPlayer():GetPreventionSystem():GetHeatStageAsInt()) end
 
-function Adapter:startEscapePursuit()
+function Adapter:startEscapePursuit(stars)
     local system = Game.GetPlayer():GetPreventionSystem()
     if not system:IsSystemEnabled() then return false end
     local request = NewObject('PreventionConsoleInstructionRequest')
     request.instruction = EPreventionSystemInstruction.Active
-    request.heatStage = EPreventionHeatStage.Heat_3
+    request.heatStage = stars==5 and EPreventionHeatStage.Heat_5 or EPreventionHeatStage.Heat_3
     system:QueueRequest(request)
     return true
 end

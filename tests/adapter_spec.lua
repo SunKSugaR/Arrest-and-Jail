@@ -33,6 +33,8 @@ for _,key in ipairs(RESTRICTION_FACT_KEYS) do
 end
 local read=a:readState()
 eq(read.phase,1); eq(read.remaining,120); eq(read.jail.x,-1234.567); eq(read.jail.yaw,-95.7)
+state.blindfolded=1;a:writeState(state);eq(a:readState().blindfolded,1)
+facts.arrest_jail_v1_blindfolded=nil;eq(a:readState().blindfolded,0)
 state.releaseArrived=1;a:writeState(state);eq(a:readState().releaseArrived,1)
 state.releaseArrived=nil;a:writeState(state);eq(a:readState().releaseArrived,0)
 a:writeRemaining(27); eq(a:readState().remaining,27)

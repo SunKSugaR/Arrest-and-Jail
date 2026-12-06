@@ -1,6 +1,6 @@
 # Roadmap
 
-This is planned development, not features included in 0.10.0-preview.3. Current gameplay is in the [README](../README.md). Enable new workflows only after their facilities, recovery, and actual behaviour are validated.
+This roadmap tracks the next steps after 0.10.0-preview.4. Current gameplay is in the [README](../README.md). Enable new workflows only after their facilities, recovery, and actual behaviour are validated.
 
 ## Release priorities
 
@@ -28,14 +28,10 @@ Profiles retain stable IDs and configurable wanted ranges, facilities, fines, cu
 
 The ordinary-to-confinement path is available in the local preview. Verify the scanner action, corridor crossing, restored pursuit and both batches of stored property in game before a public release.
 
-The next tier would promote confinement escapees to the special facility. A five-star pursuit is proposed. Its penalties and the highest-category policy remain undecided.
-
-Keep confinement escape gated on a working special facility, custody recovery and usable restraints.
+Confinement escape now requests five stars and retains a special escape case after heat loss. Connect that case to the space laboratory once admission, safe return and property recovery work. Preserve the ledger across the transfer and prevent lower-tier bookings while the case is open.
 
 ## Blindfold and limited perception
 
-Planned recapture restraints would prevent self-removal, scanning, and quickhacks while allowing limited-range outline perception. Investigate rendering, occlusion, performance, and readability; neither a black screen nor the vanilla scanner automatically meets the design.
-
-Keep beds/doors identifiable and allow movement, sleep, waking, and normal release. Apply only after recapture; provide a usable view if initialization fails. Track AAJ equipment/effects and restore on release, emergency recovery, rollback, and save changes without clearing other mods' effects.
+The preview applies the blindfold on recapture after ordinary escape. Check the first-person shade, three-metre bed/door outlines, occlusion and prompt readability in game. Test sleep, waking, release, emergency recovery and save changes with both handcuffs and combat restrictions disabled. Third-person wearable art is future work.
 
 No release date is promised for these items.

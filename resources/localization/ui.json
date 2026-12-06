@@ -1303,5 +1303,20 @@
     "key": "AAJ-UI-279",
     "en-us": "Escape reported. NCPD has been alerted.",
     "zh-cn": "越狱已被发现，NCPD 已接警。"
+  },
+  {
+    "key": "AAJ-UI-280",
+    "en-us": "Wanted for escape from confinement. Space custody is pending. Emergency release can recover your stored property.",
+    "zh-cn": "禁闭越狱记录在案，太空关押待开放。可通过紧急释放取回扣押物品。"
+  },
+  {
+    "key": "AAJ-UI-281",
+    "en-us": "Blindfold fitted after recapture. Find the bed to sleep through confinement.",
+    "zh-cn": "越狱再捕，已戴上眼罩。摸到床边睡觉即可跳过禁闭刑期。"
+  },
+  {
+    "key": "AAJ-UI-282",
+    "en-us": "Confinement escape reported. NCPD has requested a five-star pursuit.",
+    "zh-cn": "禁闭室越狱已被发现，NCPD 已请求五星追捕。"
   }
 ]

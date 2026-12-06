@@ -91,7 +91,7 @@ registerForEvent('onInit',function()
     else
         print('[Arrest and Jail] Native localization not loaded; restart the game to load the text archive. Game-language fallback active.')
     end
-    print('[Arrest and Jail] v0.10.0-preview.3 loaded. Handcuff inventory, manual wear and reusable key controls.')
+    print('[Arrest and Jail] v0.10.0-preview.4 loaded. Handcuff inventory, manual wear and reusable key controls.')
 end)
 
 registerForEvent('onOverlayOpen',function() overlay=true end)
@@ -163,14 +163,14 @@ registerForEvent('onDraw',function()
     safe(function()
         local player=Game.GetPlayer()
         if not player or not player:IsAttached() then return end
-        local expanded=ImGui.Begin('Arrest and Jail | 0.10.0-preview.3')
+        local expanded=ImGui.Begin('Arrest and Jail | 0.10.0-preview.4')
         safe(function()
             if not expanded then return end
             local state=api:readState()
             ImGui.TextWrapped(L(api.message))
             if state.phase==3 then ImGui.Text(L("AAJ-UI-000"))
             elseif state.phase~=0 then ImGui.Text(L("AAJ-UI-001",state.remaining,state.paid))
-            elseif (state.escapeCase or 0)>0 then ImGui.TextWrapped(L("AAJ-UI-278")) end
+            elseif (state.escapeCase or 0)>0 then ImGui.TextWrapped(state.escapeCase>=3 and L("AAJ-UI-280") or L("AAJ-UI-278")) end
             ImGui.Text(L("AAJ-UI-002",api:debt()))
             if ImGui.Button(L("AAJ-UI-023")) then core:surrender() end
             if ImGui.Button(L("AAJ-UI-022")) then core:payDebt() end

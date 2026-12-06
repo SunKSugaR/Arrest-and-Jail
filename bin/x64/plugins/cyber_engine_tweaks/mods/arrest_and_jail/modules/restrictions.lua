@@ -3,7 +3,7 @@ local L = require('modules/localization')
 local Restrictions={}
 local HandcuffItem=require('modules/handcuff_item')
 Restrictions.__index=Restrictions
-Restrictions.effects={'NoCombat','NoWeapons','NoCyberware','NoGrenadeOrGadget'}
+Restrictions.effects={'NoCombat','NoWeapons','NoCyberware','NoGrenadeOrGadget','NoScanning'}
 
 function Restrictions.registerRecords()
     local ok,err=pcall(function()
@@ -16,6 +16,14 @@ function Restrictions.registerRecords()
                 assert(TweakDB:CloneRecord(target,source),'Cannot create '..target)
             end
             assert(TweakDB:GetRecord(target),'Missing cloned restriction: '..target)
+            if name~='NoScanning' then
+                local tags={}
+                for _,tag in ipairs(assert(TweakDB:GetFlat(source..'.gameplayTags'))) do
+                    local value=type(tag)=='string' and tag or tag.value
+                    if value~='NoQuickHacks' then tags[#tags+1]=tag end
+                end
+                assert(TweakDB:SetFlat(target..'.gameplayTags',tags),'Cannot configure '..target)
+            end
             -- Rebuild from sentence facts after load. Never persist a transient
             -- restriction whose provider could be missing on the next session.
             assert(TweakDB:SetFlat(target..'.savable',false),'Cannot make restriction transient: '..target)
@@ -62,7 +70,8 @@ function Restrictions:sync(state)
     local handcuffs=serving and not unlocked and state.schema==2 and state.restraintPolicy==1 and self.config.severeHandcuffsEnabled==true
     local combat=serving and (self.config.prisonCombatRestriction==true or handcuffs)
     local police=serving and self.config.prisonPoliceSuppression==true
-    if self.api.loading or not player or (not combat and not police and not manual) then
+    local blindfold=serving and state.facilityId==2 and state.blindfolded==1
+    if self.api.loading or not player or (not combat and not police and not manual and not blindfold) then
         bridge:Reset(player);self.error=nil;return true
     end
     -- Native scope also verifies save facts, player identity and distance. Menu
@@ -75,7 +84,7 @@ function Restrictions:sync(state)
     if bridge:ConsumeKeyNotice() then self.api:notify(L("AAJ-UI-189")) end
     local trace=bridge.PreviewTrace and bridge:PreviewTrace() or ''
     if trace~='' then print('[Arrest and Jail] Preview: '..trace) end
-    if (combat or manual) and not Restrictions.recordsReady then
+    if (combat or manual or blindfold) and not Restrictions.recordsReady then
         self.error=L("AAJ-UI-190")..tostring(Restrictions.recordError)
     elseif (handcuffs or manual) and not HandcuffItem.ready then
         self.error=L("AAJ-UI-191")..tostring(HandcuffItem.error)

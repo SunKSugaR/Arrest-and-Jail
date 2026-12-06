@@ -18,6 +18,7 @@ function Diagnostics.collect(api)
         local prison=api.prison
         local state=api:readState()
         report.escapeDoor={phase=state.phase,remaining=state.remaining,facility=state.facilityId,
+            blindfolded=api:fact('blindfolded'), escapeCase=api:fact('escapeCase'),
             confinementCompleted=api:fact('confinementCompleted'),offer=api:fact('escapeHack'),
             severeEnabled=api.config.severeArrestEnabled,ready=prison and prison.ready or false}
         if prison and prison.bridge and prison.doorID then

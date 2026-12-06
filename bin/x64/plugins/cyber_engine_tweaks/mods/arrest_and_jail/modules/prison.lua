@@ -316,11 +316,12 @@ function Prison:update(dt, state)
         self.reason='ready'
         self.lockTimer = (self.lockTimer or 0) + dt
         local serving=state.phase==1 and (state.remaining or 0)>0
-        local hack=serving and state.profileId==1 and facilityId==1 and fixedWorld
-            and state.breached~=1 and self.api.config and self.api.config.severeArrestEnabled
+        local eligible=serving and fixedWorld and state.breached~=1 and state.blindfolded~=1
+        local hack=eligible and ((state.profileId==2 and facilityId==2) or (state.profileId==1 and facilityId==1
+            and self.api.config and self.api.config.severeArrestEnabled
             and self.api:fact('confinementCompleted')==1
             and Profiles.forPursuit(self.api.config,3,1)
-            and self.worldBridge:Registered(2) and self:configured(2) or false
+            and self.worldBridge:Registered(2) and self:configured(2))) or false
         local locked = serving and state.breached~=1
             or self.api.booking == true
         local confirmed = self.bridge:IsLocked(self.doorID) == locked

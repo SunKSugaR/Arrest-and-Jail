@@ -265,6 +265,14 @@ assert(worldBodies[1].attached and worldBodies[2].attached,'Switching cannot del
 local fixedSnapshot=p.world.origins[2];local beforeReload=created
 p:reset();assert(p:update(2,{phase=1,remaining=100,prisonMode=1,facilityId=2,roomOrigin=fixedSnapshot}))
 assert(created==beforeReload and p.fixedWorld)
+local confinement={phase=1,remaining=100,prisonMode=1,facilityId=2,profileId=2,roomOrigin=fixedSnapshot}
+api.completed=0
+assert(p:update(1,confinement) and bridge.request and bridge.hack)
+confinement.blindfolded=1
+assert(p:update(1,confinement) and bridge.request and not bridge.hack)
+p:reset();assert(p:update(2,confinement) and not bridge.hack)
+confinement.remaining=0
+assert(p:update(1,confinement) and not bridge.request and not bridge.hack)
 -- Pre-migration saves retain old serving position and keep their floor after
 -- release until the player leaves. New bookings use the fixed facility.
 local legacySnapshot=point(1200,40,10,30)

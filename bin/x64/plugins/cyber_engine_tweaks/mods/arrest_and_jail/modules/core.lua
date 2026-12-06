@@ -108,7 +108,8 @@ function Core:cancelArrest()
 end
 
 function Core:directJail(stars)
-    if (self.api:readState().escapeCase or 0)>0 then return self:message(L("AAJ-UI-278")) end
+    local case=self.api:readState().escapeCase or 0
+    if case>0 then return self:message(case>=3 and L("AAJ-UI-280") or L("AAJ-UI-278")) end
     if self.api.prison and self.api.prison.visitPending then return self:message(L("AAJ-UI-028")) end
     stars=stars or 1
     local policy,problem=Profiles.resolve(self.config,stars,true)
@@ -273,6 +274,7 @@ function Core:finishBooking(p)
         jail = p.jail, release = p.release,
         schema=policy.schema, profileId=policy.profileId, facilityId=policy.facilityId,
         custodyPolicy=policy.custodyPolicy, restraintPolicy=policy.restraintPolicy, escapeCase=0,
+        blindfolded=(escapeCase==1 or escapeCase==2) and policy.facilityId==2 and 1 or 0,
     }
     if p.prison then
         state.prisonMode = 1
@@ -298,8 +300,9 @@ function Core:finishBooking(p)
     end
     self.pending, self.fraction, self.readyNotified = nil, 0, false
     if p.testFree then return self:message(L("AAJ-UI-071")) end
-    self:message((L("AAJ-UI-072"))
-        :format(p.stars, fine, paid, fine-paid))
+    local notice=L("AAJ-UI-072",p.stars,fine,paid,fine-paid)
+    if state.blindfolded==1 then notice=notice..' '..L("AAJ-UI-281") end
+    self:message(notice)
 end
 
 function Core:update(dt)
@@ -401,11 +404,12 @@ function Core:update(dt)
         return
     end
     self.releaseAttempted = false
-    if state.phase==0 and state.escapeCase==2 then
-        if self.api:stars()>=3 then self.api:setFact('escapeCase',1)
+    if state.phase==0 and (state.escapeCase==2 or state.escapeCase==4) then
+        local target=state.escapeCase==4 and 5 or 3
+        if self.api:stars()>=target then self.api:setFact('escapeCase',state.escapeCase-1)
         else
             self.heatRetry=math.max(0,(self.heatRetry or 0)-dt)
-            if self.heatRetry==0 and self.api:startEscapePursuit() then self.heatRetry=2 end
+            if self.heatRetry==0 and self.api:startEscapePursuit(target) then self.heatRetry=2 end
         end
         return
     end
@@ -421,16 +425,17 @@ function Core:update(dt)
         state.remaining = math.max(0, state.remaining-elapsed)
         self.api:writeRemaining(state.remaining)
     end
-    if state.profileId==1 and state.facilityId==1 and state.remaining>0 and self.api.prison then
+    local escapable=state.profileId==state.facilityId and (state.facilityId==1 or state.facilityId==2)
+    if escapable and state.prisonMode==1 and state.blindfolded~=1 and state.remaining>0 and self.api.prison then
         local position=self.api:position()
         local previous=self.escapePosition
         self.escapePosition=position
         if state.breached==1 and previous and self.api.prison:isDoorOpen()
-            and Layout.crossedExit(state.roomOrigin,previous,position) then
-            self.api:setFact('escapeCase',2) -- ordinary escape, initial pursuit pending
+            and Layout.crossedExit(state.roomOrigin,previous,position,state.facilityId) then
+            self.api:setFact('escapeCase',state.facilityId==2 and 4 or 2)
             self.api:clearState()
             self:reset()
-            return self:message(L("AAJ-UI-279"))
+            return self:message(state.facilityId==2 and L("AAJ-UI-282") or L("AAJ-UI-279"))
         end
     else self.escapePosition=nil end
     -- Soft confinement; never disable player controls or give persistent invulnerability.
