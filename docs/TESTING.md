@@ -1,0 +1,77 @@
+# Testing and verification limits
+
+Current version: **0.9.17**. This is a regression guide for future changes and bug reproduction.
+
+## Gameplay test record
+
+On 2026-12-06, the developer reported that the implemented gameplay has passed in-game testing, including arrest/jail, property return, cuffs and menu previews, vendors and keys, dropped-key pickup, clothing/cyberware restrictions, and ripperdoc removal. The developer performs the project's in-game testing.
+
+Known current annex issues are NPC wall clipping and visual inconsistencies from mixed assets. These remain release limitations rather than unfinished acceptance labels for every feature.
+
+For future sessions, record game/dependency versions, installation method, related mods, character/save, steps, expected/actual result, and diagnostics. Compilation, resource validation, and deployment are separate from the developer's gameplay test record.
+
+## Offline checks
+
+```powershell
+python tools/test.py
+python -m unittest discover -s tests -p test_deploy.py
+python -m unittest discover -s tests -p test_cell_navigation.py
+```
+
+Lua tests check syntax and mocked contracts. Deployment tests must use temporary fake game directories, covering backup, rollback, hardlinks, hot deployment, local edits, and personal data. Navigation tests check geometry/contracts, not live NPC behaviour.
+
+For changed scripts/resources, use [Development](DEVELOPMENT.md). Keep reports tied to source/archive hashes. `python tools/deploy.py --dry-run` is read-only live inspection; rejection while AAJ is Vortex-managed is expected.
+
+## Installation and facilities
+
+- One AAJ version installed; CET reports 0.9.17 and no AAJ script errors. Personal data and other mods preserved.
+- Visit/test both cells from nearby and a distant district. Check floor, furniture, lighting, parking, and doorway clearance.
+- Both wall-query counts reach 5 before entry. Timeout returns to origin without fine or property loss.
+- Observe actual police paths along walls/doorways, distinguishing movement, animation displacement, and spawning inside. Record unit type and `fixedWorld`/`wallNPC`/`wallPlayer`.
+- Switching after leaving the current devices creates no competing beds or missing floor. Old-location sentences finish before safe migration.
+
+## Arrests and sentences
+
+- One-/two-star surrender works with a visible valid officer; obstructed, out-of-range, dead, unconscious, and non-police targets are rejected.
+- Three-/four-star admission requires confinement enabled and ready. Missing facilities do not charge or downgrade. Five stars remain vanilla.
+- Test real knockdowns, vehicle impacts, late-arriving officers, and multiple officers. Wait for safe recovery; distinguish stagger, crouch, falling, and death.
+- Optional warning/melee behaviour works for tested unit types; acceptance stops participating officers attacking without changing unrelated NPCs.
+- Charge only after admission. Test full/insufficient balance, debt, partial repayment, and no automatic future collection.
+- Menus/loading/scenes block or pause appropriate actions without replaying keys. Settings affect the next sentence.
+- Complete naturally and through sleep; approach both bed sides, repeat, test male/female V, wake-up landing, and walk-out release. No double time advancement.
+- Abort sleep without settling time; emergency-release after control returns, preserving paid fines/debt and completing property return.
+- Save/load during confinement/release, then load a pre-arrest save and another character without leaking state.
+
+## Property and restrictions
+
+- Ordinary storage on/off and mandatory confinement storage follow policy. Quest items, installed cyberware, and equipped non-weapons stay protected.
+- Compare original upgraded/iconic/modded items, attachments, effective stats, stacks, grenades/healing items, equipment, and quick slots before/after.
+- Save/load during store/held/return/equip stages. Missing containers preserve pending return, and retry does not duplicate.
+- Normal/emergency release and disabling storage retain return obligations. Never clear a ledger/container to resolve a mismatch.
+- Combat restriction and police suppression work independently, preserving movement, camera, scanning, sleep/door interactions, and other mods' effects.
+- Release, leaving the area, disabling options, free-save loading, and CET interruption leave no stale AAJ effects; later crimes can trigger pursuit.
+
+## Handcuffs and release interface
+
+- Acquire/equip through inventory, CET, and EquipmentEx; one visible set, synchronized wardrobe state.
+- No-key unlock rejected; test success, failed unlock/key drop, pickup, retry, and failed wardrobe-removal restoration.
+- Confirm general/junk vendor types, existing-save restocks, and €$250 price.
+- Admission confiscates keys without a return-ledger entry. Unlocking does not release or immediately reapply sentence cuffs.
+- Ripperdoc removal charges €$500 correctly; test insufficient funds/cancellation, retained cuffs, and allowed cyberware installation/removal.
+- Check weapons, arm cyberware, Sandevistan, Berserk, optical camo, Blood Pump, and Kerenzikov. Existing effects can end; unrelated restrictions survive cleanup.
+- Lock vanilla torso/outfits, EquipmentEx upper-body layers/custom slots, including equipment from stash/wardrobe storage. Permitted lower-body/head/accessory slots work.
+- Load a differently clothed save after EquipmentEx restores it; no old torso snapshot or lost clothing.
+- Check live/preview poses, icons, hidden preview weapons, walking/running/turning/crouching, male/female V, bodies, thick clothing, and clipping.
+- Sleep suspends/restores pose; manual wear saves correctly; release clears sentence restraints. Emergency cuff removal recovers without ending the sentence.
+
+## Localization and optional dependencies
+
+- Compile with/without EquipmentEx and with/without Mod Settings. Without EquipmentEx, inventory wear/unlock and AAJ's own cuff slot remain available.
+- Switch game text language between English and Chinese. Check CET, Mod Settings, Native Settings UI, notices, bed actions, inventory/wardrobe hints, descriptions, and ripperdoc dialog. Other supported languages use English.
+- Keep formatted values and localization placeholders intact. Missing engine text uses the game text-language setting for Chinese/English recovery controls. Named-key regression tests model ArchiveXL's FNV aliases rather than looking up a string-keyed dictionary directly.
+- The CET panel shows player actions and concise status; raw slot dumps, resource/vendor counts, and internal diagnostic panels stay out of the release menu. Support exports remain available.
+
+## Removal and reporting
+
+- End sleep, release, remove cuffs, return all property, and save outside before uninstalling.
+- Preserve affected saves, diagnostic exports, relevant CET/redscript/ArchiveXL logs, and deployment receipts/backups for failures. Avoid posting private data publicly.

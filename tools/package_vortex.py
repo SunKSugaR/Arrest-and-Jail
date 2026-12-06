@@ -7,9 +7,10 @@ from release import SOURCE_PACKAGE, RUNTIME_PACKAGE
 source = SOURCE_PACKAGE
 target = RUNTIME_PACKAGE
 with ZipFile(source) as src, ZipFile(target,'w',compression=ZIP_DEFLATED) as out:
-    for name in src.namelist():
+    for entry in src.infolist():
+        name = entry.filename
         if name.startswith(('bin/','archive/','r6/scripts/ArrestAndJail/')):
-            out.writestr(name,src.read(name))
+            out.writestr(entry,src.read(entry))
 with ZipFile(target) as out:
     assert out.testzip() is None
     expected = {p.relative_to(ROOT).as_posix() for p in

@@ -8,8 +8,8 @@ from release import SOURCE_PACKAGE
 target = SOURCE_PACKAGE
 target.parent.mkdir(exist_ok=True)
 scripts = sorted((ROOT/'r6/scripts/ArrestAndJail').rglob('*.reds'))
-files = list(MOD.rglob('*.lua')) + scripts + [ROOT/'docs/RELEASE-0.9.0.md', ROOT/'docs/RESTRAINT-RESOURCE-PROBE.md', ROOT/'docs/RELEASE-0.8.1.md', ROOT/'docs/RELEASE-0.8.0.md', ROOT/'docs/RELEASE-0.7.0.md', ROOT/'docs/RELEASE-0.6.0.md', ROOT/'docs/PREVIEW-HISTORY-0.6.md', ROOT/'docs/DEVICE-READINESS-preview.17.md', ROOT/'docs/CELL-COLLISION-preview.16.md', ROOT/'docs/RESTRICTIONS-FIX-preview.15.md', ROOT/'docs/PRISON-RESTRICTIONS-preview.14.md', ROOT/'docs/CUSTODY-CONSUMABLES-preview.13.md', ROOT/'docs/KEYBINDINGS-preview.12.md', ROOT/'docs/CUSTODY-STATS-preview.11.md', ROOT/'docs/CUSTODY-BATCH-preview.10.md', ROOT/'docs/CUSTODY-FIX-preview.9.md', ROOT/'docs/CUSTODY-FIX-preview.8.md', ROOT/'docs/CUSTODY-preview.7.md', ROOT/'docs/HANDOFF.md', ROOT/'docs/ROADMAP.md', ROOT/'docs/RELIABILITY-preview.6.md', ROOT/'docs/WARNING-AND-ACCEPTANCE-preview.5.md', ROOT/'docs/RUNTIME-FIX-preview.4.md', ROOT/'docs/KNOCKDOWN-FIX-0.6.md', ROOT/'docs/POLICE-AI-0.6.md', ROOT/'docs/KNOCKDOWN-0.6.md', ROOT/'archive/pc/mod/arrest_and_jail_native_lab.archive.xl',
-    ROOT / 'README.md', ROOT/'docs/PRISON-NATIVE-0.5.md', ROOT / 'docs/TECHNICAL-MEMO.md', ROOT / 'docs/ACCEPTANCE.md', ROOT / 'docs/CELL-INTEGRATION.md', ROOT / 'docs/UI-AND-CUSTODY.md', ROOT/'docs/NATIVE-INTERACTIONS.md', ROOT/'docs/NATIVE-LAB.md', ROOT/'docs/CRASH-2026-12-03.md', ROOT/'docs/SLEEP-ALIGNMENT.md']
+documents = [ROOT/'README.md', *sorted((ROOT/'docs').glob('*.md')), *sorted((ROOT/'docs').glob('*.txt'))]
+files = list(MOD.rglob('*.lua')) + scripts + documents + [ROOT/'archive/pc/mod/arrest_and_jail_native_lab.archive.xl']
 resource = ROOT / 'build/game/packed/archive.archive'
 if not resource.is_file():
     raise SystemExit('Build and validate the game assets first: python tools/build_cell_game.py')
@@ -42,7 +42,6 @@ record_report = json.loads((ROOT/'build/handcuffs/record-validation.json').read_
 assert record_report['status'] == 'passed'
 for name, digest in record_report['sources'].items():
     assert hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == digest, name
-files.extend([ROOT/'docs/RELEASE-0.9.1.md', ROOT/'docs/RELEASE-0.9.2.md', ROOT/'docs/RELEASE-0.9.3.md', ROOT/'docs/RELEASE-0.9.4.md', ROOT/'docs/RELEASE-0.9.5.md', ROOT/'docs/RELEASE-0.9.6.md', ROOT/'docs/RELEASE-0.9.7.md', ROOT/'docs/RELEASE-0.9.8.md', ROOT/'docs/RELEASE-0.9.9.md', ROOT/'docs/RELEASE-0.9.10.md', ROOT/'docs/RELEASE-0.9.11.md', ROOT/'docs/RELEASE-0.9.12.md', ROOT/'docs/RELEASE-0.9.13.md', ROOT/'docs/RELEASE-0.9.14.md', ROOT/'docs/RELEASE-0.9.15.md'])
 with ZipFile(target, 'w', compression=ZIP_DEFLATED) as archive:
     for file in sorted(files):
         entry = ZipInfo(file.relative_to(ROOT).as_posix(), (2026, 12, 3, 0, 0, 0))

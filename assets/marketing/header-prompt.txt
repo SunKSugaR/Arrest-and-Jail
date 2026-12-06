@@ -1,0 +1,16 @@
+Arrest and Jail promotional header
+Generated with DragonAPI image-generation tool using gpt-image-2, high quality, 16:9.
+Final header: arrest-and-jail-header-1600x800.png (2:1 crop).
+Original: arrest-and-jail-header-original.png.
+Concept art for promotion; not an in-game screenshot.
+
+Use case: ads-marketing.
+Asset type: premium ultrawide Nexus Mods page header for a Cyberpunk 2077 mod.
+Primary request: create a striking, polished cyberpunk promotional banner for the mod "Arrest and Jail". Original conceptual cover art, not a literal game screenshot.
+Composition: ultrawide 21:9 horizontal image. Strong, uncluttered asymmetrical layout: large exceptionally legible title occupies the left half; cinematic arrest-and-prison imagery occupies the right half. Keep all essential text and subjects well inside an 8% safe margin so the banner can be lightly cropped. Readable at small web sizes.
+Text, verbatim: "ARREST AND JAIL" as the dominant title, arranged on two or three lines with a small AND. A much smaller secondary line reads "CYBERPUNK 2077 MOD". Optional small "NCPD" marking on background equipment only. No other text, no release version, no watermark, no official-game logo.
+Typography: custom-looking bold condensed oblique industrial display lettering, acid-yellow title, restrained stencil cuts and precise digital glitch offsets, professional hierarchy and careful spacing. The words must be correctly spelled, fully visible, and cleanly readable.
+Scene: atmospheric futuristic Night City police detention intake. A highly detailed pair of solid steel hinged handcuffs lies diagonally on a dark worn booking counter in the right foreground, clearly recognizable as handcuffs, with believable hinges, keyholes and metal reflections. Behind them, a barred cell doorway and an indistinct armored police silhouette dissolve into cyan neon haze and rain-streaked glass. The cell and the cuffs should communicate arrest and jail immediately.
+Style/medium: sophisticated cinematic game key art fused with sharp cyberpunk editorial graphic design, realistic physical materials, rich shadows, selective fine grain and subtle halftone texture. Confident and gritty, not cartoonish. Preserve quiet dark negative space behind the title.
+Palette and lighting: deep near-black charcoal and petrol blue, luminous electric cyan police lighting, acid-yellow graphic accents, very restrained red emergency rim light. High contrast without blowing out details. Thin technical lines and small geometric hazard accents can unify the composition, but avoid decorative clutter.
+Avoid: mock browser frames, webpage mockups, collages, multiple banner panels, excessive illegible microtext, extra slogans, official endorsement claims, gore, sexual imagery, fetish presentation, fantasy medieval shackles, flat generic gradient backgrounds.

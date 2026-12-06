@@ -1,144 +1,41 @@
-# AAJ 后续开发计划
+# Roadmap
 
-2026-12-05：**0.9.1 候选实机失败，继续修复中**。失败候选备份 `backups/deploy-20261205-145302-882941`；修订已于 15:24 自动安装，30 个文件核验通过，新备份 `backups/deploy-20261205-152433-862962`，等待用户自行启动复测。FloatVariable 修正使双臂到达背后，但用户截图显示手掌变形／长刺且铐环不可辨认。实机 A/B：只开动画、隐藏铐环仍复现长刺；关动画恢复正常。单独显示铐环并移出袖口能看到完整环，绕局部 Y 轴 90° 后能环绕腕部；原 Pitch 轴错误。当前修订按名称把 NPC 压缩动画的关节索引重排到男女玩家骨架，使用私有片段名，并补全玩家特有骨骼参考变换；实际 CR2W 解码后的手指／双臂采样通过，仍需重启实测。临时 aajPose、动画输入和铐环已清理，角色恢复正常。连接件、衣物遮挡、移动／睡眠／释放仍未验收，不能宣称已修好。
+This is planned development, not features included in 0.9.17. Current gameplay is in the [README](../README.md). Enable new workflows only after their facilities, recovery, and actual behaviour are validated.
 
-2026-12-05：用户亲自穿墙勘察原版监狱内部后，认为场景不完整、暂无可直接复用内容；继续采用原版监狱外围的 AAJ 自建固定牢区。该观察不证明官方未来更新计划，也不代表所有任务阶段已排查。用户随后选择下一阶段为**重刑约束，先手铐**：先查原版模型与动作，验证第一／第三人称、移动及睡眠兼容，再接通收押、读档与释放解除；拘束衣后续再做。0.8.1 完整收押／释放流程及警方绕墙仍未收到单独实机确认，不能因“准备下一步”写成全部验收通过。
+## Release priorities
 
-2026-12-05：**0.8.1 固定场景初始化修复**。实机确认普通牢房近距离 NPCBlocker／PlayerBlocker 均 5/5，而实体查询仍为空；远处两项均 0/5。改用世界节点坐标定位，并在原版路面的外部落点等待场景碰撞，再进牢房；超时／取消返回原位，扣款和财物流程仍需到达与锁门回执。参观使用相同加载顺序。旧刑期动态房体保持兼容。详见 [修复说明](RELEASE-0.8.1.md)。完整发布检查已通过，0.8.1 已自动部署，27 个运行文件核验通过，备份 `backups/deploy-20261205-121851-783019`；实机仍需验证修复后的完整流程。
+- Maintain the [regression suite](TESTING.md) for vendors, keys, clothing/cyberware restrictions, ripperdoc removal, language switching, and save isolation.
+- Fix NPC wall clipping and improve asset consistency in the custom annex; investigate future integration with the vanilla prison. Query hits and obstacle handles alone do not establish NPC movement correctness.
+- Expand property-fidelity and failure recovery across saves, items, and equipment mods.
+- Expand the game/dependency compatibility matrix and maintain the shared Chinese/English localization catalog.
+- Broaden cuff testing across male/female V, bodies, thick clothing, movement, sleep, and previews.
 
-2026-12-05 用户授权迁移到固定场景，并选择由开发侧围绕原版监狱选址。当前候选 **0.8.0** 将两处房体移到圣多明戈原版监狱外侧，使用 ArchiveXL 世界区块与独立简化／复杂环境碰撞，新增五段墙玩家／NPC 通道实际探测。定位到旧 World Static 查询缺少 NPCBlocker 的配置差异，尚不宣称全部警方穿墙已解决。床门仍按当前设施动态管理，旧刑期及旧位置保留兼容。详见 [0.8.0 说明](RELEASE-0.8.0.md)。0.8.0 已自动部署，备份 `backups/deploy-20261205-110331-082635`；随后发现永久未初始化，当前由 0.8.1 修复。
+## Police behaviour
 
-2026-12-05 用户反馈 0.7.0“目前测试可以”，但重刑牢房仍有警察穿模。仅记录本轮整体试用可用，不扩大为所有存读档或警方类型已验收。现场 arrest-debug.json 的重刑就绪快照显示 navigationReady=true、navigationObstacles=60；这只能证明登记了障碍句柄，无法证明 NPC 实际避让，也无法据此区分连续穿墙、动画位移或直接生成入内。警察穿墙问题重新列为未解决。现场副本保存在 `backups/0.7.0-severe-police-clipping/`。用户询问固定场景加载；当前是 Codeware DynamicEntitySystem 动态创建房体／床／门，ArchiveXL streaming blocks/sectors 是可选迁移方向，尚未实施。固定加载本身不自动解决导航和警方生成问题。
+Validate warning/melee control per actual patrol, tactical, MaxTac, robot, and drone records/abilities. Distinguish pursuit support from arrest authority. A generic police flag is not complete coverage; avoid global civilian/gang changes.
 
-2026-12-05 用户选定下一步为“先做重刑禁闭室与收押流程”，手铐／拘束衣后续再做。当前已部署 **0.7.0** 已接入 4×3.6 米床式禁闭室、独立设施位置、三至四星档案、财物暂管及普通／紧急释放。重刑收押开关初始关闭，先放置并免费测试后开启；五星保持未开放。因原生睡眠锚点唯一，本阶段按所选／在押档案切换一处活动设施，等待旧床销毁后再创建，禁止在玩家近旁切换。详见 [0.7.0 说明](RELEASE-0.7.0.md)。2026-12-05 已通过自动流程构建并部署，25 个运行文件哈希核对通过；81 项核心、14 项警方及其他 Lua 回归、6 项几何检查、12 项部署测试、睡眠空间采样、REDscript 双配置与 30 个相关脚本隔离编译通过。新设施与三至四星收押仍待实机确认。
+Preserve wanted snapshots, stop participating officers attacking after acceptance, and separate acceptance from safe transfer. Test vehicle impacts, late-arriving officers, obstructions, multiple officers, death, and restricted scenes.
 
-## 0.6.0 发布基线
+## Facilities and restraints
 
-上一正式版基线为 **0.6.0**。已包含财物暂管、Mod Settings 按键、服刑禁战／警方暂停、牢房碰撞与导航，以及旧牢房设备初始化恢复。用户于 2026-12-05 确认转为正式版；后续继续推进分级收押设施、约束装备及越狱等功能。见 [正式版说明](RELEASE-0.6.0.md)。
+Investigate a five-star special-offender facility based on the Arasaka ending's space-laboratory room, including streaming/quest dependencies, without starting or advancing that ending. Keep five-star arrest unavailable until admission and return both work.
 
-## 预览阶段记录
+Explore prison clothing and straitjackets. Verify visible equipment, animation, and actual restrictions separately. Protect player equipment and explicitly track borrowed prison items.
 
-以下状态按各版本当时的进度保留，当前发布状态以上文为准。
+Profiles retain stable IDs and configurable wanted ranges, facilities, fines, custody/restraint policy, and release rules. Snapshot before wanted clearance, reject missing facilities without downgrade, and preserve existing sentences across settings changes.
 
-2026-12-05 **preview.17**：优先修复旧位置牢房设备未就绪，主动触发原版设备初始化并等待真实回执；用户已确认旧牢房恢复问题复测通过；桌面碰撞及 NPC 绕墙尚未单独确认。
+## Escape and recapture
 
-2026-12-05 **preview.16**：推进 NPC 穿墙检查，新增沿墙的原生导航障碍，补齐床边桌面物理碰撞。详见 [碰撞与寻路修复](CELL-COLLISION-preview.16.md)，实机效果待复测。
+Planned door hacking should create an opportunity without the sentence immediately relocking the door. Commit escape only when an unreleased prisoner crosses the facility boundary, not on hacking alone. Exclude normal release, emergency recovery, rollback, and scene transitions.
 
-2026-12-05：用户确认 **preview.15 禁战／挥拳问题复测通过**；警方追捕暂停及其他能力／恢复路径尚未逐项验收。
+Recapture promotes one category: ordinary to confinement, confinement to special. Use the saved category, not one extra star. Suggested pursuit targets are at least three stars after ordinary escape and five after confinement escape; exact penalties/highest-category policy remain undecided. Persist the case after HUD stars disappear; prevent repeated crossings/loads from promoting twice.
 
-**0.6.0-preview.15**：先修复 preview.14 服刑限制未启用。用户实测仍可挥拳，现场日志确认禁战效果和警方锁均未挂上；原因是范围检查读取错误的存档坐标字段。改用实际 cell_* 字段并新增契约回归，等待实机复测。见 [修复说明](RESTRICTIONS-FIX-preview.15.md)。
+Escape does not return property. Recapture reuses the ledger, storing only newly eligible possessions without duplication. Remove prison police suppression outside so pursuit can resume. Enable escape only once higher-tier facilities, custody recovery, and restraints are usable.
 
-**0.6.0-preview.14**：用户选定并实现服刑禁战与警方追捕控制。两个独立、默认关闭的试验开关；限制保留扫描、移动、睡觉及原版开门，正常／紧急释放先解除限制再归还装备；自有来源和超时清理避免永久残留。详见 [实现与复测](PRISON-RESTRICTIONS-preview.14.md)。仍需实机验证状态效果、义体覆盖与警方恢复；未接入新分级设施、约束外观或正式越狱。
+## Blindfold and limited perception
 
-当前已部署 **0.6.0-preview.13**：把已绑定快捷槽的普通手雷、吸入式／注射式回血药纳入财物收存，并记录、解除和恢复原快捷槽；归还期间防止原版“只留最高品质”清理吞掉原物。保留 preview.12 的 Mod Settings 按键修改。见 [消耗品收存与复测](CUSTODY-CONSUMABLES-preview.13.md)。新行为待实机验收。
+Planned recapture restraints would prevent self-removal, scanning, and quickhacks while allowing limited-range outline perception. Investigate rendering, occlusion, performance, and readability; neither a black screen nor the vanilla scanner automatically meets the design.
 
-**0.6.0-preview.12**：下一大功能前先处理历史按键问题。投降、罚款和紧急键迁至 Mod Settings；床门沿用原版交互，删除 CET 旧绑定。实机复测见 [按键说明](KEYBINDINGS-preview.12.md)。
+Keep beds/doors identifiable and allow movement, sleep, waking, and normal release. Apply only after recapture; provide a usable view if initialization fails. Track AAJ equipment/effects and restore on release, emergency recovery, rollback, and save changes without clearing other mods' effects.
 
-当前 **0.6.0-preview.11 财物暂管主流程已通过本轮实机验收**：用户完整测试入狱→睡觉→出狱→归还；日志确认 64 条全部归还、五项有效属性及配件一致、零差异警告和未决归还。旧版收存／新版归还也完成 64 条转移，但旧基线六项警告不算属性无损验收。见 [实测证据与范围](CUSTODY-STATS-preview.11.md)。以下保留历史修复记录。
-财物主流程本阶段收尾。下一大功能换会话推进；建议先处理服刑期间可配置禁战／警方追捕，再检查动态牢房 NPC 穿墙，后续衔接分级设施、约束及越狱。具体顺序由用户决定。
-
-当前版本 **0.6.0-preview.11**：修正财物属性核对的数据来源。preview.10 实测 64 条原物全部归还、配件完全一致，只有 Ajax／Grad 的 bare ItemLevel 在 0 与 10 间变化。新事务以原版玩家上下文的 RPG 数值比较品质／等级／升级／加号／阶级，保留旧底层数值作诊断；不写死或强改装备属性。见 [本次证据与复测](CUSTODY-STATS-preview.11.md)。新的数据读取方式仍待实机确认。
-
-0.6.0-preview.10：preview.9 首次完整收存／释放闭环，64 条均已归还，仍有两把武器差异。改为最多 128 条的原生静默批次、释放到达持久标记及装备恢复后的最终核对；详见 [preview.10](CUSTODY-BATCH-preview.10.md)。本轮仍只收尾财物功能，牢内存读档保真和新批次实机表现未验收。
-
-0.6.0-preview.9：preview.8 两次测试取消，但两次归还均完成；新增明细证实 `flash` 的内部配件 uniqueCounter 在转移时变化，而类型、种子和槽位不变。修正内部配件身份比较及重复归还提示，新增完整配件数组诊断；见 [preview.9](CUSTODY-FIX-preview.9.md)。继续本会话完成财物实测后再换会话。
-
-0.6.0-preview.8：preview.7 实测收存第 5 项出现属性指纹差异，回滚退回 4 项后再次被指纹检查阻断。修正收存身份／配件核对、归还不因属性差异扣留原物，兼容旧账本恢复并自动导出诊断；详见 [修复与复测](CUSTODY-FIX-preview.8.md)。用户要求继续本会话完成财物暂管后再换会话，不能提前开始下一大功能。
-
-0.6.0-preview.7：已实现财物暂管试验路径，包含独立持久容器／账本、原物分批转移、收监提交和正常／紧急归还、失败恢复及诊断。默认关闭，原生保存／加载与保真仍待实机验收；当前穿戴和快捷槽物品保护，囚服与 EquipmentEx 适配未实现。详见 [本版说明](CUSTODY-preview.7.md) 与 [新会话交接](HANDOFF.md)。下一功能前先收尾本版用户实测。
-
-0.6.0-preview.6：用户实测整体流程可用，本次日志记录了主动投降、倒地逮捕两次完整收监／释放，以及解除追捕重试和牢房自动就绪。用户确认牢内新增通缉来自自行开枪，不能据此判定解除追捕失败。当前缺口为财物暂管、服刑行为限制和 NPC 穿墙；穿墙原因尚未证实。此次通过不代表所有警员类型均已验收。详见 [修复说明](RELIABILITY-preview.6.md)。
-
-最新候选 0.6.0-preview.5：preview.4 实测已成功触发真实击倒，受理被床门就绪前置条件阻断；本版分离受理与设施加载，修正 NPC 可见性查询，增加一次持枪警告／瞄准投降窗口。玩家举手动画与警员配音尚待实现。详见 [本版说明](WARNING-AND-ACCEPTANCE-preview.5.md)。此前阶段记录保留如下。
-
-最新修复候选 0.6.0-preview.4：根据一至二星失败现场日志，修复 preview.3 的 CET 乘车查询重载异常；增加独立故障采样、伤害入口与命令诊断。离线检查通过，实机效果待复测。详见 [修复记录](RUNTIME-FIX-preview.4.md)。
-
-实施进度：0.6.0-preview.2 新增可选的警方近战控制、真实命中击倒和受理后攻击保护，身份识别增加实际 Prevention 登记表；第 3 阶段已有可编译实现，尚未完成各类型特调和实机验收。详见 [警方 AI 试验说明](POLICE-AI-0.6.md)。第 4–6 阶段继续待实施。
-
-更新：2026-12-04。用户已确认 0.5.0 测试成功并批准实施。第 1–2 阶段已形成 0.6.0-preview.1 候选：分级快照、真实击倒探针、周边人类警员检测、自动逮捕及读档恢复；实机待验收。第 3–6 阶段仍未完成。详见 [实现与验收记录](KNOCKDOWN-0.6.md)。0.5.0 保留为已验证基线。
-
-## 已确认需求
-
-1. 收监后暂存玩家物品，释放时归还原物；preview.7 已接入默认关闭的试验实现，完整保真及恢复待实机验收。
-2. 警察 AI 倾向先击倒玩家，而非优先开枪。这里是行为优先级调整，不能仅降低伤害或用计时器冒充击倒。
-3. 玩家实际被击倒时，若 5 米范围内有有效警员，立即启动逮捕，无需再按投降键。包括车辆撞击造成的原版倒地，不要求击倒一定由警察造成。
-4. 覆盖不同通缉阶段实际出现的全部警察类型，允许各类型特调；不能只修改单个巡警记录或假设现有 IsCharacterPolice 就覆盖所有执法单位。
-5. 可配置犯人分级：1–2 星普通犯，3–4 星重刑犯，5 星特殊犯。重刑犯进入更小且只放一张床的禁闭室；特殊犯以荒坂结局太空实验室房间为收押目标，先调查原版资源与任务依赖。
-6. 重刑犯和特殊犯增加手铐、拘束衣（用户所称直身衣）等约束装备，采用游戏世界中应对赛博精神病高危嫌犯的严密看管设定。
-7. 后续开放牢门破解越狱；越狱后按收监前档案晋升一档追捕，普通犯变重刑犯、重刑犯变特殊犯。越狱再捕后增加不可自行摘除的眼罩及对应约束，禁止扫描破解；以有限距离的轮廓感知维持游玩，保留交互和睡觉服满刑罚，释放时完整恢复。详细规则及未决项见下文。
-
-## 可配置规则与存档
-
-以稳定 ID 定义收押档案，不在各处写死星级分支。每个档案包含星级区间、设施 ID、罚款/刑期规则、逮捕政策、财物暂管政策、约束装备方案、释放策略与配置版本。普通/重刑/特殊只是默认三档，可新增或重新映射。
-
-警方行为档案与收押档案分开：警方按单位类型、当前战斗情境与通缉反应；收押档案在接受投降/击倒逮捕时固定。保存逮捕前星级、犯人类别、设施、刑期和约束方案快照，再清除通缉。不能在通缉清零后重算成普通犯，也不在读档/修改设置后追溯变更已有刑期。
-
-缺少目标设施或必要服务时，不执行有损的扣款/收存，不默默将特殊犯降级送普通牢房。新规则逐阶段启用；设施未验证前不提前开放该档自动收监。
-
-## 击倒逮捕
-
-先做状态探针，核实玩家原版击倒的状态机、状态效果或事件，以及进入/退出时机。车撞后约三秒只是用户提供的现象，不作为固定持续时间。区分真实倒地、普通受击踉跄、蹲下、跌落、死亡、剧情动作和睡眠；不能直接把 NPC 的 incapacitated 判断套在玩家上。
-
-候选默认条件：有正在进行的警方追捕、玩家存活且真正处于击倒状态、5 米内至少一个存活且具备逮捕能力的执法单位。扫描周围单位而非当前视线目标；倒地期间有警员走进范围也能触发。建议加入视线或可接近性验证，避免隔墙隔层逮捕；这是实现提案，5 米仍是用户指定默认距离。无通缉车祸默认不逮捕。
-
-满足条件立即锁定一次逮捕请求并保存通缉快照，无需等固定三秒或手动投降。立即受理与安全转移分开：暂停参与警员对玩家的攻击、确认警方接管，待原版倒地/车辆动作允许安全转移时继续收押，避免在物理翻滚中反复传送。不要直接强制覆盖全局玩家状态。倒地期间只受理一次；重复事件、多名警员、重读存档和请求失败都有明确恢复路径。
-
-现有主动投降路径继续保留，并与击倒触发汇入同一逮捕事务。死亡、受限任务、加载或挂载状态不冒充可执行的普通收押；为各状态定义等待、取消或恢复策略。
-
-## 警察 AI 覆盖
-
-先枚举各星级增援记录、共享行为节点、装备与派生类型，建立实际验证矩阵：普通巡警、不同武装/战术单位、暴恐机动队及其不同角色、执法机器人/无人机等（以游戏资源清单为准）。阵营、标签、记录继承和行为挂接点共同用于识别，不能声称一个通用查询就证明全部覆盖。
-
-共同政策是优先接近、压制和击倒，并在逮捕受理后停止对该玩家继续攻击。近战型可优先扑倒/重击；远程型寻找资源支持的非致命控制或配合接近；精英单位单独调节追击、控制距离和冷却。具体动作必须查证原版能力后再选择，不假定存在通用电击枪或抓捕 API。
-
-无人机等非人形单位也纳入 AI 覆盖矩阵。是否可独立满足“5 米内警察”的逮捕资格，通过单位档案明确配置；需要区别“压制支援”与“执行逮捕”，该默认资格在资源调查后确定。任何暂未适配的类型都要明确报告，不能静默宣称全覆盖。修改限定执法场景，不改平民、帮派或所有 NPC 的共享攻击行为。
-
-## 财物暂管与约束装备
-
-沿用 [财物暂管设计](UI-AND-CUSTODY.md) 的完整 ItemID 转移与持久账本方案。先验证实例和容器随存档保存，再接入收监事务。保存数量、品质、升级、配件、词条、装备位置；不删除后按物品类型重建。任务物品、不可卸装备和已安装义体有明确保护策略，现金继续由罚款系统处理。
-
-正常释放、紧急释放及失败回滚都必须处理原物归还；归还失败保留可恢复的待领回记录。已在服刑的旧存档不追溯自动收走物品。用户仓库不作为临时保管箱。
-
-默认方案草案：普通犯使用常规囚服；重刑犯使用手铐/拘束衣类方案；特殊犯采用更严格的约束与设施权限。具体装备组合按档案定义，不预设手铐和拘束衣必须同时叠穿。先查证可复用原版道具/动画；缺少合适资源时再制作 AAJ 资产。
-
-约束分三个层面验证：可见装备、手臂/身体动画、实际行为限制。不能只换外观就称已约束，也不为了限制战斗拆除义体。重点验证武器、近战、投掷、战斗义体/黑客能力、逃脱交互的限制及恢复。当前先完成财物暂管，再接入可切换的服刑限制；财物收走不能代替拳击和义体能力限制。不把牢房永久设为无法解除的全能力禁用区，后续应能单独放行牢门破解而继续禁止战斗黑客能力。允许哪些移动、休息、开门操作由档案明确规定；睡眠动画与约束冲突时需要专用兼容动作或切换流程。
-
-所有约束有 AAJ 所有权标记及持久借用记录，释放只移除 AAJ 自己施加的装备/效果，保留其他模组和剧情状态。验证第一/第三人称、不同体型和装备系统、保存/载入、紧急恢复；不复用与手铐无关的 Turn Cuff Socks 实验资源。
-
-## 越狱、再捕与眼罩感知（新增需求，尚未实现）
-
-### 牢门破解与越狱判定
-
-为 AAJ 牢门提供有实际效果的破解路径，成功后允许开门。必须与当前刑期锁门逻辑协调，不能下一次更新又自动锁回去。破解只是逃脱机会，不等于已经越狱；建议以未获准释放、仍有刑期时实际越过设施逃脱边界作为提交点，并区分正常刑满离开、紧急释放、失败回滚和剧情转移。边界防抖、触发时机为待实测的实现细节。
-
-限制按能力和阶段分开：首次服刑可在开放玩法时破解指定牢门，其他战斗能力仍受管制；越狱再捕后由眼罩约束禁止扫描和快速破解。不能通过一个全局安全区同时封死所需的门破解。破解入口和相关设备能力需调查原版门设备，不能假定加一个可破解标签就能生效。当前 NPC 穿墙与玩家边界碰撞要先修复／验收，不把碰撞故障当作正式越狱玩法。
-
-### 档案升级与持久追捕
-
-用户指定的是晋升一个犯人类别，不是星数简单加一：普通 → 重刑 → 特殊。基于本次收监时保存的类别快照解析可配置的下一档；原刑期记录保持不变，另存越狱事件、目标档案和再捕标记。建议默认普通越狱触发至少三星、重刑越狱触发五星，并保留已有更高通缉；具体目标星数可配置，尚待玩法验收。特殊犯已是最高档，建议保持特殊／五星；是否追加刑罚及如何处理已有剩余刑期尚未定，不擅自增加隐藏惩罚。
-
-每次实际越狱只提交一次升级，不因帧更新、重复出入或存读档重复晋升。消失的 HUD 星级不应自动抹除已提交的越狱记录，否则消除追捕后再捕会失去约束依据；该记录在对应案件结清或显式恢复时关闭。再捕按保存的目标档案及适用的更高犯罪等级处理，不降级。重刑／特殊设施和所需约束尚未开放前，不启用会把玩家送入不可执行再捕流程的越狱路径。
-
-越狱不是正常释放：不自动归还保管物品。保管记录与本次收押关联，再捕继续引用原账本；只为逃亡期间新增且符合收存政策的物品新增转移记录，不能重复收走、复制或丢失原物。越狱离开设施后需退出服刑期间的追捕屏蔽，使升级追捕能实际生效。
-
-### 眼罩及有限距离感知
-
-用户指定越狱再捕后增加眼罩并结合升级档案的约束，阻止自行摘除；这是 AAJ 的玩法设定，不能假定普通衣物会自动关闭原版扫描。实际扫描／快速破解禁用必须独立实现，并覆盖装备界面更换和存读档恢复。眼罩只在再捕后施加，不因首次破解或尚未被抓回就隔空装备。
-
-视觉目标是在可配置的有限距离内仅呈现物体边缘／轮廓，远处不可辨认，但仍能移动和正常交互。原版资源、后处理、描边与深度遮挡能力尚未验证，不能承诺已存在可直接复用的 shader；原版扫描效果也不能直接等同于方案，以免重开破解、远距离标记或透墙侦察。范围、遮挡、性能与可读性先做独立探针，再决定资源复用或自定义实现。
-
-保留必要交互提示、床和门的可识别轮廓，确保眼罩及扫描禁用不会一起关闭普通交互。玩家能找到床、进入原版睡眠、跳过剩余刑罚，并在醒来后正常出狱；不能把纯黑屏当成视觉方案交付。睡眠镜头及醒来效果需兼容处理，视觉效果初始化失败时提供可恢复的可用视图，不让玩家卡在黑屏。
-
-眼罩、约束、行为限制与视觉效果均记录 AAJ 所有权及需恢复的原状态。正常释放、紧急释放、取消／回滚和读档恢复分别处理；只清除 AAJ 自己施加的状态，不清除其他模组或剧情效果。验证再捕期间、睡眠期间、释放中途存读档，以及反复进出监狱后的视野、扫描、装备、交互与财物恢复。
-
-## 实施顺序与验收
-
-1. 分级/政策数据模型、存档版本与迁移；同时核查玩家击倒信号及各级执法单位清单。
-2. 接入“真实击倒＋5 米内警察”的一次性逮捕，先用普通牢房验证；测试车辆击倒、警员稍后入圈、隔墙、多警员、死亡、剧情、读档与重复触发。
-3. 分类型调整警方优先击倒行为，逐星级和单位角色验收，并验证逮捕接管后停止攻击。现有主动投降不得回归。
-4. 财物持久容器/实例转移探针 → 收存/归还事务 → 正常与紧急释放、每个中间阶段读档和失败恢复。未通过物品保真前不默认收走财物。
-5. 重刑禁闭室与重刑约束档案；验证狭小房间床动作、碰撞、原物归还和约束解除。
-6. 荒坂太空房间资源/加载调查 → 独立特殊收押流程 → 特殊约束、返回与异常恢复；不直接启动或篡改原版结局任务推进。
-7. 在所需设施、财物暂管及约束可用后，接入门破解／越狱事件 → 分级追捕与再捕 → 眼罩感知与恢复。视觉探针可以提前独立调查，未验证前不启用强制眼罩流程。重点验收：首次服刑可破解指定门但不能战斗、破解未离开不误判越狱、正常出狱不升级、再捕只升级一次且无法摘眼罩／破解、眼罩下睡眠与正常出狱可用、所有退出路径无残留视觉或财物丢失。
-
-太空房间与约束资产的只读调查可以在前几步穿插进行；最终激活对应等级的收押流程以前置验收通过为条件。各阶段保留 Vortex 安装包、可回退版本和实机待测边界。
+No release date is promised for these items.

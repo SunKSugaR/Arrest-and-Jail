@@ -1,94 +1,151 @@
-# Arrest and Jail — 逮捕与服刑
+# Arrest and Jail
 
-当前构建 **0.9.15**（手铐可从 EquipmentEx 衣柜佩戴，戴铐时锁上衣与义体，钥匙可丢弃且解锁可能脱手，待实机验收），适用于《赛博朋克 2077》Windows PC 版。提供投降与倒地逮捕、普通牢房与重刑禁闭室、原版床门交互、罚款与刑期、财物暂管，以及可配置的服刑限制。
+**AI development disclosure:** This project was developed almost entirely (approximately 100%) with AI, using gpt-6-astra, gpt-6.2-astra, gpt-6.1-sol, gpt-6.2-sol, and claude-opus-5.5. The developer performs the in-game testing.
 
-安装包：`dist/Arrest-and-Jail-0.9.15-Vortex.zip`。发布说明见 [0.9.15 修订版](docs/RELEASE-0.9.15.md)。
+**Custom prison notice:** The current jail is a custom-built annex. No World Builder or similar world-editing tool was used, and the vanilla prison building and interior have not been modified. Integration with the vanilla prison is planned for the future. Known issues include NPCs passing through cell walls and visual inconsistencies from mixed assets.
 
-## 安装与升级
+Give an NCPD pursuit a different ending. Surrender to the police, pay your fine, and serve time in a dedicated holding cell outside Night City's prison. Wait out your sentence or sleep through it, then open the door and walk free.
 
-需要适配当前游戏版本的 CET、RED4ext、Codeware、redscript、TweakXL 和 ArchiveXL。推荐安装 **Mod Settings**，用于游戏内配置和 AAJ 自定义按键。
+**Version: 0.9.17 · Cyberpunk 2077 · Windows PC**
 
-使用 Vortex 的玩家：退出游戏，导入正式版安装包，停用旧版、启用新版并部署。同一配置档只启用一个 AAJ 版本。
+AAJ includes arrest on knockdown, a separate confinement cell for higher wanted levels, optional property storage, and wearable handcuffs with keys. Fines, sentence lengths, and several restrictions are configurable.
 
-本项目开发机已采用直接部署：运行 `python tools/build_and_deploy.py`，脚本验证、构建，等待游戏正常退出后备份、安装并核对哈希。AAJ 应保持从 Vortex 移除，其他模组可继续由 Vortex 管理。直接部署与 Vortex 管理 AAJ 请勿混用。
+**Languages:** English and Chinese follow the game's text language automatically. Chinese text-language settings use the Chinese catalog; other languages fall back to English. This covers CET controls, Mod Settings, Native Settings UI, notifications, bed and inventory interactions, item descriptions, and the ripperdoc dialog.
 
-从旧版升级保留存档、旧位置和配置；新收押改用圣多明戈原版监狱外侧的固定附属区。旧刑期继续在原位置完成，释放并离开后切换。安装包不携带个人 `prison.json`、`locations.json`、`settings.json`、Mod Settings 配置或存档；手动管理文件时请保留它们。配置键与存档字段保持兼容，已有开关和按键继续沿用。
+## Requirements
 
-启动后 CET 日志显示 `[Arrest and Jail] v0.9.15 loaded`，面板标题为 **Arrest and Jail | 0.9.15**。
+Install versions compatible with your game:
 
-## 开始使用
+- Cyber Engine Tweaks (CET)
+- RED4ext
+- redscript
+- Codeware
+- TweakXL
+- ArchiveXL
 
-打开 **CET → Arrest and Jail → 牢房与维护**，选择普通牢房或重刑禁闭室，床门初始化后点击“参观牢房”或“测试入狱（不罚款）”。建筑已固定在圣多明戈原版监狱外侧，无需放置。房体、地板与墙体碰撞由世界场景加载；跨城时先抵达监狱外的原版路面，等待五段墙的玩家和 NPC 阻挡查询全部命中，再进入牢房。加载超时会返回原位，不扣款。
+**Recommended:** Mod Settings, for in-game options and custom AAJ key bindings.
 
-在 **游戏菜单 → 模组设置 → AAJ 逮捕与服刑 → 按键绑定** 设置并应用以下按键，首次安装默认未绑定：
+**Optional:** Native Settings UI provides a settings fallback. **EquipmentEx is optional:** it adds the right-wrist wardrobe entry and wardrobe synchronization. Without it, arrest, jail, handcuff models/poses, native inventory equip/unlock, keys, and restrictions use AAJ's independent attachment slot. It is not needed for those features.
 
-- **主动投降**：向配置距离内可见的有效警员投降。
-- **补缴罚款**：使用现有余额补缴当前存档欠款。
-- **紧急释放 / 中止睡眠**：睡眠时先中止；恢复控制后再按可紧急释放，参观时返回原位置。
+Compatibility checks cover builds with and without EquipmentEx and with and without Mod Settings. Police, inventory, wardrobe, body, animation, time, and world-editing mods can affect the same systems. See the [regression guide](docs/TESTING.md) for testing and reporting.
 
-三个 AAJ 动作请使用不同按键，重复分配时该键不执行。床和门直接使用游戏原版交互键。AAJ 不再注册 CET 热键；没有 Mod Settings 时可使用 CET 操作按钮。
+## Installation and updates
 
-## 手铐与钥匙测试
+Download **`Arrest-and-Jail-0.9.17.zip` from Nexus or GitHub release assets**. This is the ready-to-install runtime package; players do not need Python or build tools. The developer package named `Arrest-and-Jail-0.9.17-Vortex.zip` contains the same runtime files. GitHub's **Code → Download ZIP** and automatic **Source code** assets are source snapshots, not installers. See [Installation](docs/INSTALL.md).
 
-打开 **CET → Arrest and Jail → 手铐与钥匙**，依次点击 **领取手铐 → 佩戴手铐 → 领取手铐钥匙 → 用钥匙解锁手铐**。无需入狱、控制台命令或调整刑期；手铐和钥匙保留在背包中，重复领取不会叠加，钥匙可重复使用。没有钥匙时普通解锁会拒绝，**应急取下手铐（测试）** 可用于恢复控制。手动佩戴随当前存档保存，独立于重刑手铐开关。
+### Vortex
 
-在服刑期间解锁不会结束刑期，本次刑期也不会自动重新戴铐；独立的“服刑禁战”开关仍可限制武器。操作入口是上述 AAJ 面板，目前未添加原版背包使用按钮或商店。
+1. Close the game and install the runtime ZIP from file.
+2. Disable the previous AAJ version. Enable only one AAJ version per profile.
+3. Deploy through Vortex, then launch the game.
 
-## 重刑禁闭室
+### Manual installation
 
-在 CET 的“牢房与维护”中选择 **重刑禁闭室**。两处房体同时保留，原生床门仍只激活当前设施的一套，切换前请离开当前牢房至少 8 米。收押时按档案自动选择相应设施；已有刑期使用保存的位置快照。
+1. Close the game.
+2. Extract the runtime ZIP into the Cyberpunk 2077 installation directory, the folder containing `bin`, `r6`, and `archive`.
+3. Merge the package's folders with those existing folders.
 
-先用 **测试入狱（不罚款）** 检查三星期限的禁闭室流程，包括暂管财物、睡觉、开门和归还。然后在 **模组设置 → AAJ → 收押设施** 开启 **重刑收押（三至四星）**，即可通过投降或倒地逮捕进入禁闭室。此开关初始关闭，关闭后仍可完成已有重刑刑期和财物归还。
+Use one installation method for AAJ. When switching away from Vortex, remove AAJ in Vortex and deploy that removal before installing manually. Other mods can remain Vortex-managed.
 
-禁闭室内部为 4×3.6 米，仅有一张原生床，配有照明和原生门。新重刑刑期暂管财物，并默认佩戴背铐、禁止战斗；Mod Settings → 服刑限制 → 重刑手铐可即时关闭。手铐作为库存物品装入独立附件槽，保留现有衣物及义体。睡觉时暂停背手动作，装备和禁战仍保留；正常／紧急释放时卸下并清理；旧刑期不补加手铐。警方暂停使用独立设置。禁闭室未就绪时不会降级送入普通牢房。拘束衣和五星特殊设施留待后续阶段。
+Keep your saves, CET bindings, Mod Settings configuration, and AAJ's `settings.json`, `prison.json`, and `locations.json`. The runtime ZIP does not include these personal files. If you edited `config.lua` directly, merge your changes when upgrading; it contains shipped defaults. Existing sentences retain their saved location and rules until release.
 
-## 逮捕与服刑
+The CET startup log should report `[Arrest and Jail] v0.9.17 loaded`.
 
-| 默认通缉等级 | 收押方式 | 罚款 | 刑期 | 推进世界时间 |
-|---|---|---|---|---|
-| 一星 | 主动投降或倒地自动逮捕 | 1,000 欧元 | 60 秒 | 6 小时 |
-| 两星 | 主动投降或倒地自动逮捕 | 2,000 欧元 | 120 秒 | 12 小时 |
-| 三星 | 启用重刑收押且固定禁闭室就绪后可收押 | 3,000 欧元 | 180 秒 | 18 小时 |
-| 四星 | 启用重刑收押且固定禁闭室就绪后可收押 | 4,000 欧元 | 240 秒 | 24 小时 |
-| 五星 | 保留原版追捕 | — | — | — |
+## Getting started
 
-倒地自动逮捕默认开启：玩家真实倒地且 5 米内有可见有效警员时受理，待起身后转移。可选的警方警告与近战控制会先提供一次投降窗口，再尝试近战控制。
+1. Open CET and find **Arrest and Jail**. In **Cell and maintenance**, select the ordinary cell and use **Visit cell** or **Enter jail (no fine)** to check the facility. The building is fixed outside the vanilla prison in Santo Domingo; no placement step is needed.
+2. With Mod Settings installed, find AAJ in the game's **Mod Settings** menu. Assign separate keys for **Surrender**, **Pay outstanding fine**, and **Emergency release / Abort sleep**, then apply the settings. All three are unbound on a fresh installation. Duplicate AAJ bindings do nothing.
+3. During an eligible pursuit, surrender to a visible, valid officer within 15 metres by default. You can also use the CET surrender button. A real knockdown can trigger arrest automatically when a visible, valid officer is within 5 metres; transfer waits until you can safely get up.
+4. In jail, wait out the sentence or look at the bed and use the game's normal interaction to sleep. Once the sentence ends, open the door and walk into the outside corridor to finish release.
 
-确认警方清除通缉、玩家到达牢房且门关闭锁定后才收费。余额不足时扣除现有余额，差额记为当前存档欠款，不自动补扣。罚款与刑期参数对下一次收监生效。
+AAJ does not register CET hotkeys. Without Mod Settings, use the CET action buttons. Beds and doors always use the game's normal interaction binding.
 
-服刑可等待倒计时，或看向床选择“睡觉”。躺下、睡眠、起床与落地确认完成后结算剩余刑期；中止睡眠不跳时间、不清空剩余刑期。刑满解锁牢门，使用原版交互开门并走到门外走廊完成释放。世界时间不会倒退。
+## Arrests, fines, and sentences
 
-紧急释放返回被捕前位置，不推进世界时间，保留已缴罚款和欠款。刑期、欠款及财物账本随游戏存档保存。菜单、加载、受限剧情、死亡和乘车等状态会暂停正常流程。
+| Wanted level | Facility | Default fine | Active sentence | Minimum world time served |
+|---|---|---:|---:|---:|
+| 1 star | Ordinary cell | €$1,000 | 60 seconds | 6 hours |
+| 2 stars | Ordinary cell | €$2,000 | 120 seconds | 12 hours |
+| 3 stars | Confinement cell, when enabled and ready | €$3,000 | 180 seconds | 18 hours |
+| 4 stars | Confinement cell, when enabled and ready | €$4,000 | 240 seconds | 24 hours |
+| 5 stars | Vanilla pursuit continues | — | — | — |
 
-## 配置
+Three- and four-star admission is **off by default**. Select and test the confinement cell before enabling it. This smaller cell has a bed, lighting, and a native door. Its admission policy includes property storage and, by default, handcuffs. An unavailable confinement cell does not send higher-level offenders to the ordinary cell instead.
 
-推荐入口为 **游戏菜单 → 模组设置 → AAJ 逮捕与服刑**，修改后应用／保存。
+Knockdown arrest responds to actual knockdowns, including eligible vehicle impacts during a pursuit. It is not a replacement for death.
 
-| 设置 | 功能 | 首次安装默认值 |
+The fine is charged after police clearance, arrival, and the locked cell door are confirmed. If you cannot afford the full fine, your available balance is taken and the remainder becomes debt in the current save. Later income is not automatically collected; use **Pay outstanding fine** to pay it down.
+
+Countdown pauses in menus and other blocked states. Completing sleep settles the remaining sentence after the lie-down, wake-up, and landing sequence. Aborting sleep does not skip time or clear the remaining sentence. Normal completion uses a fixed world-time target, so time is not added twice and never moves backwards.
+
+Sentences, debt, and the property ledger follow the game save. Loading an earlier save restores its earlier state.
+
+## Settings
+
+Mod Settings is the preferred interface. Without it, gameplay options fall back to Native Settings UI, then CET. Fallback overrides are saved in `settings.json`; `config.lua` supplies defaults and advanced values.
+
+| Option | Fresh-install default | Effect |
 |---|---|---|
-| 重刑收押（三至四星） | 启用重刑档案，先测试固定禁闭室 | 关闭 |
-| 倒地自动逮捕 | 真实倒地后由附近警员受理逮捕 | 开启 |
-| 警方警告与近战控制 | 投降警告与近战控制行为，需开启倒地自动逮捕 | 关闭 |
-| 收监暂存财物 | 收监暂管支持的原物，出狱归还并恢复原装备／快捷槽 | 关闭 |
-| 服刑期间禁战 | 限制武器、拳击、投掷、主动义体及快速破解 | 关闭 |
-| 服刑期间暂停警方追捕 | 在收押范围内暂停追捕，离开范围或释放后撤销 | 关闭 |
+| Three- and four-star admission | Off | Uses the separate confinement cell |
+| Arrest on knockdown | On | Accepts eligible knockdowns near a visible officer |
+| Police warning and melee control | Off | Adds a surrender warning and attempts melee control; requires arrest on knockdown |
+| Store property on admission | Off | Stores supported items for ordinary admissions and returns the originals on release |
+| Restrict combat while serving | Off | Restricts weapons, fists, throwing, active combat cyberware, and quickhacks |
+| Suspend police pursuit while confined | Off | Applies AAJ's police suppression inside the confinement area |
+| Handcuffs for confinement sentences | On | Applies cuffs to new eligible confinement sentences |
 
-财物暂管保护任务物品、义体及已装备非武器；普通手雷和吸入式／注射式回血药纳入暂管。关闭开关仍会归还已有财物。禁战与追捕暂停独立配置，服刑期间可即时切换；保留移动、视角、扫描、睡觉及原版门交互。
+The confinement profile stores property even when ordinary-admission storage is off. Storage protects quest items, installed cyberware, and equipped non-weapons. Supported grenades and inhaler/injector healing items are included; return attempts to restore equipment and quick slots. Turning storage off does not cancel an existing return obligation.
 
-没有 Mod Settings 时，玩法参数优先回退到 **Native Settings → Arrest and Jail**，再回退到 CET 的“玩法配置”。回退配置保存在 `settings.json`。配置优先级为 Mod Settings > settings.json > config.lua；高级超时和半径等在 `config.lua` 中调整。
+Combat restriction and police suppression are separate switches and can be changed while serving. Movement, looking around, ordinary scanning, sleep, and door interaction remain available. Fine and sentence changes apply to the next admission.
 
-## 维护
+## Handcuffs and keys
 
-- 固定监狱未就绪：检查 ArchiveXL 加载与 AAJ 诊断中的 `fixedWorld`、`wallNPC` 和 `wallPlayer`；两项墙体命中均应为 5。固定建筑不使用位置文件修复。
-- 床门未就绪：系统会在原位置请求原版设备初始化；持续失败时检查依赖、REDscript 日志及 AAJ 诊断，不必先删除位置文件。
-- 睡眠卡住：使用紧急按钮／快捷键中止，等待场景交还控制。
-- 财物归还未完成：保留存档与账本，通过维护入口重试；不要删除保管容器或清空账本。
-- 卸载前结束睡眠、释放并确认财物全部归还，再存档退出；按当前采用的安装方式移除 AAJ。
+Use CET's **Handcuffs and keys** section to obtain cuffs and a key. You can wear cuffs independently of jail. Click the cuffs in the inventory to equip them; click again or use a key to attempt unlocking. With EquipmentEx, the right-wrist wardrobe slot follows the same wear and unlock rules.
 
-运行资源保留 `arrest_and_jail_native_lab.archive` 名称和旧任务路径以兼容存档。
+- Keys are reusable and droppable. Unlocking has a **50% chance of failure**: the key falls at your feet and can be picked up for another attempt.
+- General stores and junk vendors are configured to sell keys for **€$250**. Existing saves may need vendor restocking.
+- Keys are confiscated on admission and are not returned through property storage.
+- While cuffed, weapons and active combat cyberware are restricted. Upper-body clothing and outfits cannot be changed; lower-body clothing, headwear, and other unrestricted slots remain usable.
+- A ripperdoc offers removal for **€$500** when you open their interface while cuffed. The cuffs remain in your inventory.
+- Unlocking during a sentence does not release you. That sentence will not immediately reapply cuffs, but the independent prison combat restriction can still apply.
+- Sleep temporarily suspends the arms-behind-back pose while retaining equipped cuffs and restrictions. Normal and emergency release clear sentence restraints.
 
-## 开发与记录
+The CET **Emergency remove handcuffs (test)** control is available for recovery. Manual wear state is saved independently of the automatic confinement-handcuff setting.
 
-默认发布：`python tools/build_and_deploy.py`。只打包时使用 `python tools/build.py` 和 `python tools/package_vortex.py`；修改资源后先构建并运行对应资源验证。
+The developer has tested the implemented gameplay, including keys, wardrobe/clothing restrictions, cyberware restrictions, and ripperdoc removal. Body and clothing clipping can vary; the known annex issues are described above.
 
-[发布说明](docs/RELEASE-0.9.15.md) · [交接记录](docs/HANDOFF.md) · [后续计划](docs/ROADMAP.md) · [验收记录](docs/ACCEPTANCE.md) · [预览阶段历史](docs/PREVIEW-HISTORY-0.6.md)
+## Troubleshooting and recovery
+
+- **Cell not ready:** Check ArchiveXL loading and exported support logs: `fixedWorld`, `wallNPC`, and `wallPlayer`. Both wall-query counts must reach 5. Cross-city transfers approach the prison exterior before waiting for collision readiness; a timeout returns you without charging a fine. Deleting location files does not repair the fixed building.
+- **Bed or door unavailable:** Use the maintenance retry and check dependencies, redscript logs, and AAJ diagnostics. Initialization is retried without requiring new placement.
+- **Stuck sleeping:** Use **Emergency release / Abort sleep** once and wait for control to return. Press again afterwards if emergency release is needed.
+- **Property return incomplete:** Keep the save, ledger, and container intact. Use **Recovery and support → Retry property return** or **Export support logs**. Do not clear the ledger or delete the container.
+- **Handcuffs stuck:** Use emergency cuff removal. This does not end a prison sentence.
+
+Emergency release returns you to the pre-arrest position without advancing world time. Paid fines and debt remain, and held property still needs to be returned. During a visit, the emergency action returns you to the pre-visit position.
+
+For bug reports, include game/AAJ/dependency versions, installation method, reproduction steps, relevant CET/redscript logs, AAJ diagnostic exports, and related police, equipment, body, animation, or time mods.
+
+## Uninstalling
+
+Abort sleep, finish or emergency-release the sentence, remove cuffs, and confirm all held property has been returned. Save outside the cell and exit the game. Remove AAJ using the method that installed it.
+
+For manual removal, remove only AAJ's CET folder `bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail`, REDscript folder `r6/scripts/ArrestAndJail`, and these files from `archive/pc/mod`:
+
+- `arrest_and_jail_cell.archive`
+- `arrest_and_jail_native_lab.archive`
+- `arrest_and_jail_native_lab.archive.xl`
+- `arrest_and_jail_handcuffs.archive`
+
+Back up personal JSON configuration before removing the CET folder if you want to retain it. Keep saves and shared dependencies used by other mods. The `native_lab` archive name is intentional and retained for save compatibility. A small site patch disables seven nearby parking-spawn nodes to keep the annex clear; it does not alter the vanilla prison building or interior.
+
+## Project documentation
+
+- [Installation](docs/INSTALL.md)
+- [Changelog](docs/CHANGELOG.md)
+- [Development, packaging, and deployment](docs/DEVELOPMENT.md)
+- [Regression checklist and test record](docs/TESTING.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Nexus description in BBCode](docs/NEXUS-DESCRIPTION.txt) and [short summary](docs/NEXUS-SUMMARY.txt)
+
+To prepare public release files without installing, run `python tools/package_release.py`; upload artifacts appear under `dist/nexus/0.9.17/`. The local development/deployment workflow remains `python tools/build_and_deploy.py`. See the development guide for prerequisites.
