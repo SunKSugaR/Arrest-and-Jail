@@ -1,6 +1,10 @@
 # Changelog
 
-Current package version: **0.10.0**. This file consolidates the former per-build release notes. Earlier investigations and deployment records remain in Git history. The developer reported on 2026-12-06 that implemented gameplay has passed in-game testing. Historical entries describe how that baseline developed.
+Current package version: **0.10.1**. This file consolidates the former per-build release notes. Earlier investigations and deployment records remain in Git history. The developer reported on 2026-12-06 that implemented gameplay has passed in-game testing. Historical entries describe how that baseline developed.
+
+## 0.10.1 — Blindfold blackout while holding the scanner
+
+The blindfold keeps the blackout and warning up while the scan control is held or the native scanner is visible, including when its HUD loads late. Releasing hold or toggling the scanner off restores nearby outlines after the scanner closes.
 
 ## 0.10.0 — Escape, recapture and blindfolded scanning
 

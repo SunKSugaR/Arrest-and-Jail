@@ -5,7 +5,8 @@ public class AAJBlindfold extends IScriptable {
   private let label: ref<inkText>;
   private let shade: ref<inkRectangle>;
   private let outlined: array<wref<GameObject>>;
-  private let scanUntil: Float;
+  private let holdDown: Bool;
+  private let noticeUntil: Float;
   private let scanning: Bool;
 
 
@@ -32,8 +33,21 @@ public class AAJBlindfold extends IScriptable {
   }
 
   protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
-    if IsDefined(this.wearer) && ListenerAction.IsButtonJustPressed(action) {
-      this.scanUntil = EngineTime.ToFloat(GameInstance.GetSimTime(this.wearer.GetGame())) + 1.25;
+    if !IsDefined(this.wearer) { return false; }
+    if Equals(ListenerAction.GetName(action), n"VisionHold") {
+      if ListenerAction.IsButtonJustReleased(action) {
+        this.holdDown = false;
+        if this.scanning { this.noticeUntil = 0.0; }
+        return false;
+      }
+      if ListenerAction.IsButtonJustPressed(action)
+        || Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_HOLD_COMPLETE) {
+        this.holdDown = true;
+      }
+    }
+    // A quick tap that the game declines still gets readable feedback.
+    if ListenerAction.IsButtonJustPressed(action) && !this.scanning {
+      this.noticeUntil = EngineTime.ToFloat(GameInstance.GetSimTime(this.wearer.GetGame())) + 1.25;
     }
     // Observe the bound scanner actions. The vision controller receives them normally.
     return false;
@@ -59,6 +73,8 @@ public class AAJBlindfold extends IScriptable {
       }
     }
     this.wearer = null;
+    this.holdDown = false;
+    this.noticeUntil = 0.0;
   }
 
   private final func CreateCanvas(parent: ref<inkVirtualWindow>) {
@@ -150,17 +166,38 @@ public class AAJBlindfold extends IScriptable {
     }
     let boards = GameInstance.GetBlackboardSystem(player.GetGame());
     let defs = GetAllBlackboardDefs();
-    if boards.Get(defs.UI_System).GetBool(defs.UI_System.IsInMenu) { this.ClearCanvas(); return true; }
-    let layer = GameInstance.GetInkSystem().GetLayer(n"inkHUDLayer");
-    if !IsDefined(layer) { this.ClearCanvas(); return false; }
-    let parent = layer.GetVirtualWindow();
+    if boards.Get(defs.UI_System).GetBool(defs.UI_System.IsInMenu) {
+      // A release consumed by the menu must not leave the blackout latched.
+      this.holdDown = false;
+      this.noticeUntil = 0.0;
+      this.ClearCanvas();
+      return true;
+    }
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(player.GetGame()));
+    let scannerBoard = boards.Get(defs.UI_Scanner);
+    let active = AAJBlindfold.InFocus(player)
+      || (IsDefined(scannerBoard) && scannerBoard.GetBool(defs.UI_Scanner.UIVisible));
+    let scan = this.holdDown || active || now < this.noticeUntil;
+    let ink = GameInstance.GetInkSystem();
+    let parent: ref<inkVirtualWindow>;
+    if scan {
+      // The scanner can change the HUD visual state or attach widgets after focus opens.
+      let notifications = ink.GetLayer(n"inkGameNotificationsLayer");
+      if IsDefined(notifications) { parent = notifications.GetVirtualWindow(); }
+    }
+    if !IsDefined(parent) {
+      let hud = ink.GetLayer(n"inkHUDLayer");
+      if IsDefined(hud) { parent = hud.GetVirtualWindow(); }
+    }
     if !IsDefined(parent) { this.ClearCanvas(); return false; }
     if this.window != parent || !IsDefined(this.canvas) { this.CreateCanvas(parent); }
-    let now = EngineTime.ToFloat(GameInstance.GetSimTime(player.GetGame()));
-    let active = AAJBlindfold.InFocus(player);
-    let scan = active || now < this.scanUntil;
+    if scan {
+      let front = parent.GetNumChildren() - 1;
+      if front >= 0 && parent.GetWidgetByIndex(front) != this.canvas { parent.ReorderChild(this.canvas, front); }
+    } else if this.scanning {
+      parent.ReorderChild(this.canvas, 0);
+    }
     if NotEquals(scan, this.scanning) {
-      parent.ReorderChild(this.canvas, scan ? parent.GetNumChildren() - 1 : 0);
       this.scanning = scan;
       this.label.SetVisible(scan);
     }

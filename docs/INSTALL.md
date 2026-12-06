@@ -1,8 +1,8 @@
 # Install Arrest and Jail
 
-Download **Arrest-and-Jail-0.10.0.zip** from the Nexus Files page or the GitHub release assets. This is the ready-to-install runtime ZIP. Players do not need Python, Blender, WolvenKit, the source repository, or any build/deployment scripts.
+Download **Arrest-and-Jail-0.10.1.zip** from the Nexus Files page or the GitHub release assets. This is the ready-to-install runtime ZIP. Players do not need Python, Blender, WolvenKit, the source repository, or any build/deployment scripts.
 
-The developer's `Arrest-and-Jail-0.10.0-Vortex.zip` contains the same runtime files and is also valid for Vortex or manual installation. GitHub's automatic **Source code** archives and **Code → Download ZIP** are source snapshots, not mod installers.
+The developer's `Arrest-and-Jail-0.10.1-Vortex.zip` contains the same runtime files and is also valid for Vortex or manual installation. GitHub's automatic **Source code** archives and **Code → Download ZIP** are source snapshots, not mod installers.
 
 ## Dependencies
 
@@ -21,7 +21,7 @@ Mod Settings is recommended for options and custom keys. EquipmentEx is optional
 1. Close the game.
 2. Extract the ZIP into the Cyberpunk 2077 installation directory, the folder containing `bin`, `r6`, and `archive`.
 3. Merge the package folders with the existing folders. Do not place the entire ZIP or an extra enclosing folder inside `archive/pc/mod`.
-4. Launch the game. CET should log `[Arrest and Jail] v0.10.0 loaded`.
+4. Launch the game. CET should log `[Arrest and Jail] v0.10.1 loaded`.
 
 Use one installation method for AAJ. Before switching from Vortex to manual installation, remove AAJ in Vortex and deploy its removal. Other mods may remain managed by Vortex.
 

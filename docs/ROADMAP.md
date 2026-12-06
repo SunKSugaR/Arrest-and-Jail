@@ -1,6 +1,6 @@
 # Roadmap
 
-This roadmap tracks the next steps after 0.10.0. Current gameplay is in the [README](../README.md). Enable new workflows only after their facilities, recovery, and actual behaviour are validated.
+This roadmap tracks the next steps after 0.10.1. Current gameplay is in the [README](../README.md). Enable new workflows only after their facilities, recovery, and actual behaviour are validated.
 
 ## Release priorities
 

@@ -6,7 +6,7 @@
 
 Give an NCPD pursuit a different ending. Surrender to the police, pay your fine, and serve time in a dedicated holding cell outside Night City's prison. Wait out your sentence or sleep through it, then open the door and walk free.
 
-**Version: 0.10.0 · Cyberpunk 2077 · Windows PC**
+**Version: 0.10.1 · Cyberpunk 2077 · Windows PC**
 
 AAJ includes arrest on knockdown, a separate confinement cell for higher wanted levels, optional property storage, and wearable handcuffs with keys. Fines, sentence lengths, and several restrictions are configurable.
 
@@ -31,7 +31,7 @@ Compatibility checks cover builds with and without EquipmentEx and with and with
 
 ## Installation and updates
 
-Download **`Arrest-and-Jail-0.10.0.zip` from Nexus or GitHub release assets**. This is the ready-to-install runtime package; players do not need Python or build tools. The developer package named `Arrest-and-Jail-0.10.0-Vortex.zip` contains the same runtime files. GitHub's **Code → Download ZIP** and automatic **Source code** assets are source snapshots, not installers. See [Installation](docs/INSTALL.md).
+Download **`Arrest-and-Jail-0.10.1.zip` from Nexus or GitHub release assets**. This is the ready-to-install runtime package; players do not need Python or build tools. The developer package named `Arrest-and-Jail-0.10.1-Vortex.zip` contains the same runtime files. GitHub's **Code → Download ZIP** and automatic **Source code** assets are source snapshots, not installers. See [Installation](docs/INSTALL.md).
 
 ### Vortex
 
@@ -49,7 +49,7 @@ Use one installation method for AAJ. When switching away from Vortex, remove AAJ
 
 Keep your saves, CET bindings, Mod Settings configuration, and AAJ's `settings.json`, `prison.json`, and `locations.json`. The runtime ZIP does not include these personal files. If you edited `config.lua` directly, merge your changes when upgrading; it contains shipped defaults. Existing sentences retain their saved location and rules until release.
 
-The CET startup log should report `[Arrest and Jail] v0.10.0 loaded`.
+The CET startup log should report `[Arrest and Jail] v0.10.1 loaded`.
 
 ## Getting started
 
@@ -158,4 +158,4 @@ Back up personal JSON configuration before removing the CET folder if you want t
 - [Roadmap](docs/ROADMAP.md)
 - [Nexus description in BBCode](docs/NEXUS-DESCRIPTION.txt) and [short summary](docs/NEXUS-SUMMARY.txt)
 
-To prepare public release files without installing, run `python tools/package_release.py`; upload artifacts appear under `dist/nexus/0.10.0/`. The local development/deployment workflow remains `python tools/build_and_deploy.py`. See the development guide for prerequisites.
+To prepare public release files without installing, run `python tools/package_release.py`; upload artifacts appear under `dist/nexus/0.10.1/`. The local development/deployment workflow remains `python tools/build_and_deploy.py`. See the development guide for prerequisites.

@@ -91,7 +91,7 @@ registerForEvent('onInit',function()
     else
         print('[Arrest and Jail] Native localization not loaded; restart the game to load the text archive. Game-language fallback active.')
     end
-    print('[Arrest and Jail] v0.10.0 loaded. Handcuff inventory, manual wear and reusable key controls.')
+    print('[Arrest and Jail] v0.10.1 loaded. Handcuff inventory, manual wear and reusable key controls.')
 end)
 
 registerForEvent('onOverlayOpen',function() overlay=true end)
@@ -163,7 +163,7 @@ registerForEvent('onDraw',function()
     safe(function()
         local player=Game.GetPlayer()
         if not player or not player:IsAttached() then return end
-        local expanded=ImGui.Begin('Arrest and Jail | 0.10.0')
+        local expanded=ImGui.Begin('Arrest and Jail | 0.10.1')
         safe(function()
             if not expanded then return end
             local state=api:readState()

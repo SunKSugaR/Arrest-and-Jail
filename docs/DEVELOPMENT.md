@@ -82,16 +82,16 @@ python tools/package_vortex.py
 
 Current outputs:
 
-- `dist/Arrest-and-Jail-0.10.0.zip`: runtime files, README, and consolidated documentation; not a full source checkout.
-- `dist/Arrest-and-Jail-0.10.0-Vortex.zip`: runtime files only, for Vortex/manual installation. The deployer excludes documents and personal JSON.
+- `dist/Arrest-and-Jail-0.10.1.zip`: runtime files, README, and consolidated documentation; not a full source checkout.
+- `dist/Arrest-and-Jail-0.10.1-Vortex.zip`: runtime files only, for Vortex/manual installation. The deployer excludes documents and personal JSON.
 
 When bumping a version, update `tools/release.py`, runtime version strings, README, changelog, Nexus copy, and relevant diagnostic references together. Documentation cleanup alone needs no gameplay version bump or game installation.
 
 ## Public release uploads and GitHub
 
-Run `python tools/package_release.py` to prepare the public upload directory without installing anything or waiting for the game. It reuses packaging/hash validation and creates `dist/nexus/0.10.0/` with:
+Run `python tools/package_release.py` to prepare the public upload directory without installing anything or waiting for the game. It reuses packaging/hash validation and creates `dist/nexus/0.10.1/` with:
 
-- `Arrest-and-Jail-0.10.0.zip`: runtime-only installer with `bin`, `r6`, and `archive` directly at the ZIP root; compatible with Vortex and manual extraction.
+- `Arrest-and-Jail-0.10.1.zip`: runtime-only installer with `bin`, `r6`, and `archive` directly at the ZIP root; compatible with Vortex and manual extraction.
 - `INSTALL.md`, `CHANGELOG.md`, Nexus BBCode/summary, and the header image as separate publication files.
 - `release.json` with the version and source commit, plus `SHA256SUMS.txt` covering the upload files.
 
