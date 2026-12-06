@@ -58,7 +58,8 @@ class DeploymentTests(unittest.TestCase):
         self.write(installer.MOD + 'prison.json', b'user prison')
         self.write('r6/scripts/Other.reds', b'other mod')
         before = self.snapshot()
-        states = iter([True, True, False])
+        # The first check decides on hot deployment; RedHotTools is absent here.
+        states = iter([True, True, True, False])
         sleeps = []
 
         def sleep(seconds):
@@ -73,6 +74,74 @@ class DeploymentTests(unittest.TestCase):
         for name, data in before.items():
             self.assertEqual((self.game / name).read_bytes(), data)
         self.assertTrue((self.game / installer.STATE).is_file())
+
+    def install_hot_tools(self):
+        self.write(installer.HOT_TOOLS, b'fake plugin')
+
+    def test_hot_deploy_into_running_game_via_redhottools(self):
+        self.run_deploy()
+        self.install_hot_tools()
+        self.write(installer.MOD + 'settings.json', b'user settings')
+        archive = 'archive/pc/mod/arrest_and_jail_handcuffs.archive'
+        self.payload[archive] = b'new archive'
+        self.payload[installer.SCRIPTS + 'ArrestBridge.reds'] = b'hot script'
+        self.pack()
+        swaps = []
+
+        def redhottools(seconds):
+            # Emulates RedHotTools moving staged archives into archive/pc/mod.
+            for staged in (self.game / installer.HOT).glob('*.archive'):
+                os.replace(staged, self.game / 'archive/pc/mod' / staged.name)
+                swaps.append(staged.name)
+
+        report = self.run_deploy(running=lambda: True, sleep=redhottools)
+        self.assertEqual(report['status'], 'installed_hot')
+        self.assertEqual(swaps, ['arrest_and_jail_handcuffs.archive'])
+        for name, data in self.payload.items():
+            self.assertEqual((self.game / name).read_bytes(), data)
+        self.assertEqual((self.game / installer.MOD / 'settings.json').read_bytes(), b'user settings')
+        self.assertEqual(list((self.game / installer.HOT).iterdir()), [])
+        receipt = json.loads((self.game / installer.STATE).read_text())
+        self.assertEqual(receipt['status'], 'installed_hot')
+
+    def test_hot_deploy_falls_back_to_exit_when_archives_are_not_swapped(self):
+        self.run_deploy()
+        self.install_hot_tools()
+        archive = 'archive/pc/mod/arrest_and_jail_cell.archive'
+        self.payload[archive] = b'unswapped'
+        self.pack()
+        polls = iter([True] * (installer.HOT_POLLS + 3) + [False])
+        report = self.run_deploy(running=lambda: next(polls, False), sleep=lambda _: None)
+        self.assertEqual(report['status'], 'installed')
+        self.assertEqual((self.game / archive).read_bytes(), b'unswapped')
+        self.assertEqual(list((self.game / installer.HOT).iterdir()), [])
+
+    def test_hot_deploy_falls_back_when_a_file_is_locked(self):
+        self.run_deploy()
+        self.install_hot_tools()
+        self.payload[installer.MOD + 'init.lua'] = b'locked update'
+        self.pack()
+        real_write = installer.atomic_write
+        states = iter([True, True, False])
+
+        def locked(target, data):
+            if target.name == 'init.lua' and target.parent.name == 'arrest_and_jail' and states_seen['hot']:
+                states_seen['hot'] = False
+                raise PermissionError('file in use')
+            return real_write(target, data)
+
+        states_seen = {'hot': True}
+        with patch.object(installer, 'atomic_write', side_effect=locked):
+            report = self.run_deploy(running=lambda: next(states, False), sleep=lambda _: None)
+        self.assertEqual(report['status'], 'installed')
+        self.assertEqual((self.game / installer.MOD / 'init.lua').read_bytes(), b'locked update')
+
+    def test_no_hot_option_always_waits(self):
+        self.install_hot_tools()
+        states = iter([True, False])
+        report = self.run_deploy(running=lambda: next(states, False), sleep=lambda _: None, hot=False)
+        self.assertEqual(report['status'], 'installed')
+        self.assertFalse((self.game / installer.HOT).exists())
 
     def test_vortex_aaj_ownership_blocks_without_writes(self):
         self.write('vortex.deployment.json', json.dumps({'files': [{'relPath': installer.MOD + 'init.lua'}]}).encode())

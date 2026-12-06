@@ -1,4 +1,10 @@
-"""Install an AAJ runtime package after game exit; never write Vortex links."""
+"""Install an AAJ runtime package; never write Vortex links.
+
+With the game closed every file is replaced directly. With the game running
+and RedHotTools installed, scripts and Lua are replaced in place and changed
+archives are staged in archive/pc/hot, which RedHotTools swaps into
+archive/pc/mod. Anything that cannot be replaced while the game runs falls
+back to waiting for the game to exit and then installing normally."""
 import argparse
 import csv
 import datetime
@@ -21,6 +27,9 @@ ASSETS = {'archive/pc/mod/arrest_and_jail_cell.archive',
           'archive/pc/mod/arrest_and_jail_native_lab.archive',
           'archive/pc/mod/arrest_and_jail_native_lab.archive.xl'}
 STATE = '.aaj-deployment.json'
+HOT = 'archive/pc/hot/'
+HOT_TOOLS = 'red4ext/plugins/RedHotTools/RedHotTools.dll'
+HOT_POLLS = 60  # one per second while RedHotTools swaps staged archives
 
 
 def digest(data):
@@ -134,8 +143,87 @@ def atomic_write(target, data):
         temporary.unlink(missing_ok=True)
 
 
+def backup_files(game, names, backup_root):
+    stamp = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).strftime('%Y%m%d-%H%M%S-%f')
+    backup = backup_root / ('deploy-' + stamp)
+    backup.mkdir(parents=True, exist_ok=False)
+    originals = {}
+    for name in sorted(names | {STATE}):
+        target = safe_target(game, name)
+        data = target.read_bytes() if target.exists() else None
+        originals[name] = data
+        if data is not None:
+            saved = backup / 'files' / name
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            saved.write_bytes(data)
+    return backup, originals
+
+
+def hot_deploy(game, package, package_bytes, payload, backup_root, running, sleep):
+    """Install into the running game. Returns the report, or None to fall back."""
+    lock = safe_target(game, '.aaj-deployment.lock')
+    with lock.open('x', encoding='utf-8') as f:
+        f.write(str(os.getpid()))
+    staged = []
+    try:
+        names = preflight(game, payload)
+        changed = {n for n in names if n not in payload or not (game / n).is_file()
+                   or (game / n).read_bytes() != payload[n]}
+        archives = {n for n in changed if n.endswith('.archive')}
+        if any(n not in payload for n in archives):
+            print('HOT: a retired archive is loaded by the game; finishing after the game exits.', flush=True)
+            return None
+        backup, _ = backup_files(game, names, backup_root)
+        report = {'status': 'hot_prepared', 'game': str(game), 'package': str(package),
+                  'package_sha256': digest(package_bytes), 'backup': str(backup),
+                  'files': {n: digest(b) for n, b in payload.items()},
+                  'retired': sorted(names - payload.keys()), 'hot_archives': sorted(archives)}
+        report_path = backup / 'deployment.json'
+        report_path.write_text(json.dumps(report, indent=2), encoding='utf-8')
+        try:
+            for name in sorted(changed - archives):
+                target = safe_target(game, name)
+                if name in payload:
+                    atomic_write(target, payload[name])
+                else:
+                    target.unlink(missing_ok=True)
+        except OSError as error:
+            print(f'HOT: {error}; finishing after the game exits.', flush=True)
+            return None
+        for name in sorted(archives):
+            hot = safe_target(game, HOT + PurePosixPath(name).name)
+            atomic_write(hot, payload[name])
+            staged.append(hot)
+        if archives:
+            print(f'HOT: staged {len(archives)} archive(s) for RedHotTools; waiting for the swap.', flush=True)
+        for _ in range(HOT_POLLS):
+            if all((game / n).read_bytes() == payload[n] for n in archives):
+                break
+            if not running():
+                print('HOT: game exited before RedHotTools swapped the archives.', flush=True)
+                return None
+            sleep(1)
+        else:
+            print('HOT: RedHotTools did not swap the archives in time; finishing after the game exits.', flush=True)
+            return None
+        for name, data in payload.items():
+            if (game / name).read_bytes() != data:
+                raise RuntimeError(f'Installed file verification failed: {name}')
+        report['status'] = 'installed_hot'
+        atomic_write(safe_target(game, STATE), json.dumps(report, indent=2).encode('utf-8'))
+        report_path.write_text(json.dumps(report, indent=2), encoding='utf-8')
+        print(f'HOT DEPLOYED: {package.name}; verified {len(payload)} files into the running game. Backup: {backup}', flush=True)
+        print('In game: RedHotTools reload scripts if .reds changed, CET "Reload all mods" if Lua changed; '
+              'reload the save for entity, animation or item changes.', flush=True)
+        return report
+    finally:
+        for hot in staged:
+            hot.unlink(missing_ok=True)
+        lock.unlink(missing_ok=True)
+
+
 def deploy(game, package, backup_root=ROOT / 'backups', dry_run=False,
-           running=game_running, sleep=time.sleep):
+           running=game_running, sleep=time.sleep, hot=True):
     game = game.resolve()
     package = package.resolve()
     package_bytes = package.read_bytes()
@@ -143,9 +231,17 @@ def deploy(game, package, backup_root=ROOT / 'backups', dry_run=False,
     if dry_run:
         names = preflight(game, payload)
         report = {'dry_run': True, 'game': str(game), 'package': str(package),
-                  'files': len(payload), 'retired': sorted(names - payload.keys()), 'would_wait': running()}
+                  'files': len(payload), 'retired': sorted(names - payload.keys()), 'would_wait': running(),
+                  'hot_reload': (game / HOT_TOOLS).is_file()}
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return report
+    if hot and running():
+        if (game / HOT_TOOLS).is_file():
+            report = hot_deploy(game, package, package_bytes, payload, backup_root, running, sleep)
+            if report is not None:
+                return report
+        else:
+            print('HOT: RedHotTools is not installed, so archives cannot be swapped in a running game.', flush=True)
     wait_for_exit(running, sleep)
     preflight(game, payload)
     lock = safe_target(game, '.aaj-deployment.lock')
@@ -153,18 +249,7 @@ def deploy(game, package, backup_root=ROOT / 'backups', dry_run=False,
         f.write(str(os.getpid()))
     try:
         names = preflight(game, payload)
-        stamp = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).strftime('%Y%m%d-%H%M%S-%f')
-        backup = backup_root / ('deploy-' + stamp)
-        backup.mkdir(parents=True, exist_ok=False)
-        originals = {}
-        for name in sorted(names | {STATE}):
-            target = safe_target(game, name)
-            data = target.read_bytes() if target.exists() else None
-            originals[name] = data
-            if data is not None:
-                saved = backup / 'files' / name
-                saved.parent.mkdir(parents=True, exist_ok=True)
-                saved.write_bytes(data)
+        backup, originals = backup_files(game, names, backup_root)
         report = {'status': 'prepared', 'game': str(game), 'package': str(package),
                   'package_sha256': digest(package_bytes), 'backup': str(backup),
                   'files': {n: digest(b) for n, b in payload.items()},
@@ -220,9 +305,10 @@ def main():
     parser.add_argument('--game', type=Path, default=DEFAULT_GAME)
     parser.add_argument('--package', type=Path, default=RUNTIME_PACKAGE)
     parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--no-hot', action='store_true', help='Always wait for the game to exit')
     args = parser.parse_args()
     try:
-        deploy(args.game, args.package, dry_run=args.dry_run)
+        deploy(args.game, args.package, dry_run=args.dry_run, hot=not args.no_hot)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         parser.exit(1, f'Deployment stopped: {error}' + chr(10))
     except KeyboardInterrupt:

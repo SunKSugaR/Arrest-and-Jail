@@ -5,6 +5,7 @@ Keep native key values/timing, remap by rig bone name, drop the NPC extra joint
 and float tracks, and fill player-only bones from the player's reference pose.
 """
 import base64
+import copy
 import json
 import math
 import struct
@@ -141,3 +142,54 @@ def build(gender):
     assert all((i, c) in seen for i in range(len(target_bones)) for c in range(3))
     return document, {'rig': rig['rigPath'], 'bones': len(target_bones),
                       'remapped_keys': remapped, 'clip': CLIP, 'bytes': len(data)}
+
+
+# The inventory/wardrobe preview puppet uses the 71-bone base body rig, a
+# strict subset of the player skeleton. Reindex the finished player clip by
+# bone name and drop channels the preview rig does not have.
+PAPERDOLL_RIGS = {'female': ROOT / '.reference/restraints/json/woman_base.rig.json',
+                  'male': ROOT / '.reference/restraints/json/man_base.rig.json'}
+PAPERDOLL_RIG_PATHS = {'female': r'base\characters\base_entities\woman_base\woman_base.rig',
+                       'male': r'base\characters\base_entities\man_base\man_base.rig'}
+
+
+def paperdoll(player_document, gender):
+    document = copy.deepcopy(player_document)
+    source = Pose(PLAYER_GLBS[gender]).g['skins'][0]['extras']['boneNames']
+    rig = json.loads(PAPERDOLL_RIGS[gender].read_text(encoding='utf-8-sig'))['Data']['RootChunk']
+    target = [b['$value'] for b in rig['boneNames']]
+    mapping = {i: target.index(n) for i, n in enumerate(source) if n in target}
+    assert len(mapping) == len(target), 'preview rig must be a subset of the player rig'
+    root = document['Data']['RootChunk']
+    buffer = root['animations'][0]['Data']['animation']['Data']['animBuffer']['Data']
+    original = base64.b64decode(buffer['tempBuffer']['Bytes'])
+    blocks = {}
+    for field, keys in key_blocks(buffer, original):
+        blocks[field] = []
+        for index, component, raw, header in keys:
+            if index not in mapping:
+                continue
+            bits = struct.unpack_from('<H', raw, header)[0]
+            struct.pack_into('<H', raw, header, (bits & 0xe000) | mapping[index])
+            blocks[field].append(bytes(raw))
+    for field, values in blocks.items():
+        header = 0 if field == 'numConstAnimKeys' else 2
+        time_offset = 2 - header
+        values.sort(key=lambda raw: (struct.unpack_from('<H', raw, header)[0] & 0x1fff,
+                                    struct.unpack_from('<H', raw, time_offset)[0],
+                                    (struct.unpack_from('<H', raw, header)[0] >> 13) & 3))
+        buffer[field] = len(values)
+    data = b''.join(raw for values in blocks.values() for raw in values)
+    encoded = base64.b64encode(data).decode()
+    root['animationDataChunks'][0]['buffer']['Bytes'] = encoded
+    buffer['tempBuffer']['Bytes'] = encoded
+    buffer['dataAddress'].update(fsetInBytes=0, unkIndex=0, zeInBytes=len(data))
+    buffer.update(numJoints=len(target), numTracks=len(rig['trackNames']))
+    root['rig']['DepotPath']['$value'] = PAPERDOLL_RIG_PATHS[gender]
+    seen = set()
+    for _, keys in key_blocks(buffer, data):
+        for index, component, _, _ in keys:
+            assert index < len(target)
+            seen.add((index, component))
+    assert all((i, c) in seen for i in range(len(target)) for c in range(3))
+    return document, {'rig': PAPERDOLL_RIG_PATHS[gender], 'bones': len(target), 'bytes': len(data)}

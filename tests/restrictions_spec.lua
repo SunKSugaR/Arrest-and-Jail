@@ -24,13 +24,15 @@ records['GameplayRestriction.NoCyberware']={source='NoCyberware'}
 assert(Restrictions.registerRecords())
 
 local pulses,resets,notices=0,0,{}
-local last,failed,missing,manual,unlocked
+local last,failed,missing,manual,unlocked,wardrobe,keyNotice
 local player={}
 local bridge={Pulse=function(_,p,combat,police,radius,handcuffs)
     eq(p,player);pulses=pulses+1;last={combat=combat,police=police,radius=radius,handcuffs=handcuffs};return not failed
 end,Reset=function(_,p)assert(p==nil or p==player);resets=resets+1;last=nil end,
 Diagnostic=function()return 'native diagnostic' end,
-ManualRequested=function()return manual==true end,CustodyUnlocked=function()return unlocked==true end}
+ManualRequested=function()return manual==true end,CustodyUnlocked=function()return unlocked==true end,
+WardrobeSync=function(_,p)eq(p,player);local w=wardrobe;wardrobe=nil;return w or '' end,
+ConsumeKeyNotice=function()local k=keyNotice;keyNotice=false;return k==true end}
 Game={GetScriptableServiceContainer=function()return {GetService=function(_,name)
     eq(name,'AAJPrisonRestrictions');if not missing then return bridge end
 end}end}
@@ -117,6 +119,11 @@ assert(r:sync());eq(last,nil)
 config.prisonCombatRestriction=true;assert(r:sync());assert(last.combat and not last.handcuffs)
 config.prisonCombatRestriction=false;unlocked=false
 assert(r:sync());assert(last.handcuffs)
+-- Wardrobe wear requests and key confiscation each notify exactly once.
+local before=#notices
+wardrobe='已从衣柜戴上手铐，取下需要钥匙。';keyNotice=true;assert(r:sync())
+assert(#notices==before+2 and notices[before+1]:find('衣柜',1,true) and notices[before+2]:find('没收',1,true))
+assert(r:sync());assert(#notices==before+2)
 HandcuffItem.ready=oldItemReady;HandcuffItem.error=nil
 Game,CName,TweakDB=oldGame,oldCName,oldTweakDB
 Restrictions.recordsReady,Restrictions.recordError=oldReady,oldError

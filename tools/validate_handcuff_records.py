@@ -59,7 +59,7 @@ def main():
     path = args.game/'r6/cache/tweakdb.bin'
     data = path.read_bytes()
     fields, records = schema(data)
-    types = {fnv(kind):kind for base in ('Bool', 'String', 'CName', 'TweakDBID', 'gamedataLocKeyWrapper', 'raRef:CResource')
+    types = {fnv(kind):kind for base in ('Bool', 'String', 'CName', 'TweakDBID', 'Float', 'gamedataLocKeyWrapper', 'raRef:CResource')
              for kind in (base, 'array:'+base)}
     origins = {}
     checked = {}
@@ -70,6 +70,17 @@ def main():
     def clone(target, source):
         assert exists(source), f'Missing clone source {source}'
         origins[target] = origins.get(source, source)
+        return True
+
+    # Records created at runtime take their flat schema from a vanilla example.
+    examples = {'gamedataConstantStatModifier_Record': 'Price.BasePrice',
+                'gamedataVendorItem_Record': 'Vendors.Market_inline0'}
+
+    def create(target, kind):
+        assert kind in examples, f'Unexpected created record type {kind}'
+        assert not exists(target), f'{target} already exists'
+        assert exists(examples[kind])
+        origins[target] = examples[kind]
         return True
 
     def field_type(name):
@@ -83,11 +94,13 @@ def main():
     lua = LuaRuntime(unpack_returned_tuples=True)
     lua.globals().record_exists = exists
     lua.globals().clone_record = clone
+    lua.globals().create_record = create
     lua.globals().field_type = field_type
     lua.execute('''
         CName={new=function(value)return {redType='CName',value=value}end}
         ResRef={FromString=function(value)return {redType='raRef:CResource',value=value}end}
-        TweakDBID={new=function(value)
+        TweakDBID={new=function(value,suffix)
+            if suffix then return value..suffix end
             assert(record_exists(value),'Missing referenced record: '..value)
             return {redType='TweakDBID',value=value}
         end}
@@ -103,10 +116,14 @@ def main():
             end
             if kind=='String' then return type(value)=='string' end
             if kind=='Bool' then return type(value)=='boolean' end
+            if kind=='Float' then return type(value)=='number' end
             return type(value)=='table' and value.redType==kind
         end
         TweakDB={GetRecord=function(_,name)return record_exists(name)end,
             CloneRecord=function(_,target,source)return clone_record(target,source)end,
+            CreateRecord=function(_,target,kind)return create_record(target,kind)end,
+            -- Vendor iteration is runtime data; the flat types are asserted below.
+            GetRecords=function()return {}end,GetFlat=function()return nil end,
             SetFlat=function(_,name,value)
                 local kind=field_type(name)
                 assert(matches(value,kind),'Wrong value type for '..name..'; expected '..kind)
@@ -125,6 +142,9 @@ def main():
         assert bad_text != source_text
         ok, error = lua.execute(bad_text).registerRecords()
         assert not ok and expected in str(error), (expected, error)
+    # Keys stock vendors by these flats; their types must match the Lua values.
+    assert field_type('Vendors.Market.vendorType') == 'TweakDBID'
+    assert field_type('Vendors.Market.itemStock') == 'array:TweakDBID'
     item = lua.execute(source_text)
     for _ in range(2):
         ok, error = item.registerRecords()

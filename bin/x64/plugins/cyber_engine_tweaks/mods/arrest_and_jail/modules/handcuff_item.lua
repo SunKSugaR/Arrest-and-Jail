@@ -1,6 +1,49 @@
 -- A real inventory item in an AAJ-only attachment slot. Clothing and arm
 -- cyberware slots are never displaced. REDscript owns equip/remove lifecycle.
+-- With EquipmentEx the cuffs also list under its right-wrist outfit slot; its
+-- equip/unequip calls are routed back into AAJ, never attached a second time.
 local Item={}
+Item.wristSlot='OutfitSlots.WristRight'
+-- General stores and junk shops stock the key. Ripperdoc screens list cyberware only.
+Item.keyVendorTypes={'VendorType.Market','VendorType.Junk'}
+
+local function price(id,value)
+    if not TweakDB:GetRecord(id) then
+        assert(TweakDB:CreateRecord(id,'gamedataConstantStatModifier_Record'),'Cannot create '..id)
+    end
+    assert(TweakDB:SetFlat(id..'.statType',TweakDBID.new('BaseStats.Price')),'Cannot set price stat')
+    assert(TweakDB:SetFlat(id..'.modifierType',CName.new('Additive')),'Cannot set price modifier')
+    assert(TweakDB:SetFlat(id..'.value',value),'Cannot set price value')
+    return TweakDBID.new(id)
+end
+
+local function stockKey()
+    local ware='AAJ.HandcuffKeyVendorItem'
+    if not TweakDB:GetRecord(ware) then
+        assert(TweakDB:CreateRecord(ware,'gamedataVendorItem_Record'),'Cannot create key stock')
+    end
+    assert(TweakDB:SetFlat(ware..'.item',TweakDBID.new('Items.AAJHandcuffKey')),'Cannot set key stock item')
+    local wareID,types,count=TweakDBID.new(ware),{},0
+    for _,name in ipairs(Item.keyVendorTypes) do types[#types+1]=TweakDBID.new(name) end
+    for _,vendor in ipairs(TweakDB:GetRecords('gamedataVendor_Record') or {}) do
+        local id=vendor:GetID()
+        local kind=TweakDB:GetFlat(TweakDBID.new(id,'.vendorType'))
+        local matched=false
+        for _,wanted in ipairs(types) do if kind==wanted then matched=true end end
+        if matched then
+            local stock=TweakDB:GetFlat(TweakDBID.new(id,'.itemStock')) or {}
+            local present=false
+            for _,entry in ipairs(stock) do if entry==wareID then present=true end end
+            if not present then
+                stock[#stock+1]=wareID
+                assert(TweakDB:SetFlat(TweakDBID.new(id,'.itemStock'),stock),'Cannot stock key')
+            end
+            count=count+1
+        end
+    end
+    return count
+end
+
 function Item.registerRecords()
     local ok,err=pcall(function()
         for _,icon in ipairs({{'AAJHandcuffs','handcuffs'},{'AAJHandcuffKey','handcuff_key'}}) do
@@ -22,14 +65,18 @@ function Item.registerRecords()
         end
         -- These flats are gamedataLocKeyWrapper, not CString. IDs resolve via
         -- the ArchiveXL onscreen resources built from resources/handcuffs/text.json.
+        -- The AAJ slot stays first; EquipmentEx reads the last slot as its outfit slot.
+        local placement={TweakDBID.new(slot)}
+        Item.wardrobe=TweakDB:GetRecord(Item.wristSlot) and true or false
+        if Item.wardrobe then placement[2]=TweakDBID.new(Item.wristSlot) end
         local flats={entityName=CName.new('aaj_handcuffs'),appearanceName=CName.new('default'),
             isGarment=false,useHeadgearGarmentAggregator=false,appearanceSuffixes={},
             displayName=LocKey(812400900001),localizedDescription=LocKey(812400900002),
             iconPath='AAJHandcuffs',
             equipArea=TweakDBID.new('EquipmentArea.Quest'),
             itemType=TweakDBID.new('ItemType.Gen_Misc'),
-            itemCategory=TweakDBID.new('ItemCategory.General'),
-            placementSlots={TweakDBID.new(slot)},
+            itemCategory=TweakDBID.new('ItemCategory.Clothing'),
+            placementSlots=placement,
             tags={CName.new('Quest'),CName.new('AAJHandcuffs')},
             OnEquip={},OnAttach={},OnLooted={},equipPrereqs={},visualTags={},statModifiers={},statModifierGroups={},
             objectActions={},buyPrice={},sellPrice={}}
@@ -40,10 +87,16 @@ function Item.registerRecords()
         if not TweakDB:GetRecord(keyId) then
             assert(TweakDB:CloneRecord(keyId,id),'Cannot create handcuff key')
         end
+        -- An ordinary droppable, sellable item: no Quest tag, so prison custody
+        -- and the vanilla drop action both treat it like any loose belonging.
         for key,value in pairs({displayName=LocKey(812400900003),localizedDescription=LocKey(812400900004),
-            placementSlots={},iconPath='AAJHandcuffKey',tags={CName.new('Quest'),CName.new('AAJHandcuffKey')}}) do
+            placementSlots={},iconPath='AAJHandcuffKey',tags={CName.new('AAJHandcuffKey')},
+            itemCategory=TweakDBID.new('ItemCategory.General'),
+            objectActions={TweakDBID.new('ItemAction.Drop')},
+            buyPrice={price('AAJ.HandcuffKeyBuyPrice',250)},sellPrice={price('AAJ.HandcuffKeySellPrice',40)}}) do
             assert(TweakDB:SetFlat(keyId..'.'..key,value),'Cannot set cuff key '..key)
         end
+        Item.keyVendors=stockKey()
     end)
     Item.ready=ok;Item.error=not ok and tostring(err) or nil
     return ok,err
@@ -67,6 +120,9 @@ local messages={
     equip_requested='已请求佩戴；下方状态会显示是否装备成功。',
     need_key='背包里没有手铐钥匙，无法解锁。',
     unlocked='已用钥匙解锁。手铐与钥匙均保留，本次刑期不会自动重新戴铐。',
+    key_dropped='手在背后够不准，钥匙掉到了脚边。捡起来再试。',
+    unlock_slipped='钥匙没能插进锁孔，再试一次。',
+    ripperdoc_removed='义体医生取下了手铐。',need_money='钱不够，义体医生拒绝了。',
     emergency_removed='已应急取下手铐，物品保留；没有改变刑期或释放角色。'
 }
 
@@ -89,7 +145,8 @@ function Item.perform(api,action)
 end
 
 function Item.draw(api)
-    ImGui.TextWrapped('领取后可直接从原生背包佩戴手铐，点击已佩戴手铐或使用钥匙即可解锁。钥匙可重复使用；下方按钮也可用于测试。')
+    ImGui.TextWrapped('领取后可从背包或 EquipmentEx 衣柜（右手腕）佩戴手铐，在衣柜取下等同用钥匙解锁。钥匙解锁有一半几率脱手掉到脚边，捡起后再试；入狱时钥匙会被没收。杂货店与旧货店出售钥匙，义体医生也可以收费取下手铐。')
+    ImGui.TextWrapped('戴铐期间：上衣（外套、内衣、整套服装）不能穿脱，主动义体和手臂义体无法使用。'..(Item.wardrobe and '' or ' 未检测到 EquipmentEx，衣柜栏位不可用。')..' 出售钥匙的商店数：'..tostring(Item.keyVendors or 0))
     ImGui.TextWrapped('背包位置：全部物品 / 任务物品。旧存档已有物品但未显示时，再点一次对应的领取按钮可刷新显示，不会重复发放。')
     local bridge=api.restrictions:getBridge()
     ImGui.TextWrapped(bridge and bridge:CuffInventory(api:player()) or '手铐桥接未加载。')

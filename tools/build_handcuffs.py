@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'build/handcuffs'
 SOURCE = ROOT / '.reference/restraints/json/handcuffs_a_closed.mesh.json'
 GRAPH_SOURCE = ROOT / '.reference/restraints/json/player_base.animgraph.json'
+PAPERDOLL_GRAPH_SOURCE = ROOT / '.reference/restraints/json/player_paperdoll.animgraph.json'
 CLI = [str(ROOT / '.tools/dotnet/dotnet.exe'), str(ROOT / '.tools/wolvenkit10/WolvenKit.CLI.dll')]
 ITEM_SOURCE = ROOT / '.reference/restraints/json/handcuffs_a_closed.ent.json'
 TEXT_SOURCE = ROOT / 'resources/handcuffs/text.json'
@@ -222,8 +223,10 @@ def split(document, sign):
     return result, counts
 
 
-def graph_overlay():
-    document = json.loads(GRAPH_SOURCE.read_text(encoding='utf-8-sig'))
+def graph_overlay(source=GRAPH_SOURCE, output_name='back_cuffs', on=0):
+    # on=1 starts the overlay fully applied. Both graphs start off: preview
+    # puppets are spawned once at load and reused, so script drives the value.
+    document = json.loads(source.read_text(encoding='utf-8-sig'))
     graph = document['Data']['RootChunk']
     nodes = {}
 
@@ -236,15 +239,23 @@ def graph_overlay():
         elif isinstance(value, list):
             for child in value:
                 walk(child)
+    if source != GRAPH_SOURCE:
+        # Node templates missing from this graph come from the player graph.
+        walk(json.loads(GRAPH_SOURCE.read_text(encoding='utf-8-sig'))['Data']['RootChunk'])
+        templates = list(nodes.values())
+        nodes.clear()
     walk(graph)
     next_id = max(map(int, nodes)) + 1
+    if source == GRAPH_SOURCE:
+        templates = list(nodes.values())
 
     def name(value):
         return {'$type': 'CName', '$storage': 'string', '$value': value}
 
     def node(kind, **changes):
         nonlocal next_id
-        value = copy.deepcopy(next(n for n in nodes.values() if n.get('$type') == kind))
+        own = [n for n in nodes.values() if n.get('$type') == kind]
+        value = copy.deepcopy((own or [n for n in templates if n.get('$type') == kind])[0])
         value.update(changes)
         value['poseInfoLogger'] = None
         value['id'] = 4294967295  # uninitialized engine node index, not zero
@@ -261,11 +272,11 @@ def graph_overlay():
     # group/member instead, so it cannot read this standalone control value.
     variable = {'HandleId': str(next_id), 'Data': {
         '$type': 'animAnimVariableFloat', 'name': name('aaj_back_cuffs'),
-        'default': 0, 'value': 0, 'min': 0, 'max': 1, 'enableDebug': 0}}
+        'default': on, 'value': on, 'min': 0, 'max': 1, 'enableDebug': 0}}
     next_id += 1
     graph['variables']['Data']['floatVariables'].append(variable)
     damp = node('animAnimNode_DampFloat', defaultIncreaseSpeed=2.5, defaultDecreaseSpeed=1000,
-                defaultInitialValue=0, startFromDefaultValue=1, rangeMin=0, rangeMax=1, wrapAroundRange=0,
+                defaultInitialValue=on, startFromDefaultValue=1, rangeMin=0, rangeMax=1, wrapAroundRange=0,
                 inputNode={'$type': 'animFloatLink', 'node': input_node},
                 increaseSpeedNode=copy.deepcopy(empty_float), decreaseSpeedNode=copy.deepcopy(empty_float))
     mask = {'HandleId': str(next_id), 'Data': {'$type': 'animPoseBlendMethod_BoneBranch', 'bones': [
@@ -283,20 +294,20 @@ def graph_overlay():
     output['node'] = {'$type': 'animPoseLink', 'node': blend}
     for added in (clip, input_node, damp, blend):
         graph['nodesToInit'].append({'HandleRefId': added['HandleId']})
-    path = WORK / 'json/back_cuffs.animgraph.json'
+    path = WORK / f'json/{output_name}.animgraph.json'
     path.write_text(json.dumps(document, indent=2), encoding='utf-8')
-    run('graph-build', 'convert', 'deserialize', path, '-o', WORK / 'archive/aaj/restraints')
-    binary = WORK / 'archive/aaj/restraints/back_cuffs.animgraph'
+    run(output_name + '-graph-build', 'convert', 'deserialize', path, '-o', WORK / 'archive/aaj/restraints')
+    binary = WORK / f'archive/aaj/restraints/{output_name}.animgraph'
     assert binary.read_bytes().startswith(b'CR2W')
-    run('graph-roundtrip', 'convert', 'serialize', binary, '-o', WORK / 'verify')
-    checked = json.loads((WORK / 'verify/back_cuffs.animgraph.json').read_text(encoding='utf-8-sig'))
+    run(output_name + '-graph-roundtrip', 'convert', 'serialize', binary, '-o', WORK / 'verify')
+    checked = json.loads((WORK / f'verify/{output_name}.animgraph.json').read_text(encoding='utf-8-sig'))
     nodes.clear()
     walk(checked['Data']['RootChunk'])
     layers = [n for n in nodes.values() if n.get('$type') == 'animAnimNode_FloatVariable' and n['variableName']['$value'] == 'aaj_back_cuffs']
     assert len(layers) == 1
     variables = checked['Data']['RootChunk']['variables']['Data']['floatVariables']
     declared = [v['Data'] for v in variables if v['Data']['name']['$value'] == 'aaj_back_cuffs']
-    assert len(declared) == 1 and declared[0]['default'] == 0 and declared[0]['value'] == 0
+    assert len(declared) == 1 and declared[0]['default'] == on and declared[0]['value'] == on
     return {'sha256': hashlib.sha256(binary.read_bytes()).hexdigest(), 'nodes_added': 4}
 
 
@@ -343,7 +354,21 @@ def main():
         assert root['rig'] == document['Data']['RootChunk']['rig']
         assert root['animationDataChunks'][0]['buffer']['Bytes'] == document['Data']['RootChunk']['animationDataChunks'][0]['buffer']['Bytes']
         animations[gender]['sha256'] = hashlib.sha256(binary.read_bytes()).hexdigest()
+        # Inventory and wardrobe preview puppet (base body rig).
+        preview, report = retarget_handcuffs.paperdoll(document, gender)
+        name = f'back_cuffs_paperdoll_{gender}'
+        path = WORK / f'json/{name}.anims.json'
+        path.write_text(json.dumps(preview, indent=2), encoding='utf-8')
+        run(name + '-build', 'convert', 'deserialize', path, '-o', WORK / 'archive/aaj/restraints')
+        binary = WORK / f'archive/aaj/restraints/{name}.anims'
+        run(name + '-roundtrip', 'convert', 'serialize', binary, '-o', WORK / 'verify')
+        checked = json.loads((WORK / f'verify/{name}.anims.json').read_text(encoding='utf-8-sig'))['Data']['RootChunk']
+        assert checked['rig'] == preview['Data']['RootChunk']['rig']
+        assert checked['animationDataChunks'][0]['buffer']['Bytes'] == preview['Data']['RootChunk']['animationDataChunks'][0]['buffer']['Bytes']
+        report['sha256'] = hashlib.sha256(binary.read_bytes()).hexdigest()
+        animations['paperdoll_' + gender] = report
     graph_report = graph_overlay()
+    graph_report['paperdoll'] = graph_overlay(PAPERDOLL_GRAPH_SOURCE, 'back_cuffs_paperdoll')
     item_report = item_entity()
     text_report = localization()
     icon_report = handcuff_icons.build(WORK, source['Header'], run)
@@ -353,8 +378,9 @@ def main():
     for side in records:
         relative = Path(f'aaj/restraints/cuff_{side}.mesh')
         assert (WORK / 'extract' / relative).read_bytes() == (WORK / 'archive' / relative).read_bytes()
-    relative = Path('aaj/restraints/back_cuffs.animgraph')
-    assert (WORK / 'extract' / relative).read_bytes() == (WORK / 'archive' / relative).read_bytes()
+    for graph_name in ('back_cuffs', 'back_cuffs_paperdoll'):
+        relative = Path(f'aaj/restraints/{graph_name}.animgraph')
+        assert (WORK / 'extract' / relative).read_bytes() == (WORK / 'archive' / relative).read_bytes()
     for gender in animations:
         relative = Path(f'aaj/restraints/back_cuffs_{gender}.anims')
         assert (WORK / 'extract' / relative).read_bytes() == (WORK / 'archive' / relative).read_bytes()
@@ -365,8 +391,8 @@ def main():
               'graph': graph_report, 'animations': animations, 'equipment': item_report, 'localization': text_report, 'icons': icon_report,
               'sha256': hashlib.sha256(archive.read_bytes()).hexdigest(),
               'sources': {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-                          for p in (SOURCE, GRAPH_SOURCE, ITEM_SOURCE, TEXT_SOURCE, ITEM_LUA, XL_CONFIG, Path(__file__), Path(retarget_handcuffs.__file__),
-                                    Path(handcuff_pose.__file__), Path(sleep_pose.__file__), Path(handcuff_icons.__file__),
+                          for p in (SOURCE, GRAPH_SOURCE, PAPERDOLL_GRAPH_SOURCE, *retarget_handcuffs.PAPERDOLL_RIGS.values(), ITEM_SOURCE, TEXT_SOURCE, ITEM_LUA, XL_CONFIG, Path(__file__), Path(retarget_handcuffs.__file__),
+                                    Path(handcuff_pose.__file__), Path(sleep_pose.__file__), Path(handcuff_icons.__file__), Path(handcuff_icons.render_icons.__file__),
                                     retarget_handcuffs.SOURCE, retarget_handcuffs.NATIVE_GLB,
                                     *retarget_handcuffs.PLAYER_GLBS.values())}}
     (WORK / 'validation.json').write_text(json.dumps(report, indent=2), encoding='utf-8')

@@ -1,9 +1,16 @@
 local Item=require('modules/handcuff_item')
 local db,names,ids,loc,res=TweakDB,CName,TweakDBID,LocKey,ResRef
 local ready,err=Item.ready,Item.error
-local records={['AttachmentSlots.Chest']={},['Items.Glasses_01_basic_01']={},['UIIcon.Filter_QuestItems']={}}
+local records={['AttachmentSlots.Chest']={},['Items.Glasses_01_basic_01']={},['UIIcon.Filter_QuestItems']={},
+    ['OutfitSlots.WristRight']={}}
+-- Vendors: one drugstore, one clothing store. Only the drugstore stocks keys.
+local vendorFlats={['Vendors.medic.vendorType']='VendorType.Market',['Vendors.medic.itemStock']={'Vendors.old'},
+    ['Vendors.clothes.vendorType']='VendorType.Clothes',['Vendors.clothes.itemStock']={}}
+local vendors={{GetID=function()return 'Vendors.medic' end},{GetID=function()return 'Vendors.clothes' end}}
+local created=0
 local flats,clones={},0
-CName={new=function(s)return s end};TweakDBID=CName
+CName={new=function(s)return s end}
+TweakDBID={new=function(a,b)return b and (a..b) or a end}
 ResRef={FromString=function(s)return {path=s}end}
 -- Verified against the installed tweakdb.bin: both text fields are
 -- gamedataLocKeyWrapper. A permissive string mock hid the 0.9.3 failure.
@@ -15,6 +22,13 @@ end
 LocKey=makeLocKey
 local fail
 TweakDB={GetRecord=function(_,key)return records[key]end,
+    CreateRecord=function(_,id,kind)
+        assert(not records[id]);assert(id:match('^AAJ%.'))
+        assert(kind=='gamedataConstantStatModifier_Record' or kind=='gamedataVendorItem_Record')
+        records[id]={};created=created+1;return true
+    end,
+    GetRecords=function(_,kind)assert(kind=='gamedataVendor_Record');return vendors end,
+    GetFlat=function(_,key)local v=vendorFlats[key];if type(v)=='table' then local c={} for i,x in ipairs(v) do c[i]=x end return c end;return v end,
     CloneRecord=function(_,target,source)
         assert(records[source]);assert(not records[target])
         assert(target=='Items.AAJHandcuffs' or target=='Items.AAJHandcuffKey' or target=='AttachmentSlots.AAJHandcuffs'
@@ -22,7 +36,9 @@ TweakDB={GetRecord=function(_,key)return records[key]end,
         records[target]={};clones=clones+1;return true
     end,
     SetFlat=function(_,key,value)
+        if key:match('^Vendors%.') then assert(key=='Vendors.medic.itemStock');vendorFlats[key]=value;return true end
         assert(key:match('^Items%.AAJHandcuffs%.') or key:match('^Items%.AAJHandcuffKey%.') or key:match('^AttachmentSlots%.AAJHandcuffs%.')
+            or key:match('^AAJ%.HandcuffKey')
             or key:match('^UIIcon%.AAJHandcuffs%.') or key:match('^UIIcon%.AAJHandcuffKey%.'))
         if key==fail then return false end
         if key:match('%.displayName$') or key:match('%.localizedDescription$') then
@@ -30,8 +46,21 @@ TweakDB={GetRecord=function(_,key)return records[key]end,
         end
         flats[key]=value;return true
     end}
-assert(Item.registerRecords());assert(clones==5)
-assert(Item.registerRecords());assert(clones==5)
+assert(Item.registerRecords());assert(clones==5 and created==3)
+assert(Item.registerRecords());assert(clones==5 and created==3)
+-- Stocked once in the drugstore, idempotent, existing stock preserved.
+local stock=vendorFlats['Vendors.medic.itemStock']
+assert(#stock==2 and stock[1]=='Vendors.old' and stock[2]=='AAJ.HandcuffKeyVendorItem' and Item.keyVendors==1)
+assert(#vendorFlats['Vendors.clothes.itemStock']==0)
+assert(flats['AAJ.HandcuffKeyVendorItem.item']=='Items.AAJHandcuffKey')
+assert(flats['AAJ.HandcuffKeyBuyPrice.value']==250 and flats['AAJ.HandcuffKeyBuyPrice.statType']=='BaseStats.Price')
+-- Wardrobe: AAJ slot first, EquipmentEx right wrist last; clothing category.
+assert(Item.wardrobe and flats['Items.AAJHandcuffs.placementSlots'][2]=='OutfitSlots.WristRight')
+assert(flats['Items.AAJHandcuffs.itemCategory']=='ItemCategory.Clothing')
+-- The key is an ordinary droppable item, without the Quest tag.
+assert(#flats['Items.AAJHandcuffKey.tags']==1 and flats['Items.AAJHandcuffKey.tags'][1]=='AAJHandcuffKey')
+assert(flats['Items.AAJHandcuffKey.objectActions'][1]=='ItemAction.Drop')
+assert(flats['Items.AAJHandcuffKey.itemCategory']=='ItemCategory.General')
 assert(flats['Items.AAJHandcuffs.iconPath']=='AAJHandcuffs')
 assert(flats['Items.AAJHandcuffKey.iconPath']=='AAJHandcuffKey')
 assert(flats['UIIcon.AAJHandcuffs.atlasPartName']=='handcuffs')
@@ -47,7 +76,6 @@ assert(#flats['Items.AAJHandcuffs.appearanceSuffixes']==0)
 assert(#flats['Items.AAJHandcuffs.objectActions']==0)
 assert(#flats['Items.AAJHandcuffs.OnLooted']==0)
 assert(#flats['Items.AAJHandcuffKey.placementSlots']==0)
-assert(flats['Items.AAJHandcuffKey.tags'][2]=='AAJHandcuffKey')
 assert(flats['Items.AAJHandcuffs.displayName'].id==812400900001)
 assert(flats['Items.AAJHandcuffs.localizedDescription'].id==812400900002)
 assert(flats['Items.AAJHandcuffKey.displayName'].id==812400900003)
@@ -69,4 +97,4 @@ fail=nil;assert(Item.registerRecords())
 fail='Items.AAJHandcuffs.placementSlots'
 assert(not Item.registerRecords());assert(not Item.ready and Item.error:find('placementSlots'))
 TweakDB,CName,TweakDBID,LocKey,ResRef=db,names,ids,loc,res;Item.ready,Item.error=ready,err
-print('Handcuff equipment records: isolated slot, idempotent registration, no inherited actions/prerequisites and failed registration reported')
+print('Handcuff equipment records: isolated slot plus EquipmentEx wrist, droppable priced key stocked once, idempotent registration and failed registration reported')

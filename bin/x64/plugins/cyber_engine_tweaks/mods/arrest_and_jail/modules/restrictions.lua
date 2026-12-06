@@ -52,6 +52,8 @@ function Restrictions:sync(state)
         return false
     end
     local player=self.api:player()
+    local wardrobe=player and not self.api.loading and bridge:WardrobeSync(player) or ''
+    if wardrobe~='' then self.api:notify(wardrobe) end
     local unlocked=player and bridge:CustodyUnlocked(player) or false
     local manual=player and bridge:ManualRequested(player) or false
     state=state or self.api:readState()
@@ -69,6 +71,9 @@ function Restrictions:sync(state)
         bridge:Reset(player);self.error='服刑限制范围配置无效。';return false
     end
     local ready=bridge:Pulse(player,combat,police,radius+2,handcuffs and HandcuffItem.ready==true)
+    if bridge:ConsumeKeyNotice() then self.api:notify('手铐钥匙已被没收。') end
+    local trace=bridge.PreviewTrace and bridge:PreviewTrace() or ''
+    if trace~='' then print('[Arrest and Jail] Preview: '..trace) end
     if (combat or manual) and not Restrictions.recordsReady then
         self.error='禁战资源未就绪：'..tostring(Restrictions.recordError)
     elseif (handcuffs or manual) and not HandcuffItem.ready then

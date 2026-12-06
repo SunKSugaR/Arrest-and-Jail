@@ -432,6 +432,8 @@ public class AAJCustodySystem extends ScriptableSystem {
     let category = RPGManager.GetItemCategory(id);
     let kind = data.GetItemType();
     if ItemID.GetTDBID(id) == ItemID.GetTDBID(MarketSystem.Money()) { return "money"; }
+    // Handcuff keys are confiscated outright by the restriction service.
+    if ItemID.GetTDBID(id) == t"Items.AAJHandcuffKey" { return "confiscated_key"; }
     if data.HasTag(n"Quest") || data.HasTag(n"UnequipBlocked") || data.HasTag(n"QuestItem") { return "quest_or_locked"; }
     if Equals(category, gamedataItemCategory.Cyberware) || data.HasTag(n"Cyberware") || data.HasTag(n"CyberwareWeapon") || data.HasTag(n"Fists") || data.HasTag(n"BaseFists") { return "cyberware_or_body"; }
     if Equals(EquipmentSystem.GetEquipAreaType(id), gamedataEquipmentArea.ArmsCW)

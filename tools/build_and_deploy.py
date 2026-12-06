@@ -1,4 +1,4 @@
-"""Default development workflow: validate, build, wait for game exit, deploy AAJ."""
+"""Default development workflow: validate, build, deploy AAJ (hot into a running game when possible)."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -12,6 +12,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--game', type=Path, default=DEFAULT_GAME)
     parser.add_argument('--dry-run', action='store_true', help='Build and inspect only; never deploy or wait')
+    parser.add_argument('--no-hot', action='store_true', help='Always wait for the game to exit')
     args = parser.parse_args()
     commands = [
         ['-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_deploy.py'],
@@ -29,7 +30,7 @@ def main():
     for command in commands:
         print('RUN: ' + ' '.join(command), flush=True)
         subprocess.run([sys.executable, *command], cwd=ROOT, check=True)
-    deploy(args.game, RUNTIME_PACKAGE, dry_run=args.dry_run)
+    deploy(args.game, RUNTIME_PACKAGE, dry_run=args.dry_run, hot=not args.no_hot)
 
 
 if __name__ == '__main__':

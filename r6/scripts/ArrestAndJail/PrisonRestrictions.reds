@@ -25,6 +25,18 @@ public class AAJPrisonRestrictions extends ScriptableService {
   private let cuffs: ref<AAJHandcuffEquipment>;
   private let nextHolster: Float;
   private let cuffError: String;
+  private let keyNotice: Bool;
+  public let wardrobeSnapshot: Bool;
+  public let wardrobeActive: Bool;
+  public let wardrobeSlots: array<TweakDBID>;
+  public let wardrobeTorso: array<TweakDBID>;
+  private let torsoListener: ref<AttachmentSlotsScriptListener>;
+  private let torsoListenerOwner: wref<PlayerPuppet>;
+  private let torsoPending: Bool;
+  private let torsoNotice: Bool;
+  // Syncs since the player attached; the torso snapshot waits for EquipmentEx
+  // to finish restoring the outfit after a load.
+  public let wardrobeWarmup: Int32;
 
   public static func Get() -> ref<AAJPrisonRestrictions> {
     return GameInstance.GetScriptableServiceContainer().GetService(n"AAJPrisonRestrictions") as AAJPrisonRestrictions;
@@ -72,6 +84,75 @@ public class AAJPrisonRestrictions extends ScriptableService {
         && (this.InScope() || (this.manualCuffs && this.PlayerAvailable())));
   }
 
+  // Cuffs this service holds on (worn, or a pending wear request/sentence).
+  public final func CuffsLocked(target: ref<GameObject>) -> Bool {
+    return IsDefined(target) && target == this.player && this.handcuffs && this.Now() <= this.pulseUntil;
+  }
+
+  public static func RipperdocFee() -> Int32 { return 500; }
+
+  // Booking takes the key for good. Keys are ordinary items, so this also
+  // catches one bought or picked up while still inside the cell radius.
+  private final func ConfiscateKeys(player: ref<PlayerPuppet>) {
+    let ts = GameInstance.GetTransactionSystem(player.GetGame());
+    let data = ts.GetItemData(player, ItemID.CreateQuery(t"Items.AAJHandcuffKey"));
+    if !IsDefined(data) { return; }
+    let quantity = ts.GetItemQuantity(player, data.GetID());
+    if quantity > 0 && ts.RemoveItemByTDBID(player, t"Items.AAJHandcuffKey", quantity, true) {
+      this.keyNotice = true;
+    }
+  }
+
+  // Mirrors cuff state into the EquipmentEx wardrobe and holds the torso while
+  // cuffed. Returns a notice for the player, or an empty string.
+  public final func WardrobeSync(player: ref<PlayerPuppet>) -> String {
+    if !IsDefined(player) || !player.IsAttached() { return ""; }
+    this.ListenTorso(player);
+    let previews = AAJHandcuffAnimation.Get();
+    if IsDefined(previews) { previews.RefreshPreviews(player); }
+    let message = AAJSyncWardrobe(player, this);
+    if this.torsoNotice && Equals(message, "") { message = "手铐铐在背后，上衣和整套服装换不了。"; }
+    this.torsoNotice = false;
+    return message;
+  }
+
+  // EquipmentEx changes slots without going through the vanilla equip paths;
+  // watch the torso attachment slots and restore on the next frame.
+  private final func ListenTorso(player: ref<PlayerPuppet>) {
+    if IsDefined(this.torsoListener) && this.torsoListenerOwner == player { return; }
+    let slots = AAJWardrobeListenSlots(player);
+    if ArraySize(slots) == 0 { return; }
+    let ts = GameInstance.GetTransactionSystem(player.GetGame());
+    if IsDefined(this.torsoListener) && IsDefined(this.torsoListenerOwner) {
+      ts.UnregisterAttachmentSlotListener(this.torsoListenerOwner, this.torsoListener);
+    }
+    this.torsoListener = ts.RegisterAttachmentSlotListener(player, AAJTorsoSlotListener.Create(player, slots));
+    this.torsoListenerOwner = player;
+  }
+
+  public final func QueueTorsoHold(player: ref<PlayerPuppet>) {
+    if this.torsoPending || !this.wardrobeSnapshot { return; }
+    this.torsoPending = true;
+    GameInstance.GetDelaySystem(player.GetGame()).DelayCallbackNextFrame(AAJTorsoHoldCallback.Create(player));
+  }
+
+  public final func RunTorsoHold(player: ref<PlayerPuppet>) {
+    this.torsoPending = false;
+    if AAJHoldWardrobeTorso(player, this) { this.torsoNotice = true; }
+  }
+
+  // Menu preview puppet events since the last call (written to the CET log).
+  public final func PreviewTrace() -> String {
+    let previews = AAJHandcuffAnimation.Get();
+    return IsDefined(previews) ? previews.ConsumeTrace() : "preview_service_missing";
+  }
+
+  public final func ConsumeKeyNotice() -> Bool {
+    let notice = this.keyNotice;
+    this.keyNotice = false;
+    return notice;
+  }
+
   public final func PoliceBlocked() -> Bool {
     return this.police && this.Now() <= this.pulseUntil && this.InScope();
   }
@@ -109,6 +190,12 @@ public class AAJPrisonRestrictions extends ScriptableService {
     this.ready = false;
     this.pulseUntil = -1.0;
     this.generation += 1;
+    // A snapshot from the previous session would strip the new one's torso.
+    this.wardrobeSnapshot = false;
+    this.wardrobeWarmup = 0;
+    this.torsoPending = false;
+    ArrayClear(this.wardrobeSlots);
+    ArrayClear(this.wardrobeTorso);
     if this.pending {
       GameInstance.GetDelaySystem(GetGameInstance()).CancelCallback(this.delay);
       this.pending = false;
@@ -215,6 +302,7 @@ public class AAJPrisonRestrictions extends ScriptableService {
     this.lastScopeReason = this.ScopeReason();
     this.manualCuffs = this.ManualRequested(player);
     let prisonScope = this.InScope();
+    if prisonScope && this.PlayerAvailable() { this.ConfiscateKeys(player); }
     if !this.PlayerAvailable() || (!prisonScope && !this.manualCuffs) { this.Reset(player); return true; }
     this.combat = (combat && prisonScope) || this.manualCuffs;
     this.police = police && prisonScope;
@@ -273,7 +361,7 @@ public class AAJPrisonRestrictions extends ScriptableService {
     if AAJHandcuffEquipment.IsEquipped(player) { text = "手铐：已装备"; }
     if this.ManualRequested(player) && !AAJHandcuffEquipment.IsEquipped(player) { text = "手铐：等待装备"; }
     text += " | 钥匙：";
-    if key { text += "持有（可重复使用）"; } else { text += "未持有"; }
+    if key { text += "持有（解锁有一半几率脱手）"; } else { text += "未持有（杂货店与旧货店有售）"; }
     if this.CustodyUnlocked(player) { text += " | 本次刑期已解锁"; }
     let data = ts.GetItemData(player, ItemID.CreateQuery(t"Items.AAJHandcuffs"));
     if IsDefined(data) {
@@ -291,7 +379,7 @@ public class AAJPrisonRestrictions extends ScriptableService {
   public final func CuffAction(player: ref<PlayerPuppet>, action: Int32) -> String {
     if !IsDefined(player) || !player.IsAttached() || player.IsDeadNoStatPool()
       || player.IsReplacer() || player.IsJohnnyReplacer() { return "player_unavailable"; }
-    if action < 1 || action > 5 { return "invalid_action"; }
+    if action < 1 || action > 6 { return "invalid_action"; }
     let quests = GameInstance.GetQuestsSystem(player.GetGame());
     let ts = GameInstance.GetTransactionSystem(player.GetGame());
     let id = t"Items.AAJHandcuffs";
@@ -330,8 +418,23 @@ public class AAJPrisonRestrictions extends ScriptableService {
       return "equip_requested";
     }
     if action == 4 && !ts.HasItem(player, ItemID.CreateQuery(t"Items.AAJHandcuffKey")) { return "need_key"; }
-    if action == 4 && !AAJHandcuffEquipment.IsEquipped(player) && !this.ManualRequested(player)
+    if (action == 4 || action == 6) && !AAJHandcuffEquipment.IsEquipped(player) && !this.ManualRequested(player)
       && !this.handcuffs { return "not_equipped"; }
+    if action == 4 && RandF() < 0.5 {
+      // Working a key behind the back: half the attempts lose the key, which
+      // lands at the player's feet as an ordinary pickup.
+      let key = ts.GetItemData(player, ItemID.CreateQuery(t"Items.AAJHandcuffKey"));
+      if IsDefined(key) && GameInstance.GetLootManager(player.GetGame()).SpawnItemDropOfManyItems(player,
+          [DropInstruction.Create(key.GetID(), 1)], n"playerDropBag", player.GetWorldPosition()) {
+        return "key_dropped";
+      }
+      return "unlock_slipped";
+    }
+    if action == 6 {
+      let fee = AAJPrisonRestrictions.RipperdocFee();
+      if ts.GetItemQuantity(player, MarketSystem.Money()) < fee { return "need_money"; }
+      if !ts.RemoveItem(player, MarketSystem.Money(), fee) { return "need_money"; }
+    }
     // Preserve both items. A key unlock remains effective for this sentence;
     // the next custody pulse must not immediately reapply the same cuffs.
     quests.SetFactStr("aaj_cuff_manual", 0);
@@ -341,6 +444,7 @@ public class AAJPrisonRestrictions extends ScriptableService {
     this.cuffError = "";
     if quests.GetFactStr("aaj_cuff_manual") != 0 { return "unlock_failed"; }
     if action == 5 { return "emergency_removed"; }
+    if action == 6 { return "ripperdoc_removed"; }
     return "unlocked";
   }
 

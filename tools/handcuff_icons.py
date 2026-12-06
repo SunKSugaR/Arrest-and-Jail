@@ -1,4 +1,4 @@
-"""Deterministic, original inventory glyphs and their REDengine atlas.
+"""Rendered inventory icons and their REDengine atlas.
 
 Two transparent 256px tiles, with the same mapping at every UI resolution.
 No borrowed icon artwork or runtime dependency on another mod.
@@ -7,59 +7,25 @@ import copy
 import base64
 import hashlib
 import json
-from PIL import Image, ImageDraw
+from pathlib import Path
+from PIL import Image
+import render_icons
+
+CUFF_MESH = Path(__file__).resolve().parents[1] / '.reference/restraints/json/handcuffs_a_closed.mesh.json'
 
 
 def draw_icons(path):
-    scale = 4
-    canvas = Image.new('RGBA', (512 * scale, 256 * scale))
-
-    def tile(key=False):
-        image = Image.new('RGBA', (256 * scale, 256 * scale))
-        d = ImageDraw.Draw(image)
-        def ellipse(box, fill, width=0):
-            box = tuple(int(v * scale) for v in box)
-            if width:
-                d.ellipse(box, outline=fill, width=int(width * scale))
-            else:
-                d.ellipse(box, fill=fill)
-        def rect(box, fill, radius=0):
-            d.rounded_rectangle(tuple(int(v * scale) for v in box), radius * scale, fill=fill)
-        if not key:
-            # Two lock bodies and full steel wrist rings, linked at the centre.
-            ellipse((98, 112, 158, 144), '#526575', 12)
-            ellipse((100, 113, 156, 141), '#c7d8df', 4)
-            for x in (10, 142):
-                ellipse((x, 64, x + 104, 186), '#243640', 18)
-                ellipse((x + 2, 64, x + 102, 182), '#a6bac7', 12)
-                ellipse((x + 4, 65, x + 100, 179), '#e0e8eb', 4)
-                rect((x + 73, 112, x + 108, 156), '#243640', 5)
-                rect((x + 74, 110, x + 106, 150), '#8fa6b5', 4)
-                rect((x + 77, 112, x + 103, 118), '#e0e8eb', 2)
-                ellipse((x + 87, 125, x + 94, 132), '#172a35')
-                rect((x + 89, 130, x + 92, 138), '#172a35')
-            image = image.rotate(-23, Image.Resampling.BICUBIC)
-        else:
-            # Hollow bow, narrow shaft and two distinct teeth.
-            rect((119, 102, 140, 220), '#293e4a', 3)
-            rect((120, 102, 136, 216), '#afc3ce', 2)
-            rect((122, 107, 126, 210), '#eff3f5', 1)
-            rect((136, 185, 159, 198), '#adbfca', 2)
-            rect((136, 208, 153, 219), '#adbfca', 2)
-            ellipse((85, 28, 170, 113), '#293e4a', 18)
-            ellipse((87, 28, 166, 109), '#c0d0d8', 12)
-            ellipse((90, 29, 163, 105), '#f0f4f5', 3)
-            image = image.rotate(-38, Image.Resampling.BICUBIC)
-        return image
-
-    canvas.alpha_composite(tile(), (0, 0))
-    canvas.alpha_composite(tile(True), (256 * scale, 0))
-    canvas = canvas.resize((512, 256), Image.Resampling.LANCZOS)
+    # Studio renders: the game's closed-handcuff geometry and a primitive key.
+    canvas = Image.new('RGBA', (512, 256))
+    canvas.alpha_composite(render_icons.handcuff_icon(CUFF_MESH), (0, 0))
+    canvas.alpha_composite(render_icons.key_icon(), (256, 0))
     canvas.save(path)
     for box in ((0, 0, 256, 256), (256, 0, 512, 256)):
         alpha = canvas.crop(box).getchannel('A')
         assert alpha.getextrema() == (0, 255)
-        assert alpha.getbbox() is not None
+        left, top, right, bottom = alpha.getbbox()
+        # Native item icons keep clear margins; never touch the tile edge.
+        assert left >= 8 and top >= 8 and right <= 248 and bottom <= 248, (box, alpha.getbbox())
 
 
 def build(work, header, run):
