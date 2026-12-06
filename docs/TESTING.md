@@ -1,10 +1,12 @@
 # Testing and verification limits
 
-Current version: **0.9.17**. This is a regression guide for future changes and bug reproduction.
+Current version: **0.10.0-preview.3**. This is a regression guide for future changes and bug reproduction.
 
 ## Gameplay test record
 
-On 2026-12-06, the developer reported that the implemented gameplay has passed in-game testing, including arrest/jail, property return, cuffs and menu previews, vendors and keys, dropped-key pickup, clothing/cyberware restrictions, and ripperdoc removal. The developer performs the project's in-game testing.
+On 2026-12-06, the developer confirmed in game on 0.10.0-preview.3 that the scanner offered the ordinary cell door quickhack, V escaped, and police caught V again and returned V to jail.
+
+On 2026-12-06, the developer reported in-game testing through 0.9.17, including arrest/jail, property return, cuffs and menu previews, vendors and keys, dropped-key pickup, clothing/cyberware restrictions, and ripperdoc removal. The developer performs the project's in-game testing.
 
 Known current annex issues are NPC wall clipping and visual inconsistencies from mixed assets. These remain release limitations rather than unfinished acceptance labels for every feature.
 
@@ -24,13 +26,18 @@ For changed scripts/resources, use [Development](DEVELOPMENT.md). Keep reports t
 
 ## Installation and facilities
 
-- One AAJ version installed; CET reports 0.9.17 and no AAJ script errors. Personal data and other mods preserved.
+- One AAJ version installed; CET reports 0.10.0-preview.3 and no AAJ script errors. Personal data and other mods preserved.
 - Visit/test both cells from nearby and a distant district. Check floor, furniture, lighting, parking, and doorway clearance.
 - Both wall-query counts reach 5 before entry. Timeout returns to origin without fine or property loss.
 - Observe actual police paths along walls/doorways, distinguishing movement, animation displacement, and spawning inside. Record unit type and `fixedWorld`/`wallNPC`/`wallPlayer`.
 - Switching after leaving the current devices creates no competing beds or missing floor. Old-location sentences finish before safe migration.
 
 ## Arrests and sentences
+
+- Test the scanner with a cyberdeck equipped and quickhacks available. Scan the same ordinary door before admission, during an eligible sentence, and after release. Confirm that the native remote door action appears during the sentence, also after reloading a serving save. Repeat with a non-deck OS. If the action is missing, export support logs while serving and inspect the `escapeDoor` section of `police-audit.json`.
+
+- On a fresh save confirm the ordinary door has no escape hack. Enable confinement and finish one normal confinement sentence. With a cyberdeck and quickhacks available, hack the ordinary door. Stay inside, sleep or let time expire and verify normal release. Repeat and walk past the exterior corridor before expiry. Expect three stars and no property return.
+- Compare locked/open police approaches to the two fixed rooms and watch for units spawning inside. Save/load before opening, after opening, during pursuit, after losing stars, and during recapture. Re-arrest at one star and verify confinement with the original and newly acquired property, including two batches of the same stackable item. Check normal release, emergency recovery and loading a pre-escape save.
 
 - One-/two-star surrender works with a visible valid officer; obstructed, out-of-range, dead, unconscious, and non-police targets are rejected.
 - Three-/four-star admission requires confinement enabled and ready. Missing facilities do not charge or downgrade. Five stars remain vanilla.

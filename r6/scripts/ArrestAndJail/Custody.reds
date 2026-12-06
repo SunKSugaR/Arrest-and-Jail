@@ -87,6 +87,8 @@ public class AAJCustodyEntry extends IScriptable {
 public class AAJCustodySystem extends ScriptableSystem {
   private persistent let schema: Int32;
   private persistent let serial: Int32;
+  private persistent let collectionStart: Int32;
+  private persistent let recaptureCollected: Bool;
   private persistent let vaultID: EntityID;
   private persistent let ownerID: EntityID;
   private persistent let entries: array<ref<AAJCustodyEntry>>;
@@ -453,10 +455,15 @@ public class AAJCustodySystem extends ScriptableSystem {
     return "unsupported_category";
   }
 
+  public final func EndRecaptureAttempt() {
+    if this.phase == 2 { this.recaptureCollected = false; }
+  }
+
   public final func Store(player: ref<GameObject>) -> Int32 {
     let items: array<wref<gameItemData>>;
     let emptyItems: array<wref<gameItemData>>;
     if !IsDefined(player) { return 0; }
+    let recapture = GameInstance.GetQuestsSystem(player.GetGame()).GetFactStr("arrest_jail_v1_escapeCase") > 0;
     if this.phase != 0 && this.schema != 2 { return this.Fail("legacy_collection_requires_return"); }
     if NotEquals(this.problem, n"") { return -1; }
     if this.phase == 3 { return this.Fail("return_in_progress"); }
@@ -468,13 +475,17 @@ public class AAJCustodySystem extends ScriptableSystem {
       return 0;
     }
     let ts = GameInstance.GetTransactionSystem(player.GetGame());
-    if this.phase == 0 {
-      if !ts.GetItemList(vault, emptyItems) || ArraySize(emptyItems) != 0 { return this.Fail("vault_not_empty_or_unavailable"); }
+    if this.phase == 0 || (recapture && this.phase == 2 && !this.recaptureCollected) {
+      if this.phase == 0 && (!ts.GetItemList(vault, emptyItems) || ArraySize(emptyItems) != 0) { return this.Fail("vault_not_empty_or_unavailable"); }
       if !ts.GetItemList(player, items) { return this.Fail("player_inventory_unavailable"); }
-      ArrayClear(this.entries);
-      ArrayClear(this.protectedItems);
       let equipment = EquipmentSystem.GetInstance(player).GetPlayerData(player);
       if !IsDefined(equipment) { return this.Fail("equipment_not_ready"); }
+      if this.phase == 0 {
+        ArrayClear(this.entries);
+        ArrayClear(this.protectedItems);
+      }
+      this.collectionStart = ArraySize(this.entries);
+      this.recaptureCollected = recapture;
       let i = 0;
       while i < ArraySize(items) {
         let reason = this.Protection(player, items[i]);
@@ -483,7 +494,9 @@ public class AAJCustodySystem extends ScriptableSystem {
           entry.item = items[i].GetID();
           entry.quantity = ts.GetItemQuantity(player, entry.item);
           entry.playerBefore = entry.quantity;
-          entry.vaultBefore = 0;
+          // A newly acquired stack can share an ItemID with a held stack.
+          // Journal its delta separately and unwind later deposits first.
+          entry.vaultBefore = ts.GetItemQuantity(vault, entry.item);
           entry.fingerprint = this.Fingerprint(items[i]);
           entry.originalStats = this.StatsFingerprint(items[i]);
           entry.statsRecorded = true;
@@ -505,10 +518,12 @@ public class AAJCustodySystem extends ScriptableSystem {
         }
         i += 1;
       }
-      ArrayClear(this.hotkeys);
-      this.CaptureHotkey(player, EHotkey.RB);
-      this.CaptureHotkey(player, EHotkey.DPAD_UP);
-      this.originalChargePools = this.ChargePools(player);
+      if this.phase == 0 {
+        ArrayClear(this.hotkeys);
+        this.CaptureHotkey(player, EHotkey.RB);
+        this.CaptureHotkey(player, EHotkey.DPAD_UP);
+        this.originalChargePools = this.ChargePools(player);
+      }
       this.returnedChargePools = n"";
       this.cleanupGuards = 0;
       this.returnSettleTicks = 0;
@@ -530,7 +545,7 @@ public class AAJCustodySystem extends ScriptableSystem {
     let equipment = EquipmentSystem.GetInstance(player);
     let waiting = false;
     let requested = false;
-    let i = 0;
+    let i = this.collectionStart;
     while i < ArraySize(this.entries) {
       let e = this.entries[i];
       if e.state < 2 && equipment.IsEquipped(player, e.item) {
@@ -562,7 +577,7 @@ public class AAJCustodySystem extends ScriptableSystem {
     // One native burst, bounded for very large modded inventories. Every item
     // still commits intent and verifies both owners before the next transfer.
     let moved = 0;
-    i = 0;
+    i = this.collectionStart;
     while i < ArraySize(this.entries) {
       let e = this.entries[i];
       if e.state < 2 {
@@ -578,7 +593,7 @@ public class AAJCustodySystem extends ScriptableSystem {
         moved += 1;
         if moved >= 128 { return 2; }
       }
-      if e.state != 2 || ts.GetItemQuantity(vault, e.item) != e.quantity
+      if e.state != 2 || ts.GetItemQuantity(vault, e.item) != e.vaultBefore + e.quantity
         || !this.SameParts(e, ts.GetItemData(vault, e.item)) { return this.Fail("held_item_verification_failed"); }
       i += 1;
     }
@@ -663,8 +678,8 @@ public class AAJCustodySystem extends ScriptableSystem {
     if !IsDefined(vault) { return 0; }
     let ts = GameInstance.GetTransactionSystem(player.GetGame());
     let moved = 0;
-    let i = 0;
-    while i < ArraySize(this.entries) {
+    let i = ArraySize(this.entries) - 1;
+    while i >= 0 {
       let e = this.entries[i];
       if e.state == 1 {
         // Reconcile a saved deposit intent; never complete a fresh deposit on rollback.
@@ -676,9 +691,9 @@ public class AAJCustodySystem extends ScriptableSystem {
       }
       if e.state == 0 { e.state = 5; }
       if e.state == 2 {
-        if ts.GetItemQuantity(vault, e.item) != e.quantity { return this.Fail("return_inventory_mismatch"); }
+        if ts.GetItemQuantity(vault, e.item) != e.vaultBefore + e.quantity { return this.Fail("return_inventory_mismatch"); }
         e.playerBefore = ts.GetItemQuantity(player, e.item);
-        e.vaultBefore = e.quantity;
+        e.vaultBefore += e.quantity;
         e.state = 3;
       }
       if e.state == 3 {
@@ -687,7 +702,7 @@ public class AAJCustodySystem extends ScriptableSystem {
         moved += 1;
         if moved >= 128 { return 2; }
       }
-      i += 1;
+      i -= 1;
     }
     if !ts.GetItemList(vault, items) || ArraySize(items) != 0 { return this.Fail("unexpected_vault_contents"); }
     // Inventory return is authoritative; equipment restoration is best effort only.

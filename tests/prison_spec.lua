@@ -38,9 +38,10 @@ function bridge:IsBedTagResolved()return not self.tagMissing end
 function bridge:RepairBedTag()self.tagMissing=false;return true end
 function bridge:IsLocked()return self.locked end
 function bridge:IsOpen()return self.open end
-function bridge:SetSentenceLocked(id,value)
+function bridge:SetSentenceLocked(id,value,...)
+    assert(select('#',...)==0,"Function 'SetSentenceLocked' requires 2 parameter(s).")
     assert(entities[id].path:find('single_door_1.ent',1,true))
-    self.requests=self.requests+1;self.request=value
+    self.requests=self.requests+1;self.request=value;self.hack=value and self.escapeHack==1 or false
     return not self.reject
 end
 Game.GetDynamicEntitySystem=function()return system end
@@ -57,6 +58,7 @@ EulerAngles={new=function(_,_,yaw)return{yaw=yaw}end,ToQuat=function(v)return v 
 ResRef={FromString=function(p)return p end}
 NewObject=function()return{}end
 local api={}
+function api:setFact(key,value)assert(key=='escapeHack');bridge.escapeHack=value end
 function api:notify(t)self.message=t end
 local p=setmetatable({api=api,layout={origin=point(100)},timer=0,ready=false},Prison)
 function p:save()self.saved=(self.saved or 0)+1 end
@@ -241,6 +243,21 @@ worldBodies[1].attached=false
 assert(not p:update(2,{phase=0}))
 worldBodies[1].attached=true;assert(p:update(2,{phase=0}))
 local beforeDevices=created
+local serving={phase=1,remaining=40,profileId=1,facilityId=1,prisonMode=1,roomOrigin=p.world.origins[1]}
+api.config={severeArrestEnabled=true,finePerStar=1000,secondsPerStar=60,gameHoursPerStar=6}
+function api:fact(key)assert(key=='confinementCompleted');return self.completed or 0 end
+assert(p:update(1,serving) and bridge.request and not bridge.hack)
+api.completed=1
+assert(p:update(1,serving) and bridge.request and bridge.hack)
+worldBodies[2].attached=false
+assert(p:update(1,serving) and not bridge.hack)
+worldBodies[2].attached=true
+api.config.severeArrestEnabled=false
+assert(p:update(1,serving) and not bridge.hack)
+api.config.severeArrestEnabled=true
+serving.breached=1
+assert(p:update(1,serving) and not bridge.request and not bridge.hack)
+p:reset();assert(p:update(2,serving) and not bridge.request)
 p:select(2);assert(not p:update(1,{phase=0}))
 assert(p:update(2,{phase=0}) and p.facilityId==2 and created==beforeDevices+2)
 assert(worldBodies[1].attached and worldBodies[2].attached,'Switching cannot delete world buildings')

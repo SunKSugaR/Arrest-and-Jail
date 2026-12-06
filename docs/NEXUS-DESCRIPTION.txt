@@ -10,7 +10,7 @@ The current jail is a custom-built annex. No World Builder or similar world-edit
 
 Surrender, pay your fine, and spend some time behind bars. Arrest and Jail adds a playable arrest and sentence loop to Cyberpunk 2077, with dedicated cells outside the vanilla prison in Santo Domingo. Wait out your sentence or sleep through it, then open the door and walk free.
 
-[b]Version 0.9.17 | Windows PC[/b]
+[b]Version 0.10.0-preview.3 | Windows PC[/b]
 [b]Languages:[/b] English and Chinese automatically follow the game's text language. Chinese language settings use the Chinese catalog; other languages use English. Settings, CET, notifications, bed/inventory prompts, item descriptions, and ripperdoc dialog are localized.
 
 [size=4][b]Features[/b][/size]
@@ -35,7 +35,7 @@ Install versions matching your game: [b]Cyber Engine Tweaks, RED4ext, redscript,
 [size=4][b]Installation[/b][/size]
 Download the runtime ZIP from this page's Files tab. No source checkout, Python, or build tools are required. Dependencies are installed separately. Close the game before installing/updating.
 
-[b]Vortex:[/b] Install Arrest-and-Jail-0.9.17.zip, disable the old AAJ version, enable the new one, and deploy. Use one AAJ version per profile.
+[b]Vortex:[/b] Install Arrest-and-Jail-0.10.0-preview.3.zip, disable the old AAJ version, enable the new one, and deploy. Use one AAJ version per profile.
 
 [b]Manual:[/b] Extract the same runtime ZIP into the Cyberpunk 2077 installation folder, merging bin, r6, and archive with the existing folders.
 
@@ -86,9 +86,9 @@ Police suppression and combat restrictions are independent. Movement, looking ar
 [size=4][b]Compatibility and limitations[/b][/size]
 Compile checks cover EquipmentEx present/absent and Mod Settings present/absent. Police, equipment, wardrobe, body, animation, world, and time mods may overlap.
 
-The developer has tested the implemented gameplay, including the jail/property loop, handcuffs, vendors, dropped keys, clothing/cyberware restrictions, and ripperdoc removal. Clipping varies by body/clothing. The custom annex still has the NPC wall-clipping and mixed-asset issues stated at the top of this page.
+The developer has tested the 0.9.17 jail/property loop, handcuffs, vendors, dropped keys, clothing/cyberware restrictions, and ripperdoc removal. In 0.10.0-preview.3, the developer also confirmed ordinary-cell door hacking, escape and recapture in game. NPC movement around the updated walls still needs in-game testing.
 
-Five-star imprisonment, straitjackets, door-hacking escape, recapture escalation, and blindfold perception are future plans, not included features. Knockdown arrest does not replace death.
+The preview adds ordinary-cell escape. Enable confinement and finish one normal confinement sentence in this version on the same save. Hack the ordinary cell door, then cross the exterior corridor before time expires to trigger a three-star pursuit. Property stays in custody, and the next eligible arrest sends you to confinement. Five-star imprisonment and escape from confinement remain planned.
 
 [size=4][b]Recovery and removal[/b][/size]
 For stuck sleep, press Emergency release / Abort sleep once, wait for control, then press again if release is needed. Emergency release returns to the pre-arrest position without advancing time; paid fines/debt remain.

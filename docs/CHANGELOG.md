@@ -1,6 +1,20 @@
 # Changelog
 
-Current package version: **0.9.17**. This file consolidates the former per-build release notes. Earlier investigations and deployment records remain in Git history. The developer reported on 2026-12-06 that implemented gameplay has passed in-game testing. Historical entries describe how that baseline developed.
+Current package version: **0.10.0-preview.3**. This file consolidates the former per-build release notes. Earlier investigations and deployment records remain in Git history. The developer reported on 2026-12-06 that implemented gameplay has passed in-game testing. Historical entries describe how that baseline developed.
+
+## 0.10.0-preview.3 — Ordinary door scanner interaction
+
+When the locked ordinary door becomes eligible for escape, AAJ exposes its native quickhack, rebuilds its netrunner playstyle and refreshes the scanner. The same transition clears the offer when eligibility ends. Export support logs while looking at the locked door to record its actual scanner state, equipped cyberdeck and quickhack restrictions.
+
+## 0.10.0-preview.2 — CET door and custody compatibility
+
+Fixed a prison update error when CET exposed the two-argument door lock method. Door hacking now shares its eligibility through a save-local quest fact. Property storage also uses its original one-argument call and reads the saved escape case on recapture. Reload the REDscript and CET scripts together when updating a running game.
+
+## 0.10.0-preview.1 — Ordinary escape and recapture
+
+- Complete a normal confinement release on this save and enable three-/four-star admission to expose the ordinary cell door's native quickhack. An early outward crossing of the exterior corridor starts a three-star pursuit.
+- The escape case survives lost heat and reloads. A subsequent eligible arrest sends V to confinement. Recapture appends eligible property to the same vault and ledger. Emergency recovery can close a fugitive case and return held property.
+- Added AI-contact collision shapes to the five walls of each fixed room. NPC traversal, native scanner interaction and inventory transfers require in-game testing for this preview. The December 6 gameplay report covers 0.9.17.
 
 ## 0.9.17 — Localization lookup fix
 

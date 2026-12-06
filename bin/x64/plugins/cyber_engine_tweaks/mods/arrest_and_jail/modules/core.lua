@@ -3,6 +3,7 @@ local L = require('modules/localization')
 local Core = {}
 Core.__index = Core
 local Profiles = require('modules/profiles')
+local Layout = require('modules/layout')
 
 function Core.validPosition(p)
     if type(p) ~= 'table' then return false end
@@ -25,6 +26,7 @@ function Core:reset()
     -- Called on every load/detach; facts, money and positions come from THAT save.
     self.pending, self.fraction, self.releaseAttempted, self.readyNotified = nil, 0, false, false
     self.knockdownAccepted = false
+    self.escapePosition,self.heatRetry=nil,0
 end
 
 function Core:message(text) self.api:notify(text) end
@@ -41,11 +43,12 @@ function Core:surrender(automatic)
     if self.pending or self.api:readState().phase ~= 0 then
         return self:message(L("AAJ-UI-030"))
     end
-    if self.api.custody and self.api.custody:pending() then return self:message(L("AAJ-UI-031")) end
+    local case=self.api:readState().escapeCase or 0
+    if case==0 and self.api.custody and self.api.custody:pending() then return self:message(L("AAJ-UI-031")) end
     local allowed, reason = self.api:canAct()
     if not allowed then return self:message(reason) end
     local stars = self.api:stars()
-    local policy, problem = Profiles.resolve(self.config, stars)
+    local policy, problem = Profiles.forPursuit(self.config, stars, case)
     if not policy then
         if not automatic then self:message(problem) end
         return
@@ -82,7 +85,7 @@ function Core:pollArrest()
     if not down then self.knockdownAccepted=false; self.arrestStatus=L("AAJ-UI-038");return end
     if self.knockdownAccepted or self.pending or self.api:readState().phase~=0 then self.arrestStatus=L("AAJ-UI-039");return end
     if self.api:stars()<1 then self.arrestStatus=L("AAJ-UI-040");return end
-    local profile,problem=Profiles.resolve(self.config,self.api:stars())
+    local profile,problem=Profiles.forPursuit(self.config,self.api:stars(),self.api:readState().escapeCase)
     if not profile then self.arrestStatus=problem;return end
     if not self.api:arrestOfficerNearby(self.config.knockdownDistance) then self.arrestStatus=L("AAJ-UI-041");return end
     self:surrender(true)
@@ -96,12 +99,16 @@ function Core:cancelArrest()
         and Core.distance(self.api:position(),self.pending.origin)>2 then
         self.api:teleport(self.pending.origin)
     end
-    if self.api.custody then self.api.custody:abort() end
+    if self.api.custody then
+        if (self.api:readState().escapeCase or 0)==0 then self.api.custody:abort()
+        else self.api.custody:endRecaptureAttempt() end
+    end
     if self.api:readState().phase==3 then self.api:clearState() end
     self.pending=nil
 end
 
 function Core:directJail(stars)
+    if (self.api:readState().escapeCase or 0)>0 then return self:message(L("AAJ-UI-278")) end
     if self.api.prison and self.api.prison.visitPending then return self:message(L("AAJ-UI-028")) end
     stars=stars or 1
     local policy,problem=Profiles.resolve(self.config,stars,true)
@@ -151,6 +158,11 @@ function Core:startRelease(emergency)
         return self:message(L("AAJ-UI-051"))
     end
     if state.phase == 0 then
+        if emergency and (state.escapeCase or 0)>0 then
+            self.api:setFact('escapeCase',0)
+            if self.api.custody and self.api.custody:pending() then return self.api.custody:retry() end
+            return self:message(L("AAJ-UI-081"))
+        end
         if emergency and self.api.custody and self.api.custody:pending() then return self.api.custody:retry() end
         if emergency and self.pending and self.pending.origin then
             self.api:teleport(self.pending.origin)
@@ -233,12 +245,13 @@ end
 
 function Core:finishBooking(p)
     local policy = p.policy or assert(Profiles.resolve(self.config,p.stars))
+    local escapeCase=self.api:readState().escapeCase or 0
     if policy.custodyPolicy==1 then
         if not self.api.custody then
             self.api:teleport(p.origin);self:cancelArrest()
             return self:message(L("AAJ-UI-069"))
         end
-        local result,message=self.api.custody:store()
+        local result,message=self.api.custody:store(escapeCase>0)
         if result<0 then
             self.api:teleport(p.origin);self:cancelArrest()
             return self:message(message)
@@ -259,7 +272,7 @@ function Core:finishBooking(p)
         stars = p.stars, fine = fine, paid = paid, emergency = 0,
         jail = p.jail, release = p.release,
         schema=policy.schema, profileId=policy.profileId, facilityId=policy.facilityId,
-        custodyPolicy=policy.custodyPolicy, restraintPolicy=policy.restraintPolicy,
+        custodyPolicy=policy.custodyPolicy, restraintPolicy=policy.restraintPolicy, escapeCase=0,
     }
     if p.prison then
         state.prisonMode = 1
@@ -274,13 +287,16 @@ function Core:finishBooking(p)
     if not ok then
         if not p.testFree then self.api:setDebt(oldDebt) end
         if paid > 0 then self.api:giveMoney(paid) end
-        if self.api.custody then self.api.custody:abort() end
+        if escapeCase>0 then
+            self.api:setFact('escapeCase',escapeCase)
+            self.api.custody:endRecaptureAttempt()
+        elseif self.api.custody then self.api.custody:abort() end
         self.api:clearState()
         self.api:teleport(p.origin)
         self.pending = nil
         error(err)
     end
-    self.pending, self.fraction = nil, 0
+    self.pending, self.fraction, self.readyNotified = nil, 0, false
     if p.testFree then return self:message(L("AAJ-UI-071")) end
     self:message((L("AAJ-UI-072"))
         :format(p.stars, fine, paid, fine-paid))
@@ -288,8 +304,10 @@ end
 
 function Core:update(dt)
     local allowed = self.api:canAct()
-    if not allowed then return end
-    if self.api.nativeSleep and self.api.nativeSleep:active() then return end
+    if not allowed or (self.api.nativeSleep and self.api.nativeSleep:active()) then
+        self.escapePosition=nil
+        return
+    end
     local state = self.api:readState()
     if not self.pending and state.phase==3 and self.api.restoreArrest then
         self.pending = self.api:restoreArrest(state)
@@ -360,6 +378,9 @@ function Core:update(dt)
                     local done,message=self.api.custody:restore()
                     if not done then self.api.custody:notice(message);return end
                 end
+                if state.facilityId==2 and state.prisonMode==1 and state.emergency~=1 and self.api.setFact then
+                    self.api:setFact('confinementCompleted',1)
+                end
                 self.api:clearState()
                 self.pending = nil
                 self:message(L("AAJ-UI-081"))
@@ -380,14 +401,18 @@ function Core:update(dt)
         return
     end
     self.releaseAttempted = false
+    if state.phase==0 and state.escapeCase==2 then
+        if self.api:stars()>=3 then self.api:setFact('escapeCase',1)
+        else
+            self.heatRetry=math.max(0,(self.heatRetry or 0)-dt)
+            if self.heatRetry==0 and self.api:startEscapePursuit() then self.heatRetry=2 end
+        end
+        return
+    end
     if state.phase ~= 1 then return end
-    if state.prisonMode == 1 and not self.api:prisonReady() then return end
+    if state.prisonMode == 1 and not self.api:prisonReady() then self.escapePosition=nil;return end
     if not Core.validPosition(state.jail) then
         return self:message(L("AAJ-UI-083"))
-    end
-    -- Soft confinement; never disable player controls or give persistent invulnerability.
-    if Core.distance(self.api:position(), state.jail) > self.config.cellRadius then
-        self.api:teleport(state.jail)
     end
     self.fraction = self.fraction + dt
     if self.fraction >= 1 then
@@ -395,6 +420,22 @@ function Core:update(dt)
         self.fraction = self.fraction - elapsed
         state.remaining = math.max(0, state.remaining-elapsed)
         self.api:writeRemaining(state.remaining)
+    end
+    if state.profileId==1 and state.facilityId==1 and state.remaining>0 and self.api.prison then
+        local position=self.api:position()
+        local previous=self.escapePosition
+        self.escapePosition=position
+        if state.breached==1 and previous and self.api.prison:isDoorOpen()
+            and Layout.crossedExit(state.roomOrigin,previous,position) then
+            self.api:setFact('escapeCase',2) -- ordinary escape, initial pursuit pending
+            self.api:clearState()
+            self:reset()
+            return self:message(L("AAJ-UI-279"))
+        end
+    else self.escapePosition=nil end
+    -- Soft confinement; never disable player controls or give persistent invulnerability.
+    if Core.distance(self.api:position(), state.jail) > self.config.cellRadius then
+        self.api:teleport(state.jail)
     end
     if state.remaining <= 0 then
         if state.prisonMode == 1 then

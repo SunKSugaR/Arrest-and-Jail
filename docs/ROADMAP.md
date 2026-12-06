@@ -1,6 +1,6 @@
 # Roadmap
 
-This is planned development, not features included in 0.9.17. Current gameplay is in the [README](../README.md). Enable new workflows only after their facilities, recovery, and actual behaviour are validated.
+This is planned development, not features included in 0.10.0-preview.3. Current gameplay is in the [README](../README.md). Enable new workflows only after their facilities, recovery, and actual behaviour are validated.
 
 ## Release priorities
 
@@ -26,11 +26,11 @@ Profiles retain stable IDs and configurable wanted ranges, facilities, fines, cu
 
 ## Escape and recapture
 
-Planned door hacking should create an opportunity without the sentence immediately relocking the door. Commit escape only when an unreleased prisoner crosses the facility boundary, not on hacking alone. Exclude normal release, emergency recovery, rollback, and scene transitions.
+The ordinary-to-confinement path is available in the local preview. Verify the scanner action, corridor crossing, restored pursuit and both batches of stored property in game before a public release.
 
-Recapture promotes one category: ordinary to confinement, confinement to special. Use the saved category, not one extra star. Suggested pursuit targets are at least three stars after ordinary escape and five after confinement escape; exact penalties/highest-category policy remain undecided. Persist the case after HUD stars disappear; prevent repeated crossings/loads from promoting twice.
+The next tier would promote confinement escapees to the special facility. A five-star pursuit is proposed. Its penalties and the highest-category policy remain undecided.
 
-Escape does not return property. Recapture reuses the ledger, storing only newly eligible possessions without duplication. Remove prison police suppression outside so pursuit can resume. Enable escape only once higher-tier facilities, custody recovery, and restraints are usable.
+Keep confinement escape gated on a working special facility, custody recovery and usable restraints.
 
 ## Blindfold and limited perception
 

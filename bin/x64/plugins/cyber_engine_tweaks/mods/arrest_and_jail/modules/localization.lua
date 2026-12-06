@@ -261,6 +261,8 @@ local catalog = {
     ["AAJ-UI-275"]={"Item resources are not loaded. Check the installation.","物品资源未加载，请检查安装。"},
     ["AAJ-UI-276"]={"Equipping cuffs. Please wait.","已请求佩戴，请稍候。"},
     ["AAJ-UI-277"]={" | Cuff model could not load. Retry wearing or reload the save."," | 手铐模型加载失败，可重新点击佩戴或重新载入存档。"},
+    ["AAJ-UI-278"]={"Wanted for escape. Your property stays in custody until release from confinement.","越狱记录在案。扣押物品将在禁闭释放时归还。"},
+    ["AAJ-UI-279"]={"Escape reported. NCPD has been alerted.","越狱已被发现，NCPD 已接警。"},
 }
 -- Remember recent rendered messages so the CET panel can refresh its last notice
 -- after a language change, including formatted values. History is bounded.

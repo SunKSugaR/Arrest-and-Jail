@@ -42,6 +42,7 @@ end
 
 local function emergency()
     if sleep:active() then sleep:abort()
+    elseif (api:readState().escapeCase or 0)>0 then core:startRelease(true)
     elseif api.custody and api:readState().phase==0 and api.custody:pending() then api.custody:retry()
     elseif api:readState().phase==0 and not core.pending and api.prison then api.prison:returnFromPreview()
     else core:startRelease(true) end
@@ -52,7 +53,7 @@ registerForEvent('onInit',function()
     if not Restrictions.recordsReady then Restrictions.registerRecords() end
     if not HandcuffItem.ready then HandcuffItem.registerRecords() end
     settings=Settings.new(config)
-    api=Adapter.new(); api.nativePrison=true
+    api=Adapter.new(); api.nativePrison=true; api.config=config
     api.restrictions=Restrictions.new(api,config)
     api.custody=Custody.new(api)
     api.police=Police.new(api,config)
@@ -90,7 +91,7 @@ registerForEvent('onInit',function()
     else
         print('[Arrest and Jail] Native localization not loaded; restart the game to load the text archive. Game-language fallback active.')
     end
-    print('[Arrest and Jail] v0.9.17 loaded. Handcuff inventory, manual wear and reusable key controls.')
+    print('[Arrest and Jail] v0.10.0-preview.3 loaded. Handcuff inventory, manual wear and reusable key controls.')
 end)
 
 registerForEvent('onOverlayOpen',function() overlay=true end)
@@ -124,6 +125,7 @@ registerForEvent('onUpdate',function(dt)
         stage='gameplay_gate'
         if not api:canAct() or fault then
             api.police:reset()
+            core.escapePosition=nil
             accumulator=0
             -- Recreate our scene anchor after load even while our sleep owns Tier4.
             if not fault and sleep:active() and api.prison and not api.prison.ready then
@@ -161,13 +163,14 @@ registerForEvent('onDraw',function()
     safe(function()
         local player=Game.GetPlayer()
         if not player or not player:IsAttached() then return end
-        local expanded=ImGui.Begin('Arrest and Jail | 0.9.17')
+        local expanded=ImGui.Begin('Arrest and Jail | 0.10.0-preview.3')
         safe(function()
             if not expanded then return end
             local state=api:readState()
             ImGui.TextWrapped(L(api.message))
             if state.phase==3 then ImGui.Text(L("AAJ-UI-000"))
-            elseif state.phase~=0 then ImGui.Text(L("AAJ-UI-001",state.remaining,state.paid)) end
+            elseif state.phase~=0 then ImGui.Text(L("AAJ-UI-001",state.remaining,state.paid))
+            elseif (state.escapeCase or 0)>0 then ImGui.TextWrapped(L("AAJ-UI-278")) end
             ImGui.Text(L("AAJ-UI-002",api:debt()))
             if ImGui.Button(L("AAJ-UI-023")) then core:surrender() end
             if ImGui.Button(L("AAJ-UI-022")) then core:payDebt() end

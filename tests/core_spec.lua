@@ -649,4 +649,42 @@ test('emergency cancellation after staged reload returns without charging',funct
     c:update(.25);eq(c.pending,nil)
 end)
 
+test('ordinary escape requires a live outward crossing; heat loss preserves confinement recapture',function()
+    local Layout=require('modules/layout')
+    local c,a=fixture()
+    c.config=copy(config)
+    a.nativePrison,a.prisonLoaded=true,true
+    a.prison={isDoorOpen=function()return true end,secured=function()return true end}
+    local origin={x=20,y=30,z=2,yaw=54}
+    a.state=Layout.snapshot(origin,1)
+    a.state.phase,a.state.profileId,a.state.remaining=1,1,60
+    function a:setFact(k,v)self.state[k]=v end
+    function a:clearState()self.state={phase=0,escapeCase=self.state.escapeCase}end
+    function a:startEscapePursuit()self.wanted=3;self.pursuits=(self.pursuits or 0)+1;return true end
+    local function walk(y)
+        a.location=Layout.world(origin,{x=0,y=y,z=.04});c:update(.25)
+    end
+    walk(-3);walk(-4.1);eq(a.state.phase,1)
+    a.state.breached=1;walk(-3);walk(-3.4);eq(a.state.phase,1)
+    c:reset();walk(-4.1);eq(a.state.phase,1) -- loading outside is not a crossing
+    walk(-3.3);walk(-4.1);eq(a.state.phase,0);eq(a.state.escapeCase,2)
+    a.wanted=0;c:update(.25);c:update(.25);eq(a.pursuits,1);eq(a.state.escapeCase,1)
+    a.wanted=0;c:reset();c:update(3);eq(a.pursuits,1)
+    a.severeMeta=Layout.snapshot(origin,2)
+    a.severeCell,a.severeExit=a.severeMeta.jail,a.severeMeta.release
+    a.custody={pending=function()return true end,store=function(_,recapture)assert(recapture);return 1 end}
+    a.wanted=5;c:surrender();eq(c.pending,nil)
+    a.wanted=1;c:surrender();eq(c.pending.policy.profileId,2);eq(c.pending.stars,1)
+    c:update(.25);c:update(.25);eq(a.state.phase,1);eq(a.state.escapeCase,0);eq(a.state.facilityId,2)
+end)
+
+test('corridor boundary excludes sideways, vertical and teleport travel',function()
+    local layout=require('modules/layout')
+    local function p(x,y,z)return {x=x,y=y,z=z,yaw=0}end
+    local origin=p(0,0,0)
+    assert(layout.crossedExit(origin,p(0,-3,0),p(0,-4,0)))
+    assert(not layout.crossedExit(origin,p(2,-3,0),p(2,-4,0)))
+    assert(not layout.crossedExit(origin,p(0,-3,3),p(0,-4,3)))
+    assert(not layout.crossedExit(origin,p(0,1,0),p(0,-5,0)))
+end)
 print(('Core: %d tests passed'):format(count))

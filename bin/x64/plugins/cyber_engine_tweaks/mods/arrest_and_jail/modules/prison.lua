@@ -2,6 +2,7 @@ local L = require('modules/localization')
 local Core = require('modules/core')
 local Layout = require('modules/layout')
 local WorldLayout = require('modules/world_layout')
+local Profiles = require('modules/profiles')
 local Prison = {}
 Prison.__index = Prison
 local STATIC_TAG, DOOR_TAG = 'arrest_jail_cell_static_v3', 'aaj_prison_native_door_v1'
@@ -28,7 +29,7 @@ function Prison:reset()
     self.navigation, self.navigationReady, self.navigationCount = nil, false, 0
     self.timer, self.ready, self.failed, self.requested, self.doorOpen = 0,false,false,false,nil
     self.origin, self.staticID, self.doorID, self.bedID, self.bridge = nil,nil,nil,nil,nil
-    self.lockRequested, self.lockTimer = nil, 0
+    self.lockRequested, self.lockTimer, self.hackOffered = nil, 0, nil
     self.reason='reset'
     self.parts=nil
     self.facilityId=nil
@@ -314,24 +315,34 @@ function Prison:update(dt, state)
     if self.ready then
         self.reason='ready'
         self.lockTimer = (self.lockTimer or 0) + dt
-        local locked = state.phase == 1 and (state.remaining or 0) > 0
+        local serving=state.phase==1 and (state.remaining or 0)>0
+        local hack=serving and state.profileId==1 and facilityId==1 and fixedWorld
+            and state.breached~=1 and self.api.config and self.api.config.severeArrestEnabled
+            and self.api:fact('confinementCompleted')==1
+            and Profiles.forPursuit(self.api.config,3,1)
+            and self.worldBridge:Registered(2) and self:configured(2) or false
+        local locked = serving and state.breached~=1
             or self.api.booking == true
         local confirmed = self.bridge:IsLocked(self.doorID) == locked
             and (not locked or not self.bridge:IsOpen(self.doorID))
-        if self.lockRequested ~= locked or (not confirmed and self.lockTimer >= 1) then
-            if not self.bridge:SetSentenceLocked(self.doorID,locked) then self.ready=false;self.reason='door_request_rejected'
-            else self.lockRequested=locked; self.lockTimer=0 end
+        if self.lockRequested ~= locked or self.hackOffered~=hack or (not confirmed and self.lockTimer >= 1) then
+            if not self:requestLock(locked,hack) then self.ready=false;self.reason='door_request_rejected' end
         end
     end
     return self.ready
 end
 
+function Prison:requestLock(locked,hack)
+    if not self.ready or not self.bridge then return false end
+    self.api:setFact('escapeHack',hack and 1 or 0)
+    if not self.bridge:SetSentenceLocked(self.doorID,locked) then return false end
+    self.lockRequested=locked; self.lockTimer=0; self.hackOffered=hack
+    return true
+end
+
 function Prison:setDoor(open)
     -- The native device owns animation and collision. Releasing only unlocks it.
-    if not self.ready or not self.bridge then return false end
-    if not self.bridge:SetSentenceLocked(self.doorID,not open) then return false end
-    self.lockRequested=not open; self.lockTimer=0
-    return true
+    return self:requestLock(not open,false)
 end
 
 function Prison:secured()

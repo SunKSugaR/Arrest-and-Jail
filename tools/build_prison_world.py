@@ -113,6 +113,14 @@ def world_roots(layout):
         add({'$type':'worldEntityNode','debugName':cname('AAJ '+facility['key']+' anchor'),
             'entityTemplate':resource('arrest_jail\\cell\\world_anchor.ent'), 'appearanceName':cname('default'),
             'ioPriority':'Immediate', 'isVisibleInGame':1}, point,origin['yaw'],facility['nodeRef'])
+    # Keep the existing node IDs stable. The simple preset exposes blocker
+    # queries but its simulation mask omits AI. Add reciprocal NPC contacts
+    # only on the five walls, leaving the native door responsible for its gap.
+    for facility in layout['facilities']:
+        origin = facility['origin']
+        proxies = json.loads((ROOT/facility['manifest']).read_text())['collision_proxies']
+        walls = [p for p in proxies if p['name'].startswith('COL_Wall_') and p['size_m'][2] > 3]
+        add(collision_node(walls, origin, 'World Static', 100+len(nodes)), tuple(origin[a] for a in 'xyz'))
     sector={'$type':'worldStreamingSector','category':'AlwaysLoaded','cookingPlatform':'PLATFORM_PC',
         'level':1,'version':68, 'externInplaceResource':resource(''), 'localInplaceResource':[],
         'nodeData':{'BufferId':'0','Flags':0,'Type':'WolvenKit.RED4.Archive.Buffer.worldNodeDataBuffer, WolvenKit.RED4', 'Data':data},

@@ -27,6 +27,21 @@ function Layout.world(origin, point)
         z=origin.z + point.z, yaw=origin.yaw + (point.yaw or 0)}
 end
 
+function Layout.crossedExit(origin,previous,current)
+    local a=math.rad(origin.yaw)
+    local c,s=math.cos(a),math.sin(a)
+    local function localPoint(p)
+        local dx,dy=p.x-origin.x,p.y-origin.y
+        return dx*c+dy*s,dy*c-dx*s,p.z-origin.z
+    end
+    local x,y,z=localPoint(previous)
+    local nx,ny,nz=localPoint(current)
+    local boundary=Layout.anchors.release.y
+    if y<=boundary or ny>boundary or (nx-x)^2+(ny-y)^2+(nz-z)^2>16 then return false end
+    local t=(boundary-y)/(ny-y)
+    return math.abs(x+(nx-x)*t)<=1.25 and math.abs(z+(nz-z)*t)<1.5
+end
+
 function Layout.snapshot(origin,facilityId)
     local data = {prisonMode=1,facilityId=facilityId or 1, roomOrigin={x=origin.x,y=origin.y,z=origin.z,yaw=origin.yaw}}
     for _, name in ipairs({'jail','bed','gate','release'}) do

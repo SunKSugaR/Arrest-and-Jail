@@ -14,6 +14,16 @@ function Diagnostics.collect(api)
         local ok,err=pcall(fn)
         if not ok then report.errors[#report.errors+1]=label..': '..tostring(err) end
     end
+    attempt('escapeDoor',function()
+        local prison=api.prison
+        local state=api:readState()
+        report.escapeDoor={phase=state.phase,remaining=state.remaining,facility=state.facilityId,
+            confinementCompleted=api:fact('confinementCompleted'),offer=api:fact('escapeHack'),
+            severeEnabled=api.config.severeArrestEnabled,ready=prison and prison.ready or false}
+        if prison and prison.bridge and prison.doorID then
+            report.escapeDoor.scanner=prison.bridge:EscapeDiagnostic(prison.doorID)
+        end
+    end)
     attempt('policeAI',function()
         local bridge=api:policeBridge()
         report.policeAI=bridge and bridge:Diagnostic() or 'service unavailable'

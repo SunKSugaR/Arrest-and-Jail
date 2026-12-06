@@ -34,11 +34,11 @@ assert block['descriptors'][0]['data']['DepotPath']['$value']=='arrest_jail\\cel
 assert block['descriptors'][0]['numNodeRanges']==1 and not block['descriptors'][0]['variants']
 assert sector['variantIndices']==[0] and not sector['variantNodes'] and sector['persistentNodeIndex']==0
 nodes=[n['Data'] for n in sector['nodes']];setups=sector['nodeData']['Data']
-assert len(nodes)==len(setups)==8
-assert len(sector['persistentNodes'])==8  # computed view of the unvarianted range
-assert [int(s['nodeIdx']) for s in setups]==list(range(8))
-assert len({s['globalNodeId']['hash'] for s in setups})==8
-assert [n['$type'] for n in nodes]==['worldStaticMeshNode','worldCollisionNode','worldCollisionNode','worldEntityNode']*2
+assert len(nodes)==len(setups)==10
+assert len(sector['persistentNodes'])==10
+assert [int(s['nodeIdx']) for s in setups]==list(range(10))
+assert len({s['globalNodeId']['hash'] for s in setups})==10
+assert [n['$type'] for n in nodes]==['worldStaticMeshNode','worldCollisionNode','worldCollisionNode','worldEntityNode']*2+['worldCollisionNode']*2
 # The streamed anchor owns only its ceiling light. All solid geometry belongs
 # to world collision nodes, so neither CET nor the marker duplicates the wall.
 chunks=anchor['compiledData']['Data']['Chunks']
@@ -71,10 +71,14 @@ for index,facility in enumerate(layout['facilities']):
     manifest=json.loads((ROOT/facility['manifest']).read_text())
     proxies=[p for p in manifest['collision_proxies'] if p['moving_with'] is None and p['name']!='COL_Bed']
     assert len(proxies)==(13 if facility['id']==1 else 9)
-    for j,preset in enumerate(('Simple Environment Collision','Complex Environment Collision'),1):
-        node=nodes[offset+j];actors=node['compiledData']['Data']['Actors']
-        assert len(actors)==node['numActors']==node['numShapeInfos']==len(proxies)
-        for actor,proxy in zip(actors,proxies):
+    walls=[p for p in proxies if p['name'].startswith('COL_Wall_') and p['size_m'][2]>3]
+    assert len(walls)==5 and 'AI' in filters['World Static']['CollisionMask']
+    assert 'Static' in filters['NPC Collision']['CollisionMask'] and 'Static' in filters['World Static']['CollisionType']
+    for idx,preset,shapes in ((offset+1,'Simple Environment Collision',proxies),
+            (offset+2,'Complex Environment Collision',proxies),(8+index,'World Static',walls)):
+        node=nodes[idx];actors=node['compiledData']['Data']['Actors']
+        assert len(actors)==node['numActors']==node['numShapeInfos']==len(shapes)
+        for actor,proxy in zip(actors,shapes):
             position=world(origin,proxy['center_blender_m'])
             for a,expected in zip('xyz',position): assert abs(actor['Position'][a]['Bits']/131072-expected)<.00002
             q=actor['Orientation']

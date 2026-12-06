@@ -19,7 +19,7 @@ function Police:update()
     local state=self.api:readState()
     local accepted=state.phase==3
     local heat=self.api:stars()
-    local policy=heat>0 and Profiles.resolve(self.config,heat)
+    local policy=heat>0 and Profiles.forPursuit(self.config,heat,state.escapeCase)
     local jail=policy and self.api:locations(policy.facilityId)
     local pursuit=self.config.policeControlAI and self.config.knockdownArrest and state.phase==0
         and policy~=nil and policy~=false and Core.validPosition(jail)

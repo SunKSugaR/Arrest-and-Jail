@@ -4,7 +4,7 @@ local Adapter = {}
 Adapter.__index = Adapter
 local PREFIX = 'arrest_jail_v1_'
 local fields = {'remaining', 'releaseTime', 'stars', 'fine', 'paid', 'emergency', 'prisonMode',
-    'schema','profileId','facilityId','custodyPolicy','restraintPolicy','sentenceSeconds','sentenceHours','automatic','testFree','releaseArrived','transferStaged'}
+    'schema','profileId','facilityId','custodyPolicy','restraintPolicy','sentenceSeconds','sentenceHours','automatic','testFree','releaseArrived','transferStaged','breached'}
 local Layout = require('modules/layout')
 
 local function round(n)
@@ -53,7 +53,7 @@ function Adapter:writePositionFact(name, p)
 end
 
 function Adapter:readState()
-    local state = {phase = self:fact('phase')}
+    local state = {phase = self:fact('phase'), escapeCase = self:fact('escapeCase')}
     if state.phase ~= 0 then
         for _, key in ipairs(fields) do state[key] = self:fact(key) end
         state.jail, state.release = self:readPositionFact('cell'), self:readPositionFact('exit')
@@ -66,6 +66,7 @@ function Adapter:readState()
 end
 
 function Adapter:writeState(state)
+    if state.escapeCase ~= nil then self:setFact('escapeCase',state.escapeCase) end
     if state.phase==0 or state.phase==3 then
         Game.GetQuestsSystem():SetFactStr('aaj_cuff_unlocked',0)
     end
@@ -216,7 +217,9 @@ function Adapter:preparePrisonTransfer(p)
     if not self:canPreparePrison(p.policy.facilityId,p.prison.roomOrigin) then return false end
     if p.staged then return true end
     local prison=self.prison
-    if not prison.devicesReady or not prison.fixedWorld or prison.facilityId~=p.policy.facilityId then return false end
+    local switchBlocked=prison.reason=='leave_current_facility_before_switch'
+        and p.policy.facilityId==2 and self:fact('escapeCase')>0
+    if not switchBlocked and (not prison.devicesReady or not prison.fixedWorld or prison.facilityId~=p.policy.facilityId) then return false end
     p.staged=true
     local ok,err=pcall(function() self:saveArrest(p) end)
     if not ok then p.staged=nil;error(err) end
@@ -254,6 +257,16 @@ function Adapter:markPoint(name)
 end
 
 function Adapter:stars() return tonumber(Game.GetPlayer():GetPreventionSystem():GetHeatStageAsInt()) end
+
+function Adapter:startEscapePursuit()
+    local system = Game.GetPlayer():GetPreventionSystem()
+    if not system:IsSystemEnabled() then return false end
+    local request = NewObject('PreventionConsoleInstructionRequest')
+    request.instruction = EPreventionSystemInstruction.Active
+    request.heatStage = EPreventionHeatStage.Heat_3
+    system:QueueRequest(request)
+    return true
+end
 
 function Adapter:officerNearby(maxDistance)
     local player = Game.GetPlayer()

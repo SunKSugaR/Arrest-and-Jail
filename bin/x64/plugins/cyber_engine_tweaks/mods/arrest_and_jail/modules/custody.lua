@@ -15,7 +15,7 @@ function Custody:status()
     local b=self:bridge()
     return b and b:Summary() or 'custody_bridge_unavailable'
 end
-function Custody:store()
+function Custody:store(recapture)
     local b=self:bridge()
     if not b then return -1,L("AAJ-UI-085") end
     -- The native bridge owns the bounded burst and per-item journal.
@@ -23,7 +23,8 @@ function Custody:store()
     if result==2 then result=0 end
     if result<0 then
         self:capture('store_failed',true)
-        return -1,L("AAJ-UI-086")..b:Problem()..L("AAJ-UI-087")
+        local nextStep=recapture and (' '..L("AAJ-UI-278")) or L("AAJ-UI-087")
+        return -1,L("AAJ-UI-086")..b:Problem()..nextStep
     end
     if result==0 then return 0,L("AAJ-UI-088") end
     self:capture('store_complete')
@@ -32,6 +33,10 @@ end
 function Custody:abort()
     local b=self:bridge()
     if b then b:BeginReturn() end
+end
+function Custody:endRecaptureAttempt()
+    local bridge=self:bridge()
+    if bridge then bridge:EndRecaptureAttempt() end
 end
 function Custody:restore()
     local b=self:bridge()
@@ -48,6 +53,7 @@ function Custody:restore()
     return true
 end
 function Custody:update(state)
+    if (state.escapeCase or 0)>0 then return end
     local b=self:bridge()
     if not b or not b:Pending() then return end
     if b:Phase()==3 then
@@ -68,7 +74,7 @@ function Custody:notice(message)
 end
 function Custody:retry()
     local state=self.api:readState()
-    if state.phase~=0 and state.phase~=2 then
+    if (state.escapeCase or 0)>0 or (state.phase~=0 and state.phase~=2) then
         return self.api:notify(L("AAJ-UI-093"))
     end
     self.lastNotice=nil

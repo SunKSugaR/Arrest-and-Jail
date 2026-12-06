@@ -8,6 +8,19 @@ public final func AAJProbeSetSentenceLocked(locked: Bool) -> Bool {
     return false;
   }
   if !this.IsLogicReady() { return false; }
+  let offerHack = locked
+    && GameInstance.GetQuestsSystem(this.GetGameInstance()).GetFactStr("arrest_jail_v1_escapeHack") == 1;
+  if NotEquals(this.ExposeQuickHakcsIfNotConnnectedToAP(), offerHack)
+    || NotEquals(this.HasPlaystyle(EPlaystyle.NETRUNNER), offerHack)
+    || (offerHack && !this.IsQuickHacksExposed()) {
+    this.m_doorProperties.m_exposeQuickHacksIfNotConnectedToAP = offerHack;
+    this.ExposeQuickHacks(offerHack);
+    // The dynamic door finished its initial playstyle evaluation before booking.
+    // Rebuild its targeting mask and invalidate cached quickhack vulnerabilities.
+    this.DetermineInitialPlaystyle();
+    let door = system.GetEntity(this.GetMyEntityID()) as Door;
+    if IsDefined(door) { door.AAJRefreshEscapeScanner(); }
+  }
   this.m_doorProperties.m_doorType = EDoorType.INTERACTIVE;
   this.m_doorProperties.m_doorTypeSideOne = EDoorType.NONE;
   this.m_doorProperties.m_doorTypeSideTwo = EDoorType.NONE;
@@ -28,6 +41,31 @@ public final func AAJProbeSetSentenceLocked(locked: Bool) -> Bool {
   if !IsDefined(action) { return false; }
   this.ExecutePSAction(action, this);
   return true; // Request queued. Caller must verify IsLocked/IsOpen afterwards.
+}
+
+@addMethod(Door)
+public final func AAJRefreshEscapeScanner() {
+  this.SetScannerDirty(true);
+  this.RequestHUDRefresh();
+  QuickhackModule.RequestRefreshQuickhackMenu(this.GetGame(), this.GetEntityID());
+}
+
+@wrapMethod(DoorControllerPS)
+public final func OnQuickHackToggleOpen(evt: ref<QuickHackToggleOpen>) -> EntityNotificationType {
+  let system = GameInstance.GetDynamicEntitySystem();
+  if IsDefined(system) && system.IsTagged(this.GetMyEntityID(), n"aaj_prison_native_door_v1") {
+    let quests = GameInstance.GetQuestsSystem(this.GetGameInstance());
+    if quests.GetFactStr("arrest_jail_v1_phase") == 1 && quests.GetFactStr("arrest_jail_v1_remaining") > 0 {
+      if quests.GetFactStr("arrest_jail_v1_escapeHack") != 1 || !this.ExposeQuickHakcsIfNotConnnectedToAP()
+        || !IsDefined(evt.GetExecutor()) || !evt.GetExecutor().IsPlayer()
+        || quests.GetFactStr("arrest_jail_v1_facilityId") != 1 || quests.GetFactStr("arrest_jail_v1_profileId") != 1
+        || quests.GetFactStr("arrest_jail_v1_confinementCompleted") != 1 {
+        return EntityNotificationType.DoNotNotifyEntity;
+      }
+      quests.SetFactStr("arrest_jail_v1_breached", 1);
+    }
+  }
+  return wrappedMethod(evt);
 }
 
 // Vanilla devices may wait for their first visibility event before resolving
@@ -71,6 +109,13 @@ protected cb func OnDetach() -> Bool {
 }
 
 public class AAJNativeDoorProbe extends ScriptableService {
+  public final func EscapeDiagnostic(id: EntityID) -> String {
+    let ps = this.Resolve(id);
+    let player = GetPlayer(GetGameInstance());
+    if !IsDefined(ps) || !ps.IsLogicReady() || !IsDefined(player) { return "door_or_player_unavailable"; }
+    return s"offline=\(ps.ExposeQuickHakcsIfNotConnnectedToAP()) exposed=\(ps.IsQuickHacksExposed()) netrunner=\(ps.HasPlaystyle(EPlaystyle.NETRUNNER)) deck=\(EquipmentSystem.IsCyberdeckEquipped(player)) blocked=\(QuickhackModule.IsQuickhackBlockedByScene(player)) powered=\(ps.IsPowered()) sealed=\(ps.IsSealed())";
+  }
+
   public final func RequestInitialization(id: EntityID) -> Bool {
     let system = GameInstance.GetDynamicEntitySystem();
     if !IsDefined(system) || !system.IsReady() || !system.IsRestored() { return false; }

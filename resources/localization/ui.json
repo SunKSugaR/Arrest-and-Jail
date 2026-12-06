@@ -1293,5 +1293,15 @@
     "key": "AAJ-UI-277",
     "en-us": " | Cuff model could not load. Retry wearing or reload the save.",
     "zh-cn": " | 手铐模型加载失败，可重新点击佩戴或重新载入存档。"
+  },
+  {
+    "key": "AAJ-UI-278",
+    "en-us": "Wanted for escape. Your property stays in custody until release from confinement.",
+    "zh-cn": "越狱记录在案。扣押物品将在禁闭释放时归还。"
+  },
+  {
+    "key": "AAJ-UI-279",
+    "en-us": "Escape reported. NCPD has been alerted.",
+    "zh-cn": "越狱已被发现，NCPD 已接警。"
   }
 ]

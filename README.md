@@ -6,7 +6,7 @@
 
 Give an NCPD pursuit a different ending. Surrender to the police, pay your fine, and serve time in a dedicated holding cell outside Night City's prison. Wait out your sentence or sleep through it, then open the door and walk free.
 
-**Version: 0.9.17 · Cyberpunk 2077 · Windows PC**
+**Version: 0.10.0-preview.3 · Cyberpunk 2077 · Windows PC**
 
 AAJ includes arrest on knockdown, a separate confinement cell for higher wanted levels, optional property storage, and wearable handcuffs with keys. Fines, sentence lengths, and several restrictions are configurable.
 
@@ -31,7 +31,7 @@ Compatibility checks cover builds with and without EquipmentEx and with and with
 
 ## Installation and updates
 
-Download **`Arrest-and-Jail-0.9.17.zip` from Nexus or GitHub release assets**. This is the ready-to-install runtime package; players do not need Python or build tools. The developer package named `Arrest-and-Jail-0.9.17-Vortex.zip` contains the same runtime files. GitHub's **Code → Download ZIP** and automatic **Source code** assets are source snapshots, not installers. See [Installation](docs/INSTALL.md).
+Download **`Arrest-and-Jail-0.10.0-preview.3.zip` from Nexus or GitHub release assets**. This is the ready-to-install runtime package; players do not need Python or build tools. The developer package named `Arrest-and-Jail-0.10.0-preview.3-Vortex.zip` contains the same runtime files. GitHub's **Code → Download ZIP** and automatic **Source code** assets are source snapshots, not installers. See [Installation](docs/INSTALL.md).
 
 ### Vortex
 
@@ -49,7 +49,7 @@ Use one installation method for AAJ. When switching away from Vortex, remove AAJ
 
 Keep your saves, CET bindings, Mod Settings configuration, and AAJ's `settings.json`, `prison.json`, and `locations.json`. The runtime ZIP does not include these personal files. If you edited `config.lua` directly, merge your changes when upgrading; it contains shipped defaults. Existing sentences retain their saved location and rules until release.
 
-The CET startup log should report `[Arrest and Jail] v0.9.17 loaded`.
+The CET startup log should report `[Arrest and Jail] v0.10.0-preview.3 loaded`.
 
 ## Getting started
 
@@ -79,6 +79,12 @@ The fine is charged after police clearance, arrival, and the locked cell door ar
 Countdown pauses in menus and other blocked states. Completing sleep settles the remaining sentence after the lie-down, wake-up, and landing sequence. Aborting sleep does not skip time or clear the remaining sentence. Normal completion uses a fixed world-time target, so time is not added twice and never moves backwards.
 
 Sentences, debt, and the property ledger follow the game save. Loading an earlier save restores its earlier state.
+
+## Escape and recapture (preview)
+
+Enable three-/four-star admission and complete one normal confinement release on this version in the same save. The CET no-fine admission also qualifies. In the ordinary cell, use a cyberdeck to quickhack the door while serving. Cuffs and the optional combat restriction can block quickhacks. You can stay inside, sleep, or let the sentence expire after opening it.
+
+Cross the exterior corridor directly in front of the open door before the sentence ends to trigger a three-star pursuit. Held property stays in the vault. Even after losing the stars or reloading, the next eligible one- to four-star arrest uses confinement, with at least the three-star fine and sentence under default rules. Newly acquired eligible possessions join the original ledger. Release returns both batches. While at large, the emergency release action closes the case and starts property recovery.
 
 ## Settings
 
@@ -112,7 +118,7 @@ Use CET's **Handcuffs and keys** section to obtain cuffs and a key. You can wear
 
 The CET **Emergency remove handcuffs (test)** control is available for recovery. Manual wear state is saved independently of the automatic confinement-handcuff setting.
 
-The developer has tested the implemented gameplay, including keys, wardrobe/clothing restrictions, cyberware restrictions, and ripperdoc removal. Body and clothing clipping can vary; the known annex issues are described above.
+The developer tested the 0.9.17 gameplay, including keys, wardrobe/clothing restrictions, cyberware restrictions, and ripperdoc removal. In 0.10.0-preview.3, the developer also confirmed ordinary-cell door hacking, escape and recapture in game. NPC movement around the updated walls still needs in-game testing.
 
 ## Troubleshooting and recovery
 
@@ -148,4 +154,4 @@ Back up personal JSON configuration before removing the CET folder if you want t
 - [Roadmap](docs/ROADMAP.md)
 - [Nexus description in BBCode](docs/NEXUS-DESCRIPTION.txt) and [short summary](docs/NEXUS-SUMMARY.txt)
 
-To prepare public release files without installing, run `python tools/package_release.py`; upload artifacts appear under `dist/nexus/0.9.17/`. The local development/deployment workflow remains `python tools/build_and_deploy.py`. See the development guide for prerequisites.
+To prepare public release files without installing, run `python tools/package_release.py`; upload artifacts appear under `dist/nexus/0.10.0-preview.3/`. The local development/deployment workflow remains `python tools/build_and_deploy.py`. See the development guide for prerequisites.

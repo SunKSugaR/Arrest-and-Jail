@@ -10,7 +10,10 @@ local function fixture()
     local b={phase=0,result=0,calls=0,returns=0,requests=0}
     function b:Phase()return self.phase end
     function b:Pending()return self.phase~=0 end
-    function b:Store()self.calls=self.calls+1;return self.result end
+    function b:Store(player,...)
+        assert(player and select('#',...)==0,"Function 'Store' requires 1 parameter(s).")
+        self.calls=self.calls+1;return self.result
+    end
     function b:Return()self.returns=self.returns+1;return self.result end
     function b:BeginReturn()self.requests=self.requests+1;self.phase=3 end
     function b:Problem()return 'injected_failure' end
@@ -31,7 +34,7 @@ do
     assert(c:store()==0 and b.calls==1) -- a native burst yields; never spin multiple bursts in one frame
     b.result=0;assert(c:store()==0 and b.calls==2) -- waiting never spins
     b.result=-1;assert(c:store()==-1 and b.calls==3)
-    b.result=1;assert(c:store()==1)
+    b.result=1;assert(c:store()==1 and c:store(true)==1)
     a.b=nil;assert(c:store()==-1);assert(not c:restore())
 end
 do
@@ -44,6 +47,8 @@ do
     local c,a,b=fixture();b.phase=2
     c:update({phase=1,custodyPolicy=1});assert(b.returns==0)
     c:update({phase=3,custodyPolicy=1});assert(b.returns==0)
+    a.state={phase=0,escapeCase=1};c:update(a.state);c:retry()
+    assert(b.returns==0 and b.requests==0)
     c:update({phase=0});assert(b.requests==1 and b.returns==1)
     local n=a.notices;c:update({phase=0});assert(a.notices==n)
 end
