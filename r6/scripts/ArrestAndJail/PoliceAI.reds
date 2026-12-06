@@ -267,7 +267,10 @@ public class AAJPoliceAI extends ScriptableService {
             j = 0;
             while j < ArraySize(this.leases) { this.Cancel(this.leases[j]); j += 1; }
             ArrayClear(this.leases);
-            PreventionSystem.ShowMessage(player.GetGame(), "NCPD：停止抵抗！按已绑定的「投降」键接受逮捕。攻击或逃跑将结束警告。", ClampF(warningSeconds, 2.0, 15.0));
+            let noticeBridge = GameInstance.GetScriptableServiceContainer().GetService(n"AAJArrestBridge") as AAJArrestBridge;
+            if IsDefined(noticeBridge) {
+              noticeBridge.ShowNoticeFor(player, GetLocalizedTextByKey(n"AAJ-UI-242"), ClampF(warningSeconds, 2.0, 15.0));
+            }
             break;
           }
         }

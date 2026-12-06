@@ -3,22 +3,22 @@
 
 // Player-facing text for CuffAction results (backpack and wardrobe).
 public func AAJCuffMessage(result: String) -> String {
-  let message = "手铐操作未完成：" + result;
+  let message = GetLocalizedTextByKey(n"AAJ-UI-224") + result;
   switch result {
-    case "equipped": message = "已戴上手铐。使用手铐钥匙可解锁。"; break;
-    case "already_equipped": message = "手铐已经戴上。"; break;
-    case "equip_requested": message = "正在佩戴手铐，关闭背包后完成。"; break;
-    case "unlocked": message = "已用钥匙取下手铐。手铐与钥匙均保留。"; break;
-    case "key_dropped": message = "手在背后够不准，钥匙掉到了脚边。捡起来再试。"; break;
-    case "unlock_slipped": message = "钥匙没能插进锁孔，再试一次。"; break;
-    case "need_key": message = "需要手铐钥匙才能取下手铐。"; break;
-    case "need_cuffs": message = "背包中没有手铐。"; break;
-    case "not_equipped": message = "当前没有佩戴手铐。"; break;
-    case "scene_busy": message = "请先结束剧情或床椅动作，再操作手铐。"; break;
-    case "slot_occupied": message = "手铐挂点确有其他物品，已保留原物品。"; break;
-    case "slot_pending": message = "手铐挂点正在加载，请稍后重试。"; break;
-    case "slot_unavailable": message = "手铐挂点未就绪，请重新载入存档。"; break;
-    case "equip_failed": message = "手铐装备失败，未启用手动束缚。"; break;
+    case "equipped": message = GetLocalizedTextByKey(n"AAJ-UI-225"); break;
+    case "already_equipped": message = GetLocalizedTextByKey(n"AAJ-UI-124"); break;
+    case "equip_requested": message = GetLocalizedTextByKey(n"AAJ-UI-226"); break;
+    case "unlocked": message = GetLocalizedTextByKey(n"AAJ-UI-227"); break;
+    case "key_dropped": message = GetLocalizedTextByKey(n"AAJ-UI-135"); break;
+    case "unlock_slipped": message = GetLocalizedTextByKey(n"AAJ-UI-136"); break;
+    case "need_key": message = GetLocalizedTextByKey(n"AAJ-UI-228"); break;
+    case "need_cuffs": message = GetLocalizedTextByKey(n"AAJ-UI-229"); break;
+    case "not_equipped": message = GetLocalizedTextByKey(n"AAJ-UI-131"); break;
+    case "scene_busy": message = GetLocalizedTextByKey(n"AAJ-UI-230"); break;
+    case "slot_occupied": message = GetLocalizedTextByKey(n"AAJ-UI-231"); break;
+    case "slot_pending": message = GetLocalizedTextByKey(n"AAJ-UI-126"); break;
+    case "slot_unavailable": message = GetLocalizedTextByKey(n"AAJ-UI-232"); break;
+    case "equip_failed": message = GetLocalizedTextByKey(n"AAJ-UI-233"); break;
   }
   return message;
 }
@@ -44,7 +44,7 @@ protected cb func OnItemDisplayClick(evt: ref<ItemDisplayClickEvent>) -> Bool {
 @addMethod(BackpackMainGameController)
 private final func AAJUseCuffItem(item: wref<UIInventoryItem>) {
   let service = AAJPrisonRestrictions.Get();
-  if !IsDefined(service) { this.SetWarningMessage("手铐服务未就绪，请重新载入存档。"); return; }
+  if !IsDefined(service) { this.SetWarningMessage(GetLocalizedTextByKey(n"AAJ-UI-234")); return; }
   let action = 3;
   if item.GetTweakDBID() == t"Items.AAJHandcuffKey" || AAJHandcuffEquipment.IsEquipped(this.m_player)
     || service.ManualRequested(this.m_player) { action = 4; }
@@ -74,15 +74,15 @@ private final func NewShowItemHints(itemData: wref<UIInventoryItem>) {
   this.m_buttonHintsController.RemoveButtonHint(n"preview_item");
   this.m_buttonHintsController.RemoveButtonHint(n"equip_item");
   this.m_buttonHintsController.RemoveButtonHint(n"use_item");
-  let label = "佩戴手铐";
+  let label = GetLocalizedTextByKey(n"AAJ-UI-153");
   let action = n"equip_item";
   let service = AAJPrisonRestrictions.Get();
   if id == t"Items.AAJHandcuffKey" {
-    label = "用钥匙解锁手铐";
+    label = GetLocalizedTextByKey(n"AAJ-UI-154");
     action = n"use_item";
   } else if AAJHandcuffEquipment.IsEquipped(this.m_player)
     || (IsDefined(service) && service.ManualRequested(this.m_player)) {
-    label = "取下手铐（需要钥匙）";
+    label = GetLocalizedTextByKey(n"AAJ-UI-235");
   }
   this.m_buttonHintsController.AddButtonHint(action, label);
   this.m_cursorData = new MenuCursorUserData();

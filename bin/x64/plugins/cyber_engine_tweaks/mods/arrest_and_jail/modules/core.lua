@@ -1,3 +1,4 @@
+local L = require('modules/localization')
 -- Pure Lua domain logic. The adapter owns all game, persistence and UI calls.
 local Core = {}
 Core.__index = Core
@@ -35,12 +36,12 @@ function Core:requestPoliceClear(p)
 end
 
 function Core:surrender(automatic)
-    if self.api.prison and self.api.prison.visitPending then return self:message('请先完成或取消牢房参观转移。') end
-    if self.api.nativeSleep and self.api.nativeSleep:active() then return self:message('请先结束或中止睡眠。') end
+    if self.api.prison and self.api.prison.visitPending then return self:message(L("AAJ-UI-028")) end
+    if self.api.nativeSleep and self.api.nativeSleep:active() then return self:message(L("AAJ-UI-029")) end
     if self.pending or self.api:readState().phase ~= 0 then
-        return self:message('已有逮捕或服刑流程。')
+        return self:message(L("AAJ-UI-030"))
     end
-    if self.api.custody and self.api.custody:pending() then return self:message('上次暂管财物尚未归还，暂不接受新收监。') end
+    if self.api.custody and self.api.custody:pending() then return self:message(L("AAJ-UI-031")) end
     local allowed, reason = self.api:canAct()
     if not allowed then return self:message(reason) end
     local stars = self.api:stars()
@@ -50,11 +51,11 @@ function Core:surrender(automatic)
         return
     end
     local jail, release, prison = self.api:locations(policy.facilityId)
-    if not Core.validPosition(jail) then return self:message('收押设施坐标不可用，请检查安装并在“牢房与维护”中选择设施。') end
-    if release ~= nil and not Core.validPosition(release) then return self:message('释放点无效，请重新标定。') end
+    if not Core.validPosition(jail) then return self:message(L("AAJ-UI-032")) end
+    if release ~= nil and not Core.validPosition(release) then return self:message(L("AAJ-UI-033")) end
     local warningOfficer = self.api.warningOfficerNearby and self.api:warningOfficerNearby()
     if not automatic and not warningOfficer and not self.api:officerNearby(self.config.officerDistance) then
-        return self:message(('请面向 %g 米内的一名活着的 NCPD 警员后投降。'):format(self.config.officerDistance))
+        return self:message(L("AAJ-UI-034",self.config.officerDistance))
     end
     local origin = self.api:position()
     self.pending = {
@@ -70,22 +71,22 @@ function Core:surrender(automatic)
     self.knockdownAccepted = automatic == true
     if self.api.onArrestAccepted then self.api:onArrestAccepted() end
     self:requestPoliceClear(self.pending)
-    self:message(automatic and '倒地逮捕已受理，等待警方解除追捕及起身后转移。' or '已请求投降，正在等待警方解除追捕……')
+    self:message(automatic and L("AAJ-UI-035") or L("AAJ-UI-036"))
 end
 
 function Core:pollArrest()
-    if not self.config.knockdownArrest or not self.api.isKnockedDown then self.arrestStatus='倒地自动逮捕已关闭';return end
+    if not self.config.knockdownArrest or not self.api.isKnockedDown then self.arrestStatus=L("AAJ-UI-037");return end
     local allowed,reason=self.api:canAct()
     if not allowed then self.arrestStatus=reason;return end
     local down = self.api:isKnockedDown()
-    if not down then self.knockdownAccepted=false; self.arrestStatus='未检测到真实倒地';return end
-    if self.knockdownAccepted or self.pending or self.api:readState().phase~=0 then self.arrestStatus='已有逮捕或刑期';return end
-    if self.api:stars()<1 then self.arrestStatus='没有通缉';return end
+    if not down then self.knockdownAccepted=false; self.arrestStatus=L("AAJ-UI-038");return end
+    if self.knockdownAccepted or self.pending or self.api:readState().phase~=0 then self.arrestStatus=L("AAJ-UI-039");return end
+    if self.api:stars()<1 then self.arrestStatus=L("AAJ-UI-040");return end
     local profile,problem=Profiles.resolve(self.config,self.api:stars())
     if not profile then self.arrestStatus=problem;return end
-    if not self.api:arrestOfficerNearby(self.config.knockdownDistance) then self.arrestStatus='5 米内没有符合资格且可见的下车警员';return end
+    if not self.api:arrestOfficerNearby(self.config.knockdownDistance) then self.arrestStatus=L("AAJ-UI-041");return end
     self:surrender(true)
-    self.arrestStatus=self.pending and '已受理' or self.api.message or '收监前置条件未通过'
+    self.arrestStatus=self.pending and L("AAJ-UI-042") or self.api.message or L("AAJ-UI-043")
 end
 
 function Core:cancelArrest()
@@ -101,23 +102,23 @@ function Core:cancelArrest()
 end
 
 function Core:directJail(stars)
-    if self.api.prison and self.api.prison.visitPending then return self:message('请先完成或取消牢房参观转移。') end
+    if self.api.prison and self.api.prison.visitPending then return self:message(L("AAJ-UI-028")) end
     stars=stars or 1
     local policy,problem=Profiles.resolve(self.config,stars,true)
     if not policy then return self:message(problem) end
-    if self.api.nativeSleep and self.api.nativeSleep:active() then return self:message('请先结束或中止睡眠。') end
+    if self.api.nativeSleep and self.api.nativeSleep:active() then return self:message(L("AAJ-UI-029")) end
     if self.pending or self.api:readState().phase ~= 0 then
-        return self:message('已有逮捕或服刑流程，不能重复测试入狱。')
+        return self:message(L("AAJ-UI-044"))
     end
-    if self.api.custody and self.api.custody:pending() then return self:message('请先领回上次暂管财物。') end
+    if self.api.custody and self.api.custody:pending() then return self:message(L("AAJ-UI-045")) end
     local allowed, reason = self.api:canAct()
     if not allowed then return self:message(reason) end
     local jail, release, prison = self.api:locations(policy.facilityId)
-    if not Core.validPosition(jail) then return self:message('收押设施坐标不可用，请检查安装并选择设施。') end
-    if release ~= nil and not Core.validPosition(release) then return self:message('释放点无效，请重新标定。') end
+    if not Core.validPosition(jail) then return self:message(L("AAJ-UI-046")) end
+    if release ~= nil and not Core.validPosition(release) then return self:message(L("AAJ-UI-033")) end
     if prison and not self.api:prisonReady(policy.facilityId,prison.roomOrigin)
         and not (self.api.canPreparePrison and self.api:canPreparePrison(policy.facilityId,prison.roomOrigin)) then
-        return self:message('目标牢房尚未就绪，请选择对应设施并等待初始化。')
+        return self:message(L("AAJ-UI-047"))
     end
     local origin = self.api:position()
     self.pending = {kind='police', elapsed=0, stars=stars, jail=jail,
@@ -131,46 +132,46 @@ function Core:directJail(stars)
     else
         self:requestPoliceClear(self.pending)
     end
-    self:message(('测试入狱已开始：%d 星时长，不罚款、不新增欠款。'):format(stars))
+    self:message(L("AAJ-UI-048",stars))
 end
 
 function Core:startRelease(emergency)
-    if self.pending and not emergency then return self:message('正在处理转移，请稍候。') end
+    if self.pending and not emergency then return self:message(L("AAJ-UI-049")) end
     local allowed, reason = self.api:canAct()
     if not allowed then return self:message(reason) end
     local state = self.api:readState()
     if state.phase == 3 then
-        if not emergency then return self:message('逮捕正在转移，取消请使用紧急释放。') end
+        if not emergency then return self:message(L("AAJ-UI-050")) end
         if self.api.restoreArrest then
             local accepted = self.api:restoreArrest(state)
             if accepted and Core.validPosition(accepted.origin)
                 and not (self.api.isKnockedDown and self.api:isKnockedDown()) then self.api:teleport(accepted.origin) end
         end
         self:cancelArrest()
-        return self:message('已取消待转移逮捕；未扣款。若有暂管财物，将继续办理归还。')
+        return self:message(L("AAJ-UI-051"))
     end
     if state.phase == 0 then
         if emergency and self.api.custody and self.api.custody:pending() then return self.api.custody:retry() end
         if emergency and self.pending and self.pending.origin then
             self.api:teleport(self.pending.origin)
             self.pending = nil
-            return self:message('已取消转移并请求返回被捕前的位置。')
+            return self:message(L("AAJ-UI-052"))
         end
-        return self:message('当前没有刑期。')
+        return self:message(L("AAJ-UI-053"))
     end
-    if self.api.nativeSleep and self.api.nativeSleep:active() then return self:message('请先结束或中止睡眠。') end
+    if self.api.nativeSleep and self.api.nativeSleep:active() then return self:message(L("AAJ-UI-029")) end
     if state.prisonMode == 1 and not emergency then
-        if not self.api:prisonReady() then return self:message('牢房实体未就绪；可用紧急释放返回被捕位置。') end
-        if state.remaining > 0 then return self:message('刑期未满，请到床边休息。') end
+        if not self.api:prisonReady() then return self:message(L("AAJ-UI-054")) end
+        if state.remaining > 0 then return self:message(L("AAJ-UI-055")) end
         if state.phase ~= 2 and not (self.api.nativePrison and self.api.prison:isDoorOpen()) and (not Core.validPosition(state.gate)
             or Core.distance(self.api:position(),state.gate) > self.config.interactionDistance) then
-            return self:message('请走到牢门内侧办理释放。')
+            return self:message(L("AAJ-UI-056"))
         end
     end
     if emergency and state.prisonMode == 1 and Core.validPosition(state.returnPoint) then
         state.release = state.returnPoint
     end
-    if not Core.validPosition(state.release) then return self:message('释放坐标损坏；请读入逮捕前的存档。') end
+    if not Core.validPosition(state.release) then return self:message(L("AAJ-UI-057")) end
     -- Persist release intent BEFORE advancing time, making a reload idempotent.
     state.phase = 2
     state.emergency = emergency and 1 or state.emergency
@@ -180,7 +181,7 @@ function Core:startRelease(emergency)
         -- Arrival already committed in this save; continue returning anywhere.
     elseif state.prisonMode == 1 and not emergency then
         self.api:openPrisonDoor()
-        self:message(self.api.nativePrison and '牢门已解锁，请使用原版交互开门，再走到门外走廊。' or '牢门已打开，请走到门外走廊完成释放。')
+        self:message(self.api.nativePrison and L("AAJ-UI-058") or L("AAJ-UI-059"))
     else
         self.api:teleport(state.release)
     end
@@ -193,19 +194,19 @@ function Core:interact()
     if not allowed then return self:message(reason) end
     local state = self.api:readState()
     if state.prisonMode ~= 1 then return self:startRelease(false) end
-    if self.api.nativePrison then return self:message(state.remaining>0 and '请看向床，使用游戏原版“睡觉”交互。' or '刑期已满，请使用原版交互打开牢门并走到门外。') end
-    if self.pending then return self:message('正在处理转移，请稍候。') end
+    if self.api.nativePrison then return self:message(state.remaining>0 and L("AAJ-UI-060") or L("AAJ-UI-061")) end
+    if self.pending then return self:message(L("AAJ-UI-049")) end
     if state.phase == 2 or state.remaining <= 0 then return self:startRelease(false) end
-    if not self.api:prisonReady() then return self:message('牢房实体尚未就绪。') end
+    if not self.api:prisonReady() then return self:message(L("AAJ-UI-062")) end
     if not Core.validPosition(state.bed)
         or Core.distance(self.api:position(),state.bed) > self.config.interactionDistance then
-        return self:message('请靠近床边休息点，再按交互键跳过剩余刑期。')
+        return self:message(L("AAJ-UI-063"))
     end
     -- World-time target and remaining=0 survive reload without adding hours again.
     self.api:advanceTimeTo(state.releaseTime)
     self.api:writeRemaining(0)
     self.fraction = 0
-    self:message('休息结束，刑期已满。请走到牢门内侧办理释放。')
+    self:message(L("AAJ-UI-064"))
 end
 
 function Core:completeNativeRest(target)
@@ -215,19 +216,19 @@ function Core:completeNativeRest(target)
     self.api:advanceTimeTo(target)
     self.api:writeRemaining(0)
     self.fraction=0
-    self:message('休息结束，刑期已满。请打开牢门并走到门外走廊。')
+    self:message(L("AAJ-UI-065"))
     return true
 end
 
 function Core:payDebt()
     local allowed, reason = self.api:canAct()
     if not allowed then return self:message(reason) end
-    if self.pending then return self:message('转移完成后再缴纳欠款。') end
+    if self.pending then return self:message(L("AAJ-UI-066")) end
     local debt = self.api:debt()
     local paid = math.min(debt, self.api:money())
-    if paid > 0 and not self.api:takeMoney(paid) then return self:message('扣款失败，欠款未变。') end
+    if paid > 0 and not self.api:takeMoney(paid) then return self:message(L("AAJ-UI-067")) end
     self.api:setDebt(debt - paid)
-    self:message(('已补缴 %d 欧元，剩余欠款 %d。'):format(paid, debt-paid))
+    self:message(L("AAJ-UI-068",paid, debt-paid))
 end
 
 function Core:finishBooking(p)
@@ -235,7 +236,7 @@ function Core:finishBooking(p)
     if policy.custodyPolicy==1 then
         if not self.api.custody then
             self.api:teleport(p.origin);self:cancelArrest()
-            return self:message('财物保管模块不可用，未扣款、未开始刑期。')
+            return self:message(L("AAJ-UI-069"))
         end
         local result,message=self.api.custody:store()
         if result<0 then
@@ -250,7 +251,7 @@ function Core:finishBooking(p)
     if paid > 0 and not self.api:takeMoney(paid) then
         self.api:teleport(p.origin)
         self:cancelArrest()
-        return self:message('扣款失败，已取消收监并请求返回原位。')
+        return self:message(L("AAJ-UI-070"))
     end
     local state = {
         phase = 1, remaining = policy.sentenceSeconds,
@@ -280,8 +281,8 @@ function Core:finishBooking(p)
         error(err)
     end
     self.pending, self.fraction = nil, 0
-    if p.testFree then return self:message('测试收监成功：罚款 0，原有余额和欠款保留。') end
-    self:message(('已收监：%d 星，罚款 %d，已付 %d，新增欠款 %d。请按提示服刑。')
+    if p.testFree then return self:message(L("AAJ-UI-071")) end
+    self:message((L("AAJ-UI-072"))
         :format(p.stars, fine, paid, fine-paid))
 end
 
@@ -292,7 +293,7 @@ function Core:update(dt)
     local state = self.api:readState()
     if not self.pending and state.phase==3 and self.api.restoreArrest then
         self.pending = self.api:restoreArrest(state)
-        if not self.pending then return self:message('逮捕快照损坏，请使用紧急释放取消。') end
+        if not self.pending then return self:message(L("AAJ-UI-073")) end
         self.knockdownAccepted = self.pending.automatic
         self:requestPoliceClear(self.pending)
     end
@@ -303,7 +304,7 @@ function Core:update(dt)
             local stars = self.api:stars()
             if stars > p.stars and not p.testFree then
                 self:cancelArrest()
-                return self:message('通缉升级，投降取消。')
+                return self:message(L("AAJ-UI-074"))
             end
             if stars == 0 then
                 if self.api.isKnockedDown and self.api:isKnockedDown() then return end
@@ -311,9 +312,9 @@ function Core:update(dt)
                 if p.prison and not self.api:prisonReady(p.policy.facilityId,p.prison.roomOrigin) then
                     if self.api.preparePrisonTransfer then self.api:preparePrisonTransfer(p) end
                     p.facilityWait=(p.facilityWait or 0)+dt
-                    self.arrestStatus=p.staged and '已抵达监狱外，等待场景碰撞检查' or '已受理，等待牢房床门就绪后转移'
+                    self.arrestStatus=p.staged and L("AAJ-UI-075") or L("AAJ-UI-076")
                     if p.facilityWait>=(p.staged and math.max(30,self.config.transferTimeout) or self.config.transferTimeout) then
-                        self:cancelArrest();self:message('牢房未就绪，已取消逮捕并返回原位；未扣款。')
+                        self:cancelArrest();self:message(L("AAJ-UI-077"))
                     end
                     return
                 end
@@ -323,7 +324,7 @@ function Core:update(dt)
                 p.clearRetry=(p.clearRetry or 0)+dt
                 if p.elapsed >= self.config.policeTimeout then
                     self:cancelArrest()
-                    self:message('警方解除追捕超时，已取消逮捕；未扣款、未收监。')
+                    self:message(L("AAJ-UI-078"))
                 elseif p.clearRetry>=1 and (p.clearRequests or 0)<5 then
                     self:requestPoliceClear(p)
                 end
@@ -336,7 +337,7 @@ function Core:update(dt)
             elseif p.elapsed >= self.config.transferTimeout then
                 self.api:teleport(p.origin)
                 self:cancelArrest()
-                self:message('牢房转移未确认，未扣款，已请求返回原位。')
+                self:message(L("AAJ-UI-079"))
             end
         elseif p.kind == 'release' then
             if state.phase == 0 then self:reset(); return end
@@ -355,17 +356,17 @@ function Core:update(dt)
                     self.api:advanceTimeTo(state.releaseTime)
                 end
                 if state.custodyPolicy==1 or (self.api.custody and self.api.custody:pending()) then
-                    if not self.api.custody then return self:message('财物保管模块未加载，保留待归还和释放状态。') end
+                    if not self.api.custody then return self:message(L("AAJ-UI-080")) end
                     local done,message=self.api.custody:restore()
                     if not done then self.api.custody:notice(message);return end
                 end
                 self.api:clearState()
                 self.pending = nil
-                self:message('已释放。未缴清的罚款可通过“补缴罚款”支付。')
+                self:message(L("AAJ-UI-081"))
                 if state.custodyPolicy==1 and self.api.custody.returnNotice then self:message(self.api.custody:returnNotice()) end
             elseif p.elapsed >= self.config.transferTimeout then
                 self.pending = nil
-                self:message('释放转移未确认，保留释放状态；请用“重试释放 / 紧急释放”。')
+                self:message(L("AAJ-UI-082"))
             end
         end
         return
@@ -382,7 +383,7 @@ function Core:update(dt)
     if state.phase ~= 1 then return end
     if state.prisonMode == 1 and not self.api:prisonReady() then return end
     if not Core.validPosition(state.jail) then
-        return self:message('牢房数据损坏，请使用紧急释放。')
+        return self:message(L("AAJ-UI-083"))
     end
     -- Soft confinement; never disable player controls or give persistent invulnerability.
     if Core.distance(self.api:position(), state.jail) > self.config.cellRadius then
@@ -400,7 +401,7 @@ function Core:update(dt)
             self.api:advanceTimeTo(state.releaseTime)
             if not self.readyNotified then
                 self.readyNotified = true
-                self:message('刑期已满，请到牢门使用交互开门，再走到门外走廊。')
+                self:message(L("AAJ-UI-084"))
             end
             if self.api.nativePrison and self.api.prison:isDoorOpen() then
                 self:startRelease(false)

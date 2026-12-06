@@ -17,6 +17,7 @@ def main():
     commands = [
         ['-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_deploy.py'],
         ['-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_cell_navigation.py'],
+        ['-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_localization.py'],
         ['tools/test.py'],
         ['tools/validate_handcuff_records.py', '--game', str(args.game)],
         ['tools/build_handcuffs.py'],

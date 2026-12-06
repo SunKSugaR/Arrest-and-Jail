@@ -1,0 +1,1297 @@
+[
+  {
+    "key": "AAJ-UI-000",
+    "en-us": "Arrest accepted. Waiting for safe transfer; no fine charged yet.",
+    "zh-cn": "已受理逮捕：等待安全转移，尚未收费。"
+  },
+  {
+    "key": "AAJ-UI-001",
+    "en-us": "Sentence remaining: %d seconds | Fine paid: %d",
+    "zh-cn": "剩余刑期：%d 秒 | 已缴罚款：%d"
+  },
+  {
+    "key": "AAJ-UI-002",
+    "en-us": "Outstanding fine: %d",
+    "zh-cn": "欠款：%d"
+  },
+  {
+    "key": "AAJ-UI-003",
+    "en-us": "Emergency release / Abort sleep / Return from visit",
+    "zh-cn": "紧急释放 / 中止睡眠 / 返回参观前"
+  },
+  {
+    "key": "AAJ-UI-004",
+    "en-us": "Gameplay settings",
+    "zh-cn": "玩法配置"
+  },
+  {
+    "key": "AAJ-UI-005",
+    "en-us": "Handcuffs and keys",
+    "zh-cn": "手铐与钥匙"
+  },
+  {
+    "key": "AAJ-UI-006",
+    "en-us": "Cell and maintenance",
+    "zh-cn": "牢房与维护"
+  },
+  {
+    "key": "AAJ-UI-012",
+    "en-us": "Retry property return",
+    "zh-cn": "重试归还暂管财物"
+  },
+  {
+    "key": "AAJ-UI-015",
+    "en-us": "Selected facility: ",
+    "zh-cn": "当前设施："
+  },
+  {
+    "key": "AAJ-UI-016",
+    "en-us": "Confinement cell",
+    "zh-cn": "重刑禁闭室"
+  },
+  {
+    "key": "AAJ-UI-017",
+    "en-us": "Ordinary cell",
+    "zh-cn": "普通牢房"
+  },
+  {
+    "key": "AAJ-UI-018",
+    "en-us": "Select ordinary cell",
+    "zh-cn": "选择普通牢房"
+  },
+  {
+    "key": "AAJ-UI-019",
+    "en-us": "Select confinement cell",
+    "zh-cn": "选择重刑禁闭室"
+  },
+  {
+    "key": "AAJ-UI-020",
+    "en-us": "Visit cell",
+    "zh-cn": "参观牢房"
+  },
+  {
+    "key": "AAJ-UI-022",
+    "en-us": "Pay outstanding fine",
+    "zh-cn": "补缴罚款"
+  },
+  {
+    "key": "AAJ-UI-023",
+    "en-us": "Surrender",
+    "zh-cn": "主动投降"
+  },
+  {
+    "key": "AAJ-UI-024",
+    "en-us": "Legacy save: release / retry",
+    "zh-cn": "旧存档：办理释放 / 重试"
+  },
+  {
+    "key": "AAJ-UI-026",
+    "en-us": "Retry initialization",
+    "zh-cn": "重试初始化"
+  },
+  {
+    "key": "AAJ-UI-027",
+    "en-us": "Abort sleep first and wait for control to return.",
+    "zh-cn": "请先中止睡眠，等待控制恢复。"
+  },
+  {
+    "key": "AAJ-UI-028",
+    "en-us": "Finish or cancel the cell visit transfer first.",
+    "zh-cn": "请先完成或取消牢房参观转移。"
+  },
+  {
+    "key": "AAJ-UI-029",
+    "en-us": "Finish or abort sleep first.",
+    "zh-cn": "请先结束或中止睡眠。"
+  },
+  {
+    "key": "AAJ-UI-030",
+    "en-us": "An arrest or sentence is already in progress.",
+    "zh-cn": "已有逮捕或服刑流程。"
+  },
+  {
+    "key": "AAJ-UI-031",
+    "en-us": "Your previous held property has not been returned. New admission is unavailable.",
+    "zh-cn": "上次暂管财物尚未归还，暂不接受新收监。"
+  },
+  {
+    "key": "AAJ-UI-032",
+    "en-us": "The facility location is unavailable. Check the installation and select a facility in Cell and maintenance.",
+    "zh-cn": "收押设施坐标不可用，请检查安装并在“牢房与维护”中选择设施。"
+  },
+  {
+    "key": "AAJ-UI-033",
+    "en-us": "Invalid release location. Reconfigure the location.",
+    "zh-cn": "释放点无效，请重新标定。"
+  },
+  {
+    "key": "AAJ-UI-034",
+    "en-us": "Face a living NCPD officer within %g metres to surrender.",
+    "zh-cn": "请面向 %g 米内的一名活着的 NCPD 警员后投降。"
+  },
+  {
+    "key": "AAJ-UI-035",
+    "en-us": "Knockdown arrest accepted. Waiting for police clearance and safe recovery before transfer.",
+    "zh-cn": "倒地逮捕已受理，等待警方解除追捕及起身后转移。"
+  },
+  {
+    "key": "AAJ-UI-036",
+    "en-us": "Surrender requested. Waiting for police clearance...",
+    "zh-cn": "已请求投降，正在等待警方解除追捕……"
+  },
+  {
+    "key": "AAJ-UI-037",
+    "en-us": "Knockdown arrest is disabled",
+    "zh-cn": "倒地自动逮捕已关闭"
+  },
+  {
+    "key": "AAJ-UI-038",
+    "en-us": "No actual knockdown detected",
+    "zh-cn": "未检测到真实倒地"
+  },
+  {
+    "key": "AAJ-UI-039",
+    "en-us": "An arrest or sentence is in progress",
+    "zh-cn": "已有逮捕或刑期"
+  },
+  {
+    "key": "AAJ-UI-040",
+    "en-us": "No wanted level",
+    "zh-cn": "没有通缉"
+  },
+  {
+    "key": "AAJ-UI-041",
+    "en-us": "No eligible visible officer on foot within 5 metres",
+    "zh-cn": "5 米内没有符合资格且可见的下车警员"
+  },
+  {
+    "key": "AAJ-UI-042",
+    "en-us": "Accepted",
+    "zh-cn": "已受理"
+  },
+  {
+    "key": "AAJ-UI-043",
+    "en-us": "Admission requirements not met",
+    "zh-cn": "收监前置条件未通过"
+  },
+  {
+    "key": "AAJ-UI-044",
+    "en-us": "An arrest or sentence is already in progress. Cannot start another admission.",
+    "zh-cn": "已有逮捕或服刑流程，不能重复测试入狱。"
+  },
+  {
+    "key": "AAJ-UI-045",
+    "en-us": "Collect your previously held property first.",
+    "zh-cn": "请先领回上次暂管财物。"
+  },
+  {
+    "key": "AAJ-UI-046",
+    "en-us": "The facility location is unavailable. Check the installation and select a facility.",
+    "zh-cn": "收押设施坐标不可用，请检查安装并选择设施。"
+  },
+  {
+    "key": "AAJ-UI-047",
+    "en-us": "The target cell is not ready. Select the matching facility and wait for initialization.",
+    "zh-cn": "目标牢房尚未就绪，请选择对应设施并等待初始化。"
+  },
+  {
+    "key": "AAJ-UI-048",
+    "en-us": "Free admission started: %d-star sentence, no fine or additional debt.",
+    "zh-cn": "测试入狱已开始：%d 星时长，不罚款、不新增欠款。"
+  },
+  {
+    "key": "AAJ-UI-049",
+    "en-us": "Transfer in progress. Please wait.",
+    "zh-cn": "正在处理转移，请稍候。"
+  },
+  {
+    "key": "AAJ-UI-050",
+    "en-us": "Arrest transfer in progress. Use emergency release to cancel.",
+    "zh-cn": "逮捕正在转移，取消请使用紧急释放。"
+  },
+  {
+    "key": "AAJ-UI-051",
+    "en-us": "Pending arrest cancelled; no fine charged. Any held property will still be returned.",
+    "zh-cn": "已取消待转移逮捕；未扣款。若有暂管财物，将继续办理归还。"
+  },
+  {
+    "key": "AAJ-UI-052",
+    "en-us": "Transfer cancelled. Return to the pre-arrest position requested.",
+    "zh-cn": "已取消转移并请求返回被捕前的位置。"
+  },
+  {
+    "key": "AAJ-UI-053",
+    "en-us": "You have no active sentence.",
+    "zh-cn": "当前没有刑期。"
+  },
+  {
+    "key": "AAJ-UI-054",
+    "en-us": "The cell is not ready. Emergency release can return you to the arrest location.",
+    "zh-cn": "牢房实体未就绪；可用紧急释放返回被捕位置。"
+  },
+  {
+    "key": "AAJ-UI-055",
+    "en-us": "Your sentence is not complete. Rest at the bed.",
+    "zh-cn": "刑期未满，请到床边休息。"
+  },
+  {
+    "key": "AAJ-UI-056",
+    "en-us": "Go to the inside of the cell door to complete release.",
+    "zh-cn": "请走到牢门内侧办理释放。"
+  },
+  {
+    "key": "AAJ-UI-057",
+    "en-us": "The release location is invalid. Load a save from before the arrest.",
+    "zh-cn": "释放坐标损坏；请读入逮捕前的存档。"
+  },
+  {
+    "key": "AAJ-UI-058",
+    "en-us": "The door is unlocked. Open it normally and walk into the outside corridor.",
+    "zh-cn": "牢门已解锁，请使用原版交互开门，再走到门外走廊。"
+  },
+  {
+    "key": "AAJ-UI-059",
+    "en-us": "The door is open. Walk into the outside corridor to complete release.",
+    "zh-cn": "牢门已打开，请走到门外走廊完成释放。"
+  },
+  {
+    "key": "AAJ-UI-060",
+    "en-us": "Look at the bed and use the normal Sleep interaction.",
+    "zh-cn": "请看向床，使用游戏原版“睡觉”交互。"
+  },
+  {
+    "key": "AAJ-UI-061",
+    "en-us": "Sentence complete. Open the door normally and walk outside.",
+    "zh-cn": "刑期已满，请使用原版交互打开牢门并走到门外。"
+  },
+  {
+    "key": "AAJ-UI-062",
+    "en-us": "The cell is not ready yet.",
+    "zh-cn": "牢房实体尚未就绪。"
+  },
+  {
+    "key": "AAJ-UI-063",
+    "en-us": "Move closer to the bedside rest point, then interact to serve the remaining sentence.",
+    "zh-cn": "请靠近床边休息点，再按交互键跳过剩余刑期。"
+  },
+  {
+    "key": "AAJ-UI-064",
+    "en-us": "Rest complete. Go to the inside of the door to complete release.",
+    "zh-cn": "休息结束，刑期已满。请走到牢门内侧办理释放。"
+  },
+  {
+    "key": "AAJ-UI-065",
+    "en-us": "Rest complete. The door is unlocked; open it and walk into the corridor.",
+    "zh-cn": "休息结束，刑期已满。请打开牢门并走到门外走廊。"
+  },
+  {
+    "key": "AAJ-UI-066",
+    "en-us": "Wait until transfer is complete before paying outstanding fines.",
+    "zh-cn": "转移完成后再缴纳欠款。"
+  },
+  {
+    "key": "AAJ-UI-067",
+    "en-us": "Payment failed. Your outstanding fine is unchanged.",
+    "zh-cn": "扣款失败，欠款未变。"
+  },
+  {
+    "key": "AAJ-UI-068",
+    "en-us": "Paid %d eurodollars. Outstanding fine: %d.",
+    "zh-cn": "已补缴 %d 欧元，剩余欠款 %d。"
+  },
+  {
+    "key": "AAJ-UI-069",
+    "en-us": "Property storage is unavailable. No fine charged or sentence started.",
+    "zh-cn": "财物保管模块不可用，未扣款、未开始刑期。"
+  },
+  {
+    "key": "AAJ-UI-070",
+    "en-us": "Payment failed. Admission cancelled and return to the origin requested.",
+    "zh-cn": "扣款失败，已取消收监并请求返回原位。"
+  },
+  {
+    "key": "AAJ-UI-071",
+    "en-us": "Free admission complete. Fine: 0. Existing debt is unchanged.",
+    "zh-cn": "测试收监成功：罚款 0，原有余额和欠款保留。"
+  },
+  {
+    "key": "AAJ-UI-072",
+    "en-us": "Admitted: %d stars | Fine: %d | Paid: %d | Total debt: %d. Follow the release instructions.",
+    "zh-cn": "已收监：%d 星，罚款 %d，已付 %d，新增欠款 %d。请按提示服刑。"
+  },
+  {
+    "key": "AAJ-UI-073",
+    "en-us": "Arrest snapshot is invalid. Use emergency release to cancel.",
+    "zh-cn": "逮捕快照损坏，请使用紧急释放取消。"
+  },
+  {
+    "key": "AAJ-UI-074",
+    "en-us": "Wanted level increased. Surrender cancelled.",
+    "zh-cn": "通缉升级，投降取消。"
+  },
+  {
+    "key": "AAJ-UI-075",
+    "en-us": "Arrived outside the prison. Waiting for collision checks.",
+    "zh-cn": "已抵达监狱外，等待场景碰撞检查"
+  },
+  {
+    "key": "AAJ-UI-076",
+    "en-us": "Police cleared. Waiting for cell and door readiness before transfer.",
+    "zh-cn": "已受理，等待牢房床门就绪后转移"
+  },
+  {
+    "key": "AAJ-UI-077",
+    "en-us": "Cell not ready. Arrest cancelled; returning to origin without a fine.",
+    "zh-cn": "牢房未就绪，已取消逮捕并返回原位；未扣款。"
+  },
+  {
+    "key": "AAJ-UI-078",
+    "en-us": "Police clearance timed out. Arrest cancelled without a fine or admission.",
+    "zh-cn": "警方解除追捕超时，已取消逮捕；未扣款、未收监。"
+  },
+  {
+    "key": "AAJ-UI-079",
+    "en-us": "Cell arrival not confirmed. No fine charged; return to origin requested.",
+    "zh-cn": "牢房转移未确认，未扣款，已请求返回原位。"
+  },
+  {
+    "key": "AAJ-UI-080",
+    "en-us": "Property storage is not loaded. Pending return and release state retained.",
+    "zh-cn": "财物保管模块未加载，保留待归还和释放状态。"
+  },
+  {
+    "key": "AAJ-UI-081",
+    "en-us": "Released. Use Pay outstanding fine to settle any remaining debt.",
+    "zh-cn": "已释放。未缴清的罚款可通过“补缴罚款”支付。"
+  },
+  {
+    "key": "AAJ-UI-082",
+    "en-us": "Release arrival not confirmed. State retained; retry release or use emergency release.",
+    "zh-cn": "释放转移未确认，保留释放状态；请用“重试释放 / 紧急释放”。"
+  },
+  {
+    "key": "AAJ-UI-083",
+    "en-us": "Cell location is invalid. Use emergency release.",
+    "zh-cn": "牢房数据损坏，请使用紧急释放。"
+  },
+  {
+    "key": "AAJ-UI-084",
+    "en-us": "Sentence complete. Open the door normally and walk into the outside corridor.",
+    "zh-cn": "刑期已满，请到牢门使用交互开门，再走到门外走廊。"
+  },
+  {
+    "key": "AAJ-UI-085",
+    "en-us": "Property storage is not loaded. Admission stopped.",
+    "zh-cn": "财物保管系统未加载，已停止收监。"
+  },
+  {
+    "key": "AAJ-UI-086",
+    "en-us": "Property storage incomplete: ",
+    "zh-cn": "财物收存未完成："
+  },
+  {
+    "key": "AAJ-UI-087",
+    "en-us": " Returning items already stored.",
+    "zh-cn": "；正在尝试归还已收存物品。"
+  },
+  {
+    "key": "AAJ-UI-088",
+    "en-us": "Checking and storing property. Please wait.",
+    "zh-cn": "正在清点并收存财物，请稍候。"
+  },
+  {
+    "key": "AAJ-UI-089",
+    "en-us": "Property storage is not loaded. Pending return retained.",
+    "zh-cn": "财物保管系统未加载，保留待归还状态。"
+  },
+  {
+    "key": "AAJ-UI-090",
+    "en-us": "Property return paused: ",
+    "zh-cn": "财物归还暂停："
+  },
+  {
+    "key": "AAJ-UI-091",
+    "en-us": " Retry in Recovery and support; the ledger is retained.",
+    "zh-cn": "。可在“牢房与维护”重试；账本仍保留。"
+  },
+  {
+    "key": "AAJ-UI-092",
+    "en-us": "Returning original items. Please wait.",
+    "zh-cn": "正在归还原物，请稍候。"
+  },
+  {
+    "key": "AAJ-UI-093",
+    "en-us": "Complete the sentence or use emergency release before collecting held property.",
+    "zh-cn": "请先完成刑期，或使用紧急释放；服刑中不领取保管物品。"
+  },
+  {
+    "key": "AAJ-UI-094",
+    "en-us": "Held property returned. Any unrestored weapon slots can be equipped manually.",
+    "zh-cn": "暂管财物已归还；未恢复的武器槽可自行重新装备。"
+  },
+  {
+    "key": "AAJ-UI-095",
+    "en-us": "All held property returned; %d items have different stats or attachments. Check custody-debug.txt for details.",
+    "zh-cn": "暂管财物已全部归还；%d 件装备的属性或配件与收存前不同，请核对，详情见 custody-debug.txt。"
+  },
+  {
+    "key": "AAJ-UI-096",
+    "en-us": " %d healing/grenade quick slots could not be restored. Check your selection and rebind them.",
+    "zh-cn": " %d 个药品／手雷快捷槽未恢复，请核对当前选择并重新绑定。"
+  },
+  {
+    "key": "AAJ-UI-097",
+    "en-us": "Exported custody-debug.txt for diagnostics, not as an item-recovery source.",
+    "zh-cn": "已导出 custody-debug.txt（诊断，不作为物品恢复来源）。"
+  },
+  {
+    "key": "AAJ-UI-098",
+    "en-us": "Could not export property diagnostics. Check logs; the custody ledger is retained.",
+    "zh-cn": "财物诊断导出失败，请检查桥接和日志；暂管流程未清空。"
+  },
+  {
+    "key": "AAJ-UI-099",
+    "en-us": "Exported police-audit.json: %d heat pools, %d registered units, heat %d.",
+    "zh-cn": "已导出 police-audit.json：%d 个热度池，%d 个附近单位，%d 项读取错误。"
+  },
+  {
+    "key": "AAJ-UI-100",
+    "en-us": "Visit the fixed prison from Cell and maintenance. Bind Surrender in Mod Settings > AAJ > Key bindings. Beds and doors use normal game interactions.",
+    "zh-cn": "可从牢房与维护参观固定监狱，在模组设置 → AAJ → 按键绑定设置投降键；床和门使用游戏原版交互。"
+  },
+  {
+    "key": "AAJ-UI-101",
+    "en-us": "Loading in progress. Actions paused.",
+    "zh-cn": "载入中暂停处理。"
+  },
+  {
+    "key": "AAJ-UI-102",
+    "en-us": "Load a save first.",
+    "zh-cn": "请先载入存档。"
+  },
+  {
+    "key": "AAJ-UI-103",
+    "en-us": "Cannot act while dead.",
+    "zh-cn": "死亡状态不能执行。"
+  },
+  {
+    "key": "AAJ-UI-104",
+    "en-us": "This player state does not support arrest.",
+    "zh-cn": "当前角色状态不支持逮捕。"
+  },
+  {
+    "key": "AAJ-UI-105",
+    "en-us": "Game state is not ready.",
+    "zh-cn": "游戏状态尚未就绪。"
+  },
+  {
+    "key": "AAJ-UI-106",
+    "en-us": "Actions paused in menus, braindance, or photo mode.",
+    "zh-cn": "菜单、超梦或照片模式下暂停处理。"
+  },
+  {
+    "key": "AAJ-UI-107",
+    "en-us": "Infinite-loading protection: transfer paused.",
+    "zh-cn": "受限剧情中暂停逮捕和转移。"
+  },
+  {
+    "key": "AAJ-UI-108",
+    "en-us": "AAJ state bridge is not loaded. Check redscript.",
+    "zh-cn": "AAJ 状态桥接未加载，请检查 REDscript。"
+  },
+  {
+    "key": "AAJ-UI-109",
+    "en-us": "Exit the vehicle first.",
+    "zh-cn": "请先下车。"
+  },
+  {
+    "key": "AAJ-UI-110",
+    "en-us": "Cannot act during a forced scene.",
+    "zh-cn": "强尼接管中不能执行。"
+  },
+  {
+    "key": "AAJ-UI-111",
+    "en-us": "Cannot act during a story scene.",
+    "zh-cn": "赛博空间中不能执行。"
+  },
+  {
+    "key": "AAJ-UI-112",
+    "en-us": "Approaching the prison exterior. Formal confinement starts after scene loading and checks.",
+    "zh-cn": "已前往监狱外，等待场景加载；检查通过后正式收押。"
+  },
+  {
+    "key": "AAJ-UI-113",
+    "en-us": "Locations cannot be changed during a sentence.",
+    "zh-cn": "服刑时不能修改地点。"
+  },
+  {
+    "key": "AAJ-UI-114",
+    "en-us": "Saved location: ",
+    "zh-cn": "已保存地点："
+  },
+  {
+    "key": "AAJ-UI-115",
+    "en-us": "Load a save and wait for player control before using this action.",
+    "zh-cn": "请先载入存档，恢复角色控制后再操作。"
+  },
+  {
+    "key": "AAJ-UI-116",
+    "en-us": "Invalid handcuff action.",
+    "zh-cn": "无效的手铐操作。"
+  },
+  {
+    "key": "AAJ-UI-117",
+    "en-us": "Finish the current scene or bed/chair action first.",
+    "zh-cn": "请先结束当前剧情或床椅动作。"
+  },
+  {
+    "key": "AAJ-UI-119",
+    "en-us": "You already own this item. Inventory display refreshed; reopen All Items or Quest Items.",
+    "zh-cn": "已有该物品，已刷新背包显示。请重新打开背包「全部物品」或「任务物品」。"
+  },
+  {
+    "key": "AAJ-UI-120",
+    "en-us": "Item received and inventory display refreshed. Check All Items or Quest Items.",
+    "zh-cn": "已领取并刷新背包显示。请在背包「全部物品」或「任务物品」中查看。"
+  },
+  {
+    "key": "AAJ-UI-123",
+    "en-us": "Obtain the handcuffs first.",
+    "zh-cn": "请先领取手铐。"
+  },
+  {
+    "key": "AAJ-UI-124",
+    "en-us": "Handcuffs are already equipped.",
+    "zh-cn": "手铐已经戴上。"
+  },
+  {
+    "key": "AAJ-UI-125",
+    "en-us": "The cuff slot contains another item; it was not replaced.",
+    "zh-cn": "手铐挂点被其他物品占用，未替换它。"
+  },
+  {
+    "key": "AAJ-UI-126",
+    "en-us": "The cuff slot is loading. Try again shortly.",
+    "zh-cn": "手铐挂点正在加载，请稍后重试。"
+  },
+  {
+    "key": "AAJ-UI-127",
+    "en-us": "The cuff slot is not ready; this does not mean it is occupied. Reload the save and retry.",
+    "zh-cn": "手铐挂点未就绪，并非已确认被占用。请重新载入存档后再试。"
+  },
+  {
+    "key": "AAJ-UI-128",
+    "en-us": "Could not equip cuffs. Manual restraint request cancelled.",
+    "zh-cn": "手铐装备失败，已取消本次手动束缚。"
+  },
+  {
+    "key": "AAJ-UI-129",
+    "en-us": "Removal verification failed; wear state retained. Use emergency removal and check diagnostics.",
+    "zh-cn": "取下校验未通过，佩戴标志尚未清除；请使用应急取下并检查诊断。"
+  },
+  {
+    "key": "AAJ-UI-130",
+    "en-us": "Handcuffs equipped. Use a key from the inventory to remove them.",
+    "zh-cn": "已戴上手铐，可在背包中使用钥匙取下。"
+  },
+  {
+    "key": "AAJ-UI-131",
+    "en-us": "You are not wearing handcuffs.",
+    "zh-cn": "当前没有佩戴手铐。"
+  },
+  {
+    "key": "AAJ-UI-133",
+    "en-us": "You have no handcuff key in your inventory.",
+    "zh-cn": "背包里没有手铐钥匙，无法解锁。"
+  },
+  {
+    "key": "AAJ-UI-134",
+    "en-us": "Unlocked with the key. Both items retained; cuffs will not be reapplied during this sentence.",
+    "zh-cn": "已用钥匙解锁。手铐与钥匙均保留，本次刑期不会自动重新戴铐。"
+  },
+  {
+    "key": "AAJ-UI-135",
+    "en-us": "Your hands cannot quite reach. The key fell at your feet; pick it up and retry.",
+    "zh-cn": "手在背后够不准，钥匙掉到了脚边。捡起来再试。"
+  },
+  {
+    "key": "AAJ-UI-136",
+    "en-us": "The key missed the keyhole. Try again.",
+    "zh-cn": "钥匙没能插进锁孔，再试一次。"
+  },
+  {
+    "key": "AAJ-UI-137",
+    "en-us": "The ripperdoc removed the handcuffs.",
+    "zh-cn": "义体医生取下了手铐。"
+  },
+  {
+    "key": "AAJ-UI-138",
+    "en-us": "Not enough money. The ripperdoc declined.",
+    "zh-cn": "钱不够，义体医生拒绝了。"
+  },
+  {
+    "key": "AAJ-UI-139",
+    "en-us": "Emergency removal complete. Items retained; sentence and release state unchanged.",
+    "zh-cn": "已应急取下手铐，物品保留；没有改变刑期或释放角色。"
+  },
+  {
+    "key": "AAJ-UI-140",
+    "en-us": "Cannot use handcuffs while loading.",
+    "zh-cn": "载入期间不能操作手铐。"
+  },
+  {
+    "key": "AAJ-UI-142",
+    "en-us": "Handcuff bridge not loaded. Check redscript.",
+    "zh-cn": "手铐桥接未加载，请检查 REDscript。"
+  },
+  {
+    "key": "AAJ-UI-143",
+    "en-us": "Handcuff action result: ",
+    "zh-cn": "手铐操作结果："
+  },
+  {
+    "key": "AAJ-UI-144",
+    "en-us": "Obtain cuffs here, then wear them from inventory or EquipmentEx's right-wrist wardrobe slot. Wardrobe removal attempts a key unlock. Unlocking has a 50% chance to drop the key; pick it up and retry. Admission confiscates keys. General/junk vendors sell keys, and ripperdocs offer paid removal.",
+    "zh-cn": "领取后可从背包或 EquipmentEx 衣柜（右手腕）佩戴手铐，在衣柜取下等同用钥匙解锁。钥匙解锁有一半几率脱手掉到脚边，捡起后再试；入狱时钥匙会被没收。杂货店与旧货店出售钥匙，义体医生也可以收费取下手铐。"
+  },
+  {
+    "key": "AAJ-UI-145",
+    "en-us": "While cuffed, upper-body clothing and outfits cannot change, and active/arm cyberware cannot be used.",
+    "zh-cn": "戴铐期间：上衣（外套、内衣、整套服装）不能穿脱，主动义体和手臂义体无法使用。"
+  },
+  {
+    "key": "AAJ-UI-146",
+    "en-us": " EquipmentEx is not installed; use the inventory instead of its wardrobe slot.",
+    "zh-cn": " 未检测到 EquipmentEx，衣柜栏位不可用。"
+  },
+  {
+    "key": "AAJ-UI-148",
+    "en-us": "Inventory: All Items / Quest Items. If an owned item is missing from an old save's display, request it again to refresh the entry without duplicating it.",
+    "zh-cn": "背包位置：全部物品 / 任务物品。旧存档已有物品但未显示时，再点一次对应的领取按钮可刷新显示，不会重复发放。"
+  },
+  {
+    "key": "AAJ-UI-149",
+    "en-us": "Handcuff bridge not loaded.",
+    "zh-cn": "手铐桥接未加载。"
+  },
+  {
+    "key": "AAJ-UI-151",
+    "en-us": "Obtain handcuffs",
+    "zh-cn": "领取手铐"
+  },
+  {
+    "key": "AAJ-UI-152",
+    "en-us": "Obtain handcuff key",
+    "zh-cn": "领取手铐钥匙"
+  },
+  {
+    "key": "AAJ-UI-153",
+    "en-us": "Wear handcuffs",
+    "zh-cn": "佩戴手铐"
+  },
+  {
+    "key": "AAJ-UI-154",
+    "en-us": "Unlock with key",
+    "zh-cn": "用钥匙解锁手铐"
+  },
+  {
+    "key": "AAJ-UI-156",
+    "en-us": "Manual wear is independent of the confinement-cuff setting and follows the save. Emergency removal needs no key. Neither removal ends a sentence; prison combat restrictions remain independent.",
+    "zh-cn": "手动佩戴独立于重刑手铐开关，存读档后恢复。应急取下不需要钥匙；这两个取下操作都不会结束刑期。服刑禁战开关仍独立生效。"
+  },
+  {
+    "key": "AAJ-UI-157",
+    "en-us": "Sleep abort requested. Remaining sentence retained; waiting for the scene to return control.",
+    "zh-cn": "已请求中止睡眠；剩余刑期保留，等待场景交还控制。"
+  },
+  {
+    "key": "AAJ-UI-158",
+    "en-us": "Old bed-test entry removed. Use the bed in the prison.",
+    "zh-cn": "旧版独立床门区域已撤下，床门现随正式牢房生成。"
+  },
+  {
+    "key": "AAJ-UI-159",
+    "en-us": "Police AI bridge not loaded. Check redscript logs.",
+    "zh-cn": "警方 AI 桥接未加载，请检查 REDscript 编译日志。"
+  },
+  {
+    "key": "AAJ-UI-160",
+    "en-us": "Invalid or missing melee-control effect. Police melee control disabled; export police diagnostics.",
+    "zh-cn": "原版击倒效果缺少玩家数据，警方近战控制已停用；请导出执法单位诊断。"
+  },
+  {
+    "key": "AAJ-UI-161",
+    "en-us": "Finish the current admission first.",
+    "zh-cn": "请先完成当前收押流程。"
+  },
+  {
+    "key": "AAJ-UI-162",
+    "en-us": "Move at least 8 metres away from the current cell before switching facilities.",
+    "zh-cn": "请先离开当前牢房 8 米再切换设施。"
+  },
+  {
+    "key": "AAJ-UI-163",
+    "en-us": "Confinement cell selected. Waiting for bed and door readiness.",
+    "zh-cn": "已选择重刑禁闭室，请等待床门就绪。"
+  },
+  {
+    "key": "AAJ-UI-164",
+    "en-us": "Ordinary cell selected. Waiting for bed and door readiness.",
+    "zh-cn": "已选择普通牢房，请等待床门就绪。"
+  },
+  {
+    "key": "AAJ-UI-165",
+    "en-us": "Cell devices are not ready yet. Retrying at their existing position; the cell will not move.",
+    "zh-cn": "牢房床门暂未就绪，正在原位置继续检查；不会移动牢房。"
+  },
+  {
+    "key": "AAJ-UI-166",
+    "en-us": "The prison is now fixed in place. Visit it or try admission directly.",
+    "zh-cn": "牢房已迁移为固定监狱，可直接参观或测试入狱。"
+  },
+  {
+    "key": "AAJ-UI-167",
+    "en-us": "Complete the current sentence first.",
+    "zh-cn": "请先完成当前刑期。"
+  },
+  {
+    "key": "AAJ-UI-168",
+    "en-us": "Leave the cell area before moving the building.",
+    "zh-cn": "请先离开牢房范围再移动建筑。"
+  },
+  {
+    "key": "AAJ-UI-169",
+    "en-us": "Cell placed 12 metres ahead. Wait for it to appear; check the site before entry. An 8 x 8 metre flat area is needed.",
+    "zh-cn": "已将牢房固定在前方 12 米；请等待实体出现后进入检查。需要约 8×8 米的平坦空地。"
+  },
+  {
+    "key": "AAJ-UI-170",
+    "en-us": "Cell ready",
+    "zh-cn": "牢房已就绪"
+  },
+  {
+    "key": "AAJ-UI-171",
+    "en-us": "Waiting for the prison scene to load",
+    "zh-cn": "正在等待监狱场景加载"
+  },
+  {
+    "key": "AAJ-UI-172",
+    "en-us": "Bed and door ready. You can visit or enter; walls are checked after arrival",
+    "zh-cn": "床门已就绪，可参观或入狱；抵达后检查墙体"
+  },
+  {
+    "key": "AAJ-UI-173",
+    "en-us": "Fixed prison scene not registered. Check ArchiveXL loading",
+    "zh-cn": "固定监狱场景未注册，请检查 ArchiveXL 加载"
+  },
+  {
+    "key": "AAJ-UI-174",
+    "en-us": "Initializing bed and door",
+    "zh-cn": "正在初始化床门"
+  },
+  {
+    "key": "AAJ-UI-175",
+    "en-us": "Cannot visit during a sentence or transfer.",
+    "zh-cn": "服刑或转移中不能参观。"
+  },
+  {
+    "key": "AAJ-UI-176",
+    "en-us": "Waiting for the prison scene to load.",
+    "zh-cn": "正在等待监狱场景加载。"
+  },
+  {
+    "key": "AAJ-UI-177",
+    "en-us": "Arrived outside the prison. Waiting for walls and devices.",
+    "zh-cn": "已前往监狱外，等待墙体与床门检查。"
+  },
+  {
+    "key": "AAJ-UI-178",
+    "en-us": "Cell checks passed. Visit started.",
+    "zh-cn": "牢房检查通过，已进入参观。"
+  },
+  {
+    "key": "AAJ-UI-179",
+    "en-us": "Prison scene not ready. Returned to the pre-visit location.",
+    "zh-cn": "监狱场景未就绪，已返回参观前位置。"
+  },
+  {
+    "key": "AAJ-UI-180",
+    "en-us": "Invalid or duplicate offender-profile ID.",
+    "zh-cn": "罪犯档案 ID 无效或重复。"
+  },
+  {
+    "key": "AAJ-UI-181",
+    "en-us": "Invalid or duplicate wanted-level mapping.",
+    "zh-cn": "罪犯档案星级映射无效或重复。"
+  },
+  {
+    "key": "AAJ-UI-182",
+    "en-us": "No admission profile is available for this wanted level.",
+    "zh-cn": "当前通缉等级没有可用收押档案。"
+  },
+  {
+    "key": "AAJ-UI-183",
+    "en-us": "This facility is not available. No arrest performed.",
+    "zh-cn": "对应收押设施尚未开放，未执行逮捕。"
+  },
+  {
+    "key": "AAJ-UI-184",
+    "en-us": "Confinement admission is disabled. Visit the cell first, then enable it in Mod Settings.",
+    "zh-cn": "重刑收押尚未开启，请先参观并检查禁闭室，再在模组设置启用。"
+  },
+  {
+    "key": "AAJ-UI-185",
+    "en-us": "The profile's facility or restraint service is not ready.",
+    "zh-cn": "收押档案需要的设施或约束服务尚未就绪。"
+  },
+  {
+    "key": "AAJ-UI-186",
+    "en-us": "Invalid sentence or fine multiplier.",
+    "zh-cn": "刑期或罚款倍率无效。"
+  },
+  {
+    "key": "AAJ-UI-187",
+    "en-us": "Prison restriction bridge not loaded. Check redscript.",
+    "zh-cn": "服刑限制桥接未加载，请检查 REDscript。"
+  },
+  {
+    "key": "AAJ-UI-188",
+    "en-us": "Invalid prison restriction area.",
+    "zh-cn": "服刑限制范围配置无效。"
+  },
+  {
+    "key": "AAJ-UI-189",
+    "en-us": "Your handcuff key has been confiscated.",
+    "zh-cn": "手铐钥匙已被没收。"
+  },
+  {
+    "key": "AAJ-UI-190",
+    "en-us": "Combat restriction resources not ready: ",
+    "zh-cn": "禁战资源未就绪："
+  },
+  {
+    "key": "AAJ-UI-191",
+    "en-us": "Handcuff equipment resources not ready: ",
+    "zh-cn": "手铐装备资源未就绪："
+  },
+  {
+    "key": "AAJ-UI-192",
+    "en-us": "Restrictions or cuff equipment are not ready. Check diagnostics.",
+    "zh-cn": "服刑限制或手铐装备尚未就绪；请检查诊断。"
+  },
+  {
+    "key": "AAJ-UI-193",
+    "en-us": "Confinement handcuffs",
+    "zh-cn": "重刑手铐"
+  },
+  {
+    "key": "AAJ-UI-194",
+    "en-us": "Equip cuffs and restrict weapons/attacks for new confinement sentences. Sleep suspends the pose but keeps cuffs equipped. Release, emergency release, or disabling this option removes them. Uses a separate slot without replacing clothing/cyberware. Does not add cuffs to old sentences.",
+    "zh-cn": "新重刑刑期装备手铐并禁止拔枪、攻击。睡觉时暂停背手动作，手铐仍装备；出狱、紧急释放或关闭本项卸下。使用独立附件槽，保留现有衣物和义体。旧刑期不补加手铐。"
+  },
+  {
+    "key": "AAJ-UI-195",
+    "en-us": "Confinement admission (3–4 stars)",
+    "zh-cn": "重刑收押（三至四星）"
+  },
+  {
+    "key": "AAJ-UI-196",
+    "en-us": "Applies to new arrests. Select and visit the fixed confinement cell first. Confinement stores property; missing facilities do not downgrade to ordinary admission.",
+    "zh-cn": "对新逮捕生效。先在牢房与维护中选择并测试固定重刑禁闭室，再开启。重刑收押暂管财物；缺少设施时不转送普通牢房。"
+  },
+  {
+    "key": "AAJ-UI-197",
+    "en-us": "Restrict combat while serving",
+    "zh-cn": "服刑期间禁战"
+  },
+  {
+    "key": "AAJ-UI-198",
+    "en-us": "Applies immediately. Restricts weapons, fists, throwing, active cyberware, and quickhacks. Keeps movement, camera, scanning, and bed/door interactions. Release removes only AAJ restrictions; cyberware is not uninstalled.",
+    "zh-cn": "立即生效。限制武器、拳击、投掷、主动义体和快速破解；保留移动、视角、扫描及床门交互。出狱／紧急释放后解除 AAJ 限制，不拆除义体。"
+  },
+  {
+    "key": "AAJ-UI-199",
+    "en-us": "Suspend pursuit while confined",
+    "zh-cn": "服刑期间暂停警方追捕"
+  },
+  {
+    "key": "AAJ-UI-200",
+    "en-us": "Applies immediately inside the current cell while serving or waiting to leave. Leaving the area, release, or disabling the option removes only AAJ suppression, preserving story/other-mod restrictions.",
+    "zh-cn": "立即生效。仅在当前牢房范围内服刑／等待出门时暂停警方追捕。离开范围、释放或关闭开关即撤销 AAJ 的暂停，不解除剧情或其他模组的限制。"
+  },
+  {
+    "key": "AAJ-UI-201",
+    "en-us": "Store property on admission",
+    "zh-cn": "收监暂存财物"
+  },
+  {
+    "key": "AAJ-UI-202",
+    "en-us": "Applies to the next admission. Stores weapons, supported items, grenades, and healing items; returns originals and restores quick slots. Protects quest items, cyberware, and equipped non-weapons. Disabling still returns held property.",
+    "zh-cn": "对下次收监生效。收存武器、普通物品、手雷及回血药，出狱归还原物并恢复原快捷槽；保护任务物品、义体及已装备非武器。关闭仍归还已有财物。"
+  },
+  {
+    "key": "AAJ-UI-203",
+    "en-us": "Arrest on knockdown",
+    "zh-cn": "倒地自动逮捕"
+  },
+  {
+    "key": "AAJ-UI-204",
+    "en-us": "Fine per star",
+    "zh-cn": "每星罚款"
+  },
+  {
+    "key": "AAJ-UI-205",
+    "en-us": "Sentence seconds per star",
+    "zh-cn": "每星服刑秒数"
+  },
+  {
+    "key": "AAJ-UI-206",
+    "en-us": "Game hours per star",
+    "zh-cn": "每星游戏小时数"
+  },
+  {
+    "key": "AAJ-UI-207",
+    "en-us": "Surrender officer distance (m)",
+    "zh-cn": "投降警员距离（米）"
+  },
+  {
+    "key": "AAJ-UI-208",
+    "en-us": "Police warning and melee control",
+    "zh-cn": "警方警告与近战控制"
+  },
+  {
+    "key": "AAJ-UI-209",
+    "en-us": "Offers a surrender warning during eligible pursuits, then attempts melee control. Requires a configured cell; off by default.",
+    "zh-cn": "可收押追捕中先给一次持枪投降窗口，随后尝试近战控制。需要配置牢房；默认关闭。"
+  },
+  {
+    "key": "AAJ-UI-210",
+    "en-us": "Could not read settings.json. Using config.lua defaults.",
+    "zh-cn": "settings.json 无法读取，已使用 config.lua 默认值。"
+  },
+  {
+    "key": "AAJ-UI-211",
+    "en-us": "Could not save settings: ",
+    "zh-cn": "配置保存失败："
+  },
+  {
+    "key": "AAJ-UI-212",
+    "en-us": "[Arrest and Jail] Settings: Mod Settings / Arrest and Jail",
+    "zh-cn": "[Arrest and Jail] Settings: Mod Settings / AAJ 逮捕与服刑"
+  },
+  {
+    "key": "AAJ-UI-213",
+    "en-us": "Arrest and Jail",
+    "zh-cn": "Arrest and Jail | 逮捕与服刑"
+  },
+  {
+    "key": "AAJ-UI-214",
+    "en-us": "Gameplay settings",
+    "zh-cn": "玩法设置"
+  },
+  {
+    "key": "AAJ-UI-215",
+    "en-us": "Saved automatically. Fine/sentence changes apply to the next admission; distance changes apply immediately.",
+    "zh-cn": "自动保存。罚款与刑期对下一次收监生效；距离设置立即生效。"
+  },
+  {
+    "key": "AAJ-UI-216",
+    "en-us": "Accepts arrest during a wanted pursuit when actually knocked down near a visible officer within 5 metres.",
+    "zh-cn": "有通缉且真实倒地时，5 米内有可见警员则受理逮捕。"
+  },
+  {
+    "key": "AAJ-UI-217",
+    "en-us": "Settings integration failed; using CET: ",
+    "zh-cn": "设置菜单接入失败，使用 CET 配置："
+  },
+  {
+    "key": "AAJ-UI-218",
+    "en-us": "Bind keys in Mod Settings > Arrest and Jail > Key bindings, then apply. Beds and doors use normal interactions.",
+    "zh-cn": "按键：游戏菜单 → 模组设置 → AAJ 逮捕与服刑 → 按键绑定，修改后应用。初次升级需重新设置；床和门沿用原版交互。"
+  },
+  {
+    "key": "AAJ-UI-219",
+    "en-us": "Custom keys require Mod Settings. Use the CET surrender/payment/recovery buttons otherwise. Beds and doors use normal interactions.",
+    "zh-cn": "自定义按键需要 Mod Settings；当前可使用维护按钮投降、补缴和紧急释放。床和门沿用原版交互。"
+  },
+  {
+    "key": "AAJ-UI-220",
+    "en-us": "Gameplay options: Mod Settings > Arrest and Jail. Apply changes to save.",
+    "zh-cn": "玩法参数：游戏菜单 → 模组设置 → AAJ 逮捕与服刑（修改后应用）。"
+  },
+  {
+    "key": "AAJ-UI-221",
+    "en-us": "Gameplay options: Mods > Arrest and Jail (Native Settings UI).",
+    "zh-cn": "玩法参数：游戏菜单 → 模组 → Arrest and Jail（Native Settings）。"
+  },
+  {
+    "key": "AAJ-UI-222",
+    "en-us": "No in-game settings backend available. Edit options here; fine/sentence changes apply to the next admission.",
+    "zh-cn": "未接入游戏内配置菜单，可在此修改。罚款和刑期对下一次收监生效。"
+  },
+  {
+    "key": "AAJ-UI-223",
+    "en-us": "Sleep",
+    "zh-cn": "睡觉"
+  },
+  {
+    "key": "AAJ-UI-224",
+    "en-us": "Handcuff action incomplete: ",
+    "zh-cn": "手铐操作未完成："
+  },
+  {
+    "key": "AAJ-UI-225",
+    "en-us": "Handcuffs equipped. Use the handcuff key to unlock.",
+    "zh-cn": "已戴上手铐。使用手铐钥匙可解锁。"
+  },
+  {
+    "key": "AAJ-UI-226",
+    "en-us": "Equipping cuffs; close the inventory to finish.",
+    "zh-cn": "正在佩戴手铐，关闭背包后完成。"
+  },
+  {
+    "key": "AAJ-UI-227",
+    "en-us": "Unlocked with the key. Cuffs and key retained.",
+    "zh-cn": "已用钥匙取下手铐。手铐与钥匙均保留。"
+  },
+  {
+    "key": "AAJ-UI-228",
+    "en-us": "A handcuff key is required to remove the cuffs.",
+    "zh-cn": "需要手铐钥匙才能取下手铐。"
+  },
+  {
+    "key": "AAJ-UI-229",
+    "en-us": "No handcuffs in your inventory.",
+    "zh-cn": "背包中没有手铐。"
+  },
+  {
+    "key": "AAJ-UI-230",
+    "en-us": "Finish the scene or bed/chair action before using handcuffs.",
+    "zh-cn": "请先结束剧情或床椅动作，再操作手铐。"
+  },
+  {
+    "key": "AAJ-UI-231",
+    "en-us": "Another item is attached to the cuff slot; it has been preserved.",
+    "zh-cn": "手铐挂点确有其他物品，已保留原物品。"
+  },
+  {
+    "key": "AAJ-UI-232",
+    "en-us": "Cuff slot not ready. Reload the save.",
+    "zh-cn": "手铐挂点未就绪，请重新载入存档。"
+  },
+  {
+    "key": "AAJ-UI-233",
+    "en-us": "Could not equip cuffs. Manual restraint not enabled.",
+    "zh-cn": "手铐装备失败，未启用手动束缚。"
+  },
+  {
+    "key": "AAJ-UI-234",
+    "en-us": "Handcuff service not ready. Reload the save.",
+    "zh-cn": "手铐服务未就绪，请重新载入存档。"
+  },
+  {
+    "key": "AAJ-UI-235",
+    "en-us": "Remove handcuffs (requires key)",
+    "zh-cn": "取下手铐（需要钥匙）"
+  },
+  {
+    "key": "AAJ-UI-236",
+    "en-us": "Ask the ripperdoc to remove your cuffs for {price} eurodollars?",
+    "zh-cn": "请义体医生帮你取下手铐吗？费用 {price} 欧元。"
+  },
+  {
+    "key": "AAJ-UI-237",
+    "en-us": "Handcuffs",
+    "zh-cn": "手铐"
+  },
+  {
+    "key": "AAJ-UI-238",
+    "en-us": "Handcuffs not removed: ",
+    "zh-cn": "手铐未取下："
+  },
+  {
+    "key": "AAJ-UI-239",
+    "en-us": "The ripperdoc removed the cuffs and left them in your inventory.",
+    "zh-cn": "义体医生取下了手铐，手铐留在背包里。"
+  },
+  {
+    "key": "AAJ-UI-240",
+    "en-us": "Your hands are cuffed behind your back. Upper-body clothing and outfits cannot be changed.",
+    "zh-cn": "手铐铐在背后，上衣和整套服装换不了。"
+  },
+  {
+    "key": "AAJ-UI-241",
+    "en-us": "Handcuffs equipped through the wardrobe. A key is needed to remove them.",
+    "zh-cn": "已从衣柜戴上手铐，取下需要钥匙。"
+  },
+  {
+    "key": "AAJ-UI-242",
+    "en-us": "NCPD: Stop resisting! Use your bound Surrender key to accept arrest. Attacking or fleeing ends the warning.",
+    "zh-cn": "NCPD：停止抵抗！按已绑定的「投降」键接受逮捕。攻击或逃跑将结束警告。"
+  },
+  {
+    "key": "AAJ-UI-243",
+    "en-us": "Handcuffs: not obtained",
+    "zh-cn": "手铐：未领取"
+  },
+  {
+    "key": "AAJ-UI-244",
+    "en-us": "Handcuffs: in inventory",
+    "zh-cn": "手铐：在背包中"
+  },
+  {
+    "key": "AAJ-UI-245",
+    "en-us": "Handcuffs: equipped",
+    "zh-cn": "手铐：已装备"
+  },
+  {
+    "key": "AAJ-UI-246",
+    "en-us": "Handcuffs: equipping",
+    "zh-cn": "手铐：等待装备"
+  },
+  {
+    "key": "AAJ-UI-247",
+    "en-us": " | Key: ",
+    "zh-cn": " | 钥匙："
+  },
+  {
+    "key": "AAJ-UI-248",
+    "en-us": "Owned (50% chance to drop it while unlocking)",
+    "zh-cn": "持有（解锁有一半几率脱手）"
+  },
+  {
+    "key": "AAJ-UI-249",
+    "en-us": "Not owned (sold at general and junk vendors)",
+    "zh-cn": "未持有（杂货店与旧货店有售）"
+  },
+  {
+    "key": "AAJ-UI-250",
+    "en-us": " | Unlocked for this sentence",
+    "zh-cn": " | 本次刑期已解锁"
+  },
+  {
+    "key": "AAJ-UI-253",
+    "en-us": "Arrest and Jail",
+    "zh-cn": "AAJ 逮捕与服刑"
+  },
+  {
+    "key": "AAJ-UI-254",
+    "en-us": "Prison restrictions",
+    "zh-cn": "服刑限制"
+  },
+  {
+    "key": "AAJ-UI-255",
+    "en-us": "Facilities",
+    "zh-cn": "收押设施"
+  },
+  {
+    "key": "AAJ-UI-256",
+    "en-us": "Key bindings",
+    "zh-cn": "按键绑定"
+  },
+  {
+    "key": "AAJ-UI-257",
+    "en-us": "Surrender to a nearby visible officer when a facility is available. Unbound by default; avoid conflicting keys. Beds and doors use normal interactions.",
+    "zh-cn": "有可用收押设施时向附近可见警员投降。默认未绑定；请选用不与原版或其他模组冲突的键。床、睡觉和开门使用原版交互，无需另绑。"
+  },
+  {
+    "key": "AAJ-UI-258",
+    "en-us": "Pay this save's outstanding fine from your current balance. Unbound by default. Use different keys for all three AAJ actions; duplicates do nothing.",
+    "zh-cn": "使用现有余额补缴本存档欠款。默认未绑定。三个 AAJ 操作请使用不同按键，重复绑定时该键不执行任何操作。"
+  },
+  {
+    "key": "AAJ-UI-259",
+    "en-us": "Emergency release / Abort sleep",
+    "zh-cn": "紧急释放 / 中止睡眠"
+  },
+  {
+    "key": "AAJ-UI-260",
+    "en-us": "Aborts sleep first; after control returns, press again for emergency release. Returns from visits. Unbound by default; CET recovery controls also work. Disabled in menus.",
+    "zh-cn": "睡眠时先中止，恢复控制后再按可紧急释放；参观时返回原位置。默认未绑定，也可使用 CET 维护按钮。菜单内不会执行。"
+  },
+  {
+    "key": "AAJ-UI-261",
+    "en-us": "Gameplay",
+    "zh-cn": "玩法"
+  },
+  {
+    "key": "AAJ-UI-262",
+    "en-us": "Armed officers offer a surrender warning, then attempt melee control. Requires knockdown arrest and a configured cell. Off by default.",
+    "zh-cn": "可收押追捕中，持枪警员先给一次投降窗口，随后尝试近战控制。需开启倒地自动逮捕并配置牢房；默认关闭。"
+  },
+  {
+    "key": "AAJ-UI-263",
+    "en-us": "Accepts arrest when wanted and actually knocked down near a visible officer within 5 metres. Waits for safe recovery before transfer.",
+    "zh-cn": "有通缉且真实倒地时，5 米内有可见警员则受理逮捕。等待起身后安全转移。"
+  },
+  {
+    "key": "AAJ-UI-264",
+    "en-us": "Fine/sentence changes apply to the next admission; distance changes apply immediately.",
+    "zh-cn": "罚款和刑期对下一次收监生效；距离设置立即生效。"
+  },
+  {
+    "key": "AAJ-UI-265",
+    "en-us": "AAJ encountered an error. Use recovery controls or export support logs.",
+    "zh-cn": "模组运行出现错误，可使用恢复操作或导出日志。"
+  },
+  {
+    "key": "AAJ-UI-266",
+    "en-us": "The prison annex is outside the vanilla prison in Santo Domingo. Select a facility to visit or enter without a fine. Beds and doors use normal interactions.",
+    "zh-cn": "固定监狱位于圣多明戈原版监狱外侧。选择设施后可参观或免费入狱；床和门使用原版交互。"
+  },
+  {
+    "key": "AAJ-UI-267",
+    "en-us": "Enter jail (no fine)",
+    "zh-cn": "免费入狱"
+  },
+  {
+    "key": "AAJ-UI-268",
+    "en-us": "Recovery and support",
+    "zh-cn": "恢复与支持"
+  },
+  {
+    "key": "AAJ-UI-269",
+    "en-us": "Export support logs",
+    "zh-cn": "导出支持日志"
+  },
+  {
+    "key": "AAJ-UI-270",
+    "en-us": "Support logs exported to the mod folder.",
+    "zh-cn": "支持日志已导出至模组文件夹。"
+  },
+  {
+    "key": "AAJ-UI-271",
+    "en-us": "Handcuff resources are not ready. Check the installation or reload the save.",
+    "zh-cn": "手铐物品资源未就绪，请检查安装或重新载入存档。"
+  },
+  {
+    "key": "AAJ-UI-272",
+    "en-us": "Emergency remove handcuffs",
+    "zh-cn": "应急取下手铐"
+  },
+  {
+    "key": "AAJ-UI-273",
+    "en-us": "Item owned, but inventory display is unavailable. Reopen the inventory; do not request another.",
+    "zh-cn": "物品已持有，但背包显示检查未通过；请重新打开背包；勿重复领取。"
+  },
+  {
+    "key": "AAJ-UI-274",
+    "en-us": "Could not receive the item. Check the installation or reload the save.",
+    "zh-cn": "领取失败，请检查安装或重新载入存档。"
+  },
+  {
+    "key": "AAJ-UI-275",
+    "en-us": "Item resources are not loaded. Check the installation.",
+    "zh-cn": "物品资源未加载，请检查安装。"
+  },
+  {
+    "key": "AAJ-UI-276",
+    "en-us": "Equipping cuffs. Please wait.",
+    "zh-cn": "已请求佩戴，请稍候。"
+  },
+  {
+    "key": "AAJ-UI-277",
+    "en-us": " | Cuff model could not load. Retry wearing or reload the save.",
+    "zh-cn": " | 手铐模型加载失败，可重新点击佩戴或重新载入存档。"
+  }
+]

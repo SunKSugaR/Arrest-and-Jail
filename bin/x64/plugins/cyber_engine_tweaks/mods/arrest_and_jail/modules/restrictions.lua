@@ -1,3 +1,4 @@
+local L = require('modules/localization')
 -- Own cloned effects only; never remove a vanilla/quest effect or a shared police lock.
 local Restrictions={}
 local HandcuffItem=require('modules/handcuff_item')
@@ -48,7 +49,7 @@ end
 function Restrictions:sync(state)
     local bridge=self:getBridge()
     if not bridge then
-        self.error='服刑限制桥接未加载，请检查 REDscript。'
+        self.error=L("AAJ-UI-187")
         return false
     end
     local player=self.api:player()
@@ -68,17 +69,17 @@ function Restrictions:sync(state)
     -- and AAJ sleep are intentionally not canAct gates: the lease must survive both.
     local radius=tonumber(self.config.cellRadius)
     if not radius or radius~=radius or radius<1 or radius>100 then
-        bridge:Reset(player);self.error='服刑限制范围配置无效。';return false
+        bridge:Reset(player);self.error=L("AAJ-UI-188");return false
     end
     local ready=bridge:Pulse(player,combat,police,radius+2,handcuffs and HandcuffItem.ready==true)
-    if bridge:ConsumeKeyNotice() then self.api:notify('手铐钥匙已被没收。') end
+    if bridge:ConsumeKeyNotice() then self.api:notify(L("AAJ-UI-189")) end
     local trace=bridge.PreviewTrace and bridge:PreviewTrace() or ''
     if trace~='' then print('[Arrest and Jail] Preview: '..trace) end
     if (combat or manual) and not Restrictions.recordsReady then
-        self.error='禁战资源未就绪：'..tostring(Restrictions.recordError)
+        self.error=L("AAJ-UI-190")..tostring(Restrictions.recordError)
     elseif (handcuffs or manual) and not HandcuffItem.ready then
-        self.error='手铐装备资源未就绪：'..tostring(HandcuffItem.error)
-    elseif not ready then self.error='服刑限制或手铐装备尚未就绪；请检查诊断。'
+        self.error=L("AAJ-UI-191")..tostring(HandcuffItem.error)
+    elseif not ready then self.error=L("AAJ-UI-192")
     else self.error=nil end
     if self.error and self.warned~=self.error then
         self.warned=self.error;self.api:notify(self.error)

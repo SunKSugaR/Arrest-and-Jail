@@ -1,3 +1,4 @@
+local L = require('modules/localization')
 local Core = require('modules/core')
 local Adapter = require('modules/game')
 local Prison = require('modules/prison')
@@ -25,7 +26,7 @@ local function safe(action)
             print('[Arrest and Jail] ERROR ['..stage..']: '..fault)
             if api and api.trace then api.trace:recordFault(stage,fault) end
         end
-        if api then api.message='API error: '..fault end
+        if api then api.message=L("AAJ-UI-265") end
     end
 end
 
@@ -83,7 +84,13 @@ registerForEvent('onInit',function()
         if api.loading then reset() end
     end)
     Observe('QuestTrackerGameController','OnInitialize',function() api.loading=false end)
-    print('[Arrest and Jail] v0.9.15 loaded. Handcuff inventory, manual wear and reusable key controls.')
+    local localized,nativeTitle=pcall(function() return Game.GetLocalizedTextByKey(CName.new('AAJ-UI-253')) end)
+    if localized and nativeTitle and nativeTitle~='' and nativeTitle~='AAJ-UI-253' then
+        print('[Arrest and Jail] Native localization: '..nativeTitle)
+    else
+        print('[Arrest and Jail] Native localization not loaded; restart the game to load the text archive. Game-language fallback active.')
+    end
+    print('[Arrest and Jail] v0.9.17 loaded. Handcuff inventory, manual wear and reusable key controls.')
 end)
 
 registerForEvent('onOverlayOpen',function() overlay=true end)
@@ -154,42 +161,43 @@ registerForEvent('onDraw',function()
     safe(function()
         local player=Game.GetPlayer()
         if not player or not player:IsAttached() then return end
-local expanded=ImGui.Begin('Arrest and Jail | 0.9.15')
+        local expanded=ImGui.Begin('Arrest and Jail | 0.9.17')
         safe(function()
             if not expanded then return end
             local state=api:readState()
-            ImGui.TextWrapped(api.message)
-            if state.phase==3 then ImGui.Text('已受理逮捕：等待安全转移，尚未收费。')
-            elseif state.phase~=0 then ImGui.Text(('剩余刑期：%d 秒 | 已缴罚款：%d'):format(state.remaining,state.paid)) end
-            ImGui.Text(('欠款：%d'):format(api:debt()))
-            if ImGui.Button('紧急释放 / 中止睡眠 / 返回参观前') then emergency() end
-            if fault then ImGui.TextWrapped(fault) end
-            if ImGui.CollapsingHeader('玩法配置') then settings:draw() end
-            if ImGui.CollapsingHeader('手铐与钥匙') then HandcuffItem.draw(api) end
-            if ImGui.CollapsingHeader('牢房与维护') then
-                ImGui.Text(('近战控制：%s | 倒地逮捕：%s'):format(config.policeControlAI and '开' or '关',config.knockdownArrest and '开' or '关'))
-                if core.arrestStatus then ImGui.TextWrapped('最近逮捕检查：'..core.arrestStatus) end
-                ImGui.TextWrapped(api.custody:status())
-                ImGui.TextWrapped('服刑限制：'..api.restrictions:status())
-                if ImGui.Button('重试归还暂管财物') then api.custody:retry() end
-                if ImGui.Button('导出财物诊断') then api.custody:export() end
-                ImGui.TextWrapped('固定监狱位于圣多明戈原版监狱外侧。选择设施后可参观或测试入狱；床和门使用原版交互。')
+            ImGui.TextWrapped(L(api.message))
+            if state.phase==3 then ImGui.Text(L("AAJ-UI-000"))
+            elseif state.phase~=0 then ImGui.Text(L("AAJ-UI-001",state.remaining,state.paid)) end
+            ImGui.Text(L("AAJ-UI-002",api:debt()))
+            if ImGui.Button(L("AAJ-UI-023")) then core:surrender() end
+            if ImGui.Button(L("AAJ-UI-022")) then core:payDebt() end
+            if ImGui.Button(L("AAJ-UI-003")) then emergency() end
+            if fault then ImGui.TextWrapped(L("AAJ-UI-265")) end
+            if ImGui.CollapsingHeader(L("AAJ-UI-004")) then settings:draw() end
+            if ImGui.CollapsingHeader(L("AAJ-UI-005")) then HandcuffItem.draw(api) end
+            if ImGui.CollapsingHeader(L("AAJ-UI-006")) then
+                ImGui.TextWrapped(L("AAJ-UI-266"))
                 if api.prison then
-                    ImGui.Text('当前设施：'..(api.prison:selectedFacility()==2 and '重刑禁闭室' or '普通牢房'))
-                    if ImGui.Button('选择普通牢房') and not core.pending then api.prison:select(1) end
-                    if ImGui.Button('选择重刑禁闭室') and not core.pending then api.prison:select(2) end
+                    ImGui.Text(L("AAJ-UI-015")..(api.prison:selectedFacility()==2 and L("AAJ-UI-016") or L("AAJ-UI-017")))
+                    if ImGui.Button(L("AAJ-UI-018")) and not core.pending then api.prison:select(1) end
+                    if ImGui.Button(L("AAJ-UI-019")) and not core.pending then api.prison:select(2) end
                     ImGui.Text(api.prison:statusText())
-                    if ImGui.Button('参观牢房') and not core.pending then api.prison:visit() end
-                    if ImGui.Button('测试入狱（不罚款）') then core:directJail(api.prison:selectedFacility()==2 and 3 or 1) end
+                    if ImGui.Button(L("AAJ-UI-020")) and not core.pending then api.prison:visit() end
+                    if ImGui.Button(L("AAJ-UI-267")) then core:directJail(api.prison:selectedFacility()==2 and 3 or 1) end
                 end
-                if ImGui.Button('补缴罚款') then core:payDebt() end
-                if ImGui.Button('主动投降') then core:surrender() end
+            end
+            if ImGui.CollapsingHeader(L("AAJ-UI-268")) then
+                if ImGui.Button(L("AAJ-UI-012")) then api.custody:retry() end
                 if state.phase~=0 and state.prisonMode~=1 then
-                    if ImGui.Button('旧存档：办理释放 / 重试') then core:interact() end
+                    if ImGui.Button(L("AAJ-UI-024")) then core:interact() end
                 end
-                if ImGui.Button('导出执法单位诊断') then require('modules/diagnostics').export(api) end
-                if ImGui.Button('重试初始化') then
-                    if sleep:active() then api:notify('请先中止睡眠，等待控制恢复。')
+                if ImGui.Button(L("AAJ-UI-269")) then
+                    api.custody:export()
+                    require('modules/diagnostics').export(api)
+                    api:notify(L("AAJ-UI-270"))
+                end
+                if ImGui.Button(L("AAJ-UI-026")) then
+                    if sleep:active() then api:notify(L("AAJ-UI-027"))
                     else api.loading=false;reset();if not api.prison then api.prison=Prison.new(api) end end
                 end
             end

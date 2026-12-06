@@ -1,3 +1,4 @@
+local L = require('modules/localization')
 -- Stable numeric save IDs are never array indexes. Retired IDs must not be reused.
 local Profiles = {}
 Profiles.defaults = {
@@ -12,24 +13,24 @@ Profiles.defaults = {
 function Profiles.resolve(config, stars, facilityTest)
     local found, ids, mapped = nil, {}, {}
     for _, p in ipairs(config.offenderProfiles or Profiles.defaults) do
-        if type(p.id)~='number' or p.id<1 or p.id%1~=0 or ids[p.id] then return nil, '罪犯档案 ID 无效或重复。' end
+        if type(p.id)~='number' or p.id<1 or p.id%1~=0 or ids[p.id] then return nil, L("AAJ-UI-180") end
         ids[p.id]=true
         for _, star in ipairs(p.stars or {}) do
-            if type(star)~='number' or star<1 or star>5 or star%1~=0 or mapped[star] then return nil, '罪犯档案星级映射无效或重复。' end
+            if type(star)~='number' or star<1 or star>5 or star%1~=0 or mapped[star] then return nil, L("AAJ-UI-181") end
             mapped[star]=true
             if star==stars then found=p end
         end
     end
-    if not found then return nil, '当前通缉等级没有可用收押档案。' end
-    if not found.enabled then return nil, '对应收押设施尚未开放，未执行逮捕。' end
+    if not found then return nil, L("AAJ-UI-182") end
+    if not found.enabled then return nil, L("AAJ-UI-183") end
     if found.facility==2 and not config.severeArrestEnabled and not facilityTest then
-        return nil, '重刑收押尚未开启，请先参观并检查禁闭室，再在模组设置启用。'
+        return nil, L("AAJ-UI-184")
     end
     -- Explicit capabilities: configuration alone cannot enable an unimplemented service.
     if (found.facility~=1 and found.facility~=2) or (found.custody~=0 and found.custody~=1)
-        or (found.restraint~=0 and found.restraint~=1) then return nil, '收押档案需要的设施或约束服务尚未就绪。' end
+        or (found.restraint~=0 and found.restraint~=1) then return nil, L("AAJ-UI-185") end
     local f,s = found.fineScale or 1, found.sentenceScale or 1
-    if type(f)~='number' or type(s)~='number' or f~=f or s~=s or f<0 or s<=0 or f>100 or s>100 then return nil, '刑期或罚款倍率无效。' end
+    if type(f)~='number' or type(s)~='number' or f~=f or s~=s or f<0 or s<=0 or f>100 or s>100 then return nil, L("AAJ-UI-186") end
     return {schema=2, profileId=found.id, facilityId=found.facility,
         custodyPolicy=config.custodyEnabled and 1 or found.custody, restraintPolicy=found.restraint, stars=stars,
         fine=math.floor(stars*config.finePerStar*f),

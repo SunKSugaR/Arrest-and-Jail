@@ -1,3 +1,4 @@
+local L = require('modules/localization')
 local Police={}
 local Profiles=require('modules/profiles')
 local Core=require('modules/core')
@@ -25,11 +26,11 @@ function Police:update()
     if not accepted and not pursuit then self:reset(heat==0 and state.phase==0);return end
     self.bridge=self.bridge or self.api:policeBridge()
     if not self.bridge then
-        if not self.warned then self.api:notify('警方 AI 桥接未加载，请检查 REDscript 编译日志。');self.warned=true end
+        if not self.warned then self.api:notify(L("AAJ-UI-159"));self.warned=true end
         return
     end
     if pursuit and not self.bridge:KnockdownReady() and not self.warned then
-        self.api:notify('原版击倒效果缺少玩家数据，警方近战控制已停用；请导出执法单位诊断。')
+        self.api:notify(L("AAJ-UI-160"))
         self.warned=true
     end
     self.bridge:Tick(self.api:player(),pursuit,accepted,self.config.policeApproachDistance,

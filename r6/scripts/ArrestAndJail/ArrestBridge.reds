@@ -5,6 +5,7 @@ public class AAJArrestBridge extends ScriptableService {
   private let clearAfter: Int32;
   private let clearLocked: Bool;
   private let clearChasing: Bool;
+  private let noticeText: String;
 
   public final func RecordClear(system: ref<PreventionSystem>, before: Bool) {
     if before {
@@ -19,7 +20,16 @@ public class AAJArrestBridge extends ScriptableService {
     return s"received=\(this.clearReceived) before=\(this.clearBefore) after=\(this.clearAfter) locked=\(this.clearLocked) chasing=\(this.clearChasing)";
   }
   public final func ShowNotice(player: ref<PlayerPuppet>, message: String) {
-    if IsDefined(player) && player.IsAttached() { PreventionSystem.ShowMessage(player.GetGame(), message, 5.0); }
+    this.ShowNoticeFor(player, message, 5.0);
+  }
+  public final func ShowNoticeFor(player: ref<PlayerPuppet>, message: String, duration: Float) {
+    if IsDefined(player) && player.IsAttached() {
+      this.noticeText = message;
+      PreventionSystem.ShowMessage(player.GetGame(), message, duration);
+    }
+  }
+  public final func OwnsNotice(message: String) -> Bool {
+    return NotEquals(message, "") && Equals(message, this.noticeText);
   }
   // CET cannot reliably select VehicleComponent's GameInstance overload.
   // Resolve it here with compile-time types; Lua passes just the player.

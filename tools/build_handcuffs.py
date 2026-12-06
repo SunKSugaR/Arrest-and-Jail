@@ -16,6 +16,7 @@ import retarget_handcuffs
 import handcuff_pose
 import sleep_pose
 import handcuff_icons
+import localization as ui_localization
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'build/handcuffs'
@@ -36,12 +37,11 @@ def localization():
     assert all(0 < ident < 2**53 for ident in ids), 'CET numeric LocKey must be exact'
     used = set(map(int, re.findall(r'LocKey\((\d+)\)', ITEM_LUA.read_text(encoding='utf-8'))))
     assert used == set(ids), 'Item localization keys must have matching text resources'
+    ui_localization.validate_runtime()
     header = json.loads(ITEM_SOURCE.read_text(encoding='utf-8-sig'))['Header']
     report = {}
     for language in ('en-us', 'zh-cn'):
-        rows = [{'$type': 'localizationPersistenceOnScreenEntry', 'primaryKey': str(entry['id']),
-                 'secondaryKey': entry['key'], 'femaleVariant': entry[language], 'maleVariant': entry[language]}
-                for entry in entries]
+        rows = ui_localization.onscreen_rows(language)
         assert all(row['femaleVariant'] for row in rows)
         document = {'Header': header, 'Data': {'Version': 195, 'BuildVersion': 0,
             'RootChunk': {'$type': 'JsonResource', 'cookingPlatform': 'PLATFORM_PC', 'root': {
@@ -391,7 +391,7 @@ def main():
               'graph': graph_report, 'animations': animations, 'equipment': item_report, 'localization': text_report, 'icons': icon_report,
               'sha256': hashlib.sha256(archive.read_bytes()).hexdigest(),
               'sources': {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-                          for p in (SOURCE, GRAPH_SOURCE, PAPERDOLL_GRAPH_SOURCE, *retarget_handcuffs.PAPERDOLL_RIGS.values(), ITEM_SOURCE, TEXT_SOURCE, ITEM_LUA, XL_CONFIG, Path(__file__), Path(retarget_handcuffs.__file__),
+                          for p in (SOURCE, GRAPH_SOURCE, PAPERDOLL_GRAPH_SOURCE, *retarget_handcuffs.PAPERDOLL_RIGS.values(), ITEM_SOURCE, TEXT_SOURCE, ITEM_LUA, XL_CONFIG, ui_localization.UI_SOURCE, ui_localization.LUA_SOURCE, Path(ui_localization.__file__), Path(__file__), Path(retarget_handcuffs.__file__),
                                     Path(handcuff_pose.__file__), Path(sleep_pose.__file__), Path(handcuff_icons.__file__), Path(handcuff_icons.render_icons.__file__),
                                     retarget_handcuffs.SOURCE, retarget_handcuffs.NATIVE_GLB,
                                     *retarget_handcuffs.PLAYER_GLBS.values())}}

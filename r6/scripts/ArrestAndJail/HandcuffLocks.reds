@@ -78,8 +78,8 @@ private let aajCuffToken: ref<inkGameNotificationToken>;
 protected cb func OnInitialize() -> Bool {
   let result = wrappedMethod();
   if Equals(this.m_screen, CyberwareScreenType.Ripperdoc) && AAJHandcuffLocks.Active(this.m_player) {
-    let message = s"请义体医生帮你取下手铐吗？费用 \(AAJPrisonRestrictions.RipperdocFee()) 欧元。";
-    this.aajCuffToken = GenericMessageNotification.Show(this, "手铐", message, GenericMessageNotificationType.ConfirmCancel);
+    let message = StrReplace(GetLocalizedTextByKey(n"AAJ-UI-236"), "{price}", IntToString(AAJPrisonRestrictions.RipperdocFee()));
+    this.aajCuffToken = GenericMessageNotification.Show(this, GetLocalizedTextByKey(n"AAJ-UI-237"), message, GenericMessageNotificationType.ConfirmCancel);
     this.aajCuffToken.RegisterListener(this, n"AAJOnCuffRemoval");
   }
   return result;
@@ -93,9 +93,9 @@ protected cb func AAJOnCuffRemoval(data: ref<inkGameNotificationData>) -> Bool {
   let service = AAJPrisonRestrictions.Get();
   let outcome = "service_missing";
   if IsDefined(service) { outcome = service.CuffAction(this.m_player, 6); }
-  let text = "手铐未取下：" + outcome;
-  if Equals(outcome, "ripperdoc_removed") { text = "义体医生取下了手铐，手铐留在背包里。"; }
-  if Equals(outcome, "need_money") { text = "钱不够，义体医生拒绝了。"; }
-  GenericMessageNotification.Show(this, "手铐", text);
+  let text = GetLocalizedTextByKey(n"AAJ-UI-238") + outcome;
+  if Equals(outcome, "ripperdoc_removed") { text = GetLocalizedTextByKey(n"AAJ-UI-239"); }
+  if Equals(outcome, "need_money") { text = GetLocalizedTextByKey(n"AAJ-UI-138"); }
+  GenericMessageNotification.Show(this, GetLocalizedTextByKey(n"AAJ-UI-237"), text);
   return true;
 }

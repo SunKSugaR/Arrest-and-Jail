@@ -111,7 +111,7 @@ public class AAJPrisonRestrictions extends ScriptableService {
     let previews = AAJHandcuffAnimation.Get();
     if IsDefined(previews) { previews.RefreshPreviews(player); }
     let message = AAJSyncWardrobe(player, this);
-    if this.torsoNotice && Equals(message, "") { message = "手铐铐在背后，上衣和整套服装换不了。"; }
+    if this.torsoNotice && Equals(message, "") { message = GetLocalizedTextByKey(n"AAJ-UI-240"); }
     this.torsoNotice = false;
     return message;
   }
@@ -352,27 +352,18 @@ public class AAJPrisonRestrictions extends ScriptableService {
   }
 
   public final func CuffInventory(player: ref<PlayerPuppet>) -> String {
-    if !IsDefined(player) { return "请先载入存档。"; }
+    if !IsDefined(player) { return GetLocalizedTextByKey(n"AAJ-UI-102"); }
     let ts = GameInstance.GetTransactionSystem(player.GetGame());
     let cuffs = ts.HasItem(player, ItemID.CreateQuery(t"Items.AAJHandcuffs"));
     let key = ts.HasItem(player, ItemID.CreateQuery(t"Items.AAJHandcuffKey"));
-    let text = "手铐：未领取";
-    if cuffs { text = "手铐：在背包中"; }
-    if AAJHandcuffEquipment.IsEquipped(player) { text = "手铐：已装备"; }
-    if this.ManualRequested(player) && !AAJHandcuffEquipment.IsEquipped(player) { text = "手铐：等待装备"; }
-    text += " | 钥匙：";
-    if key { text += "持有（解锁有一半几率脱手）"; } else { text += "未持有（杂货店与旧货店有售）"; }
-    if this.CustodyUnlocked(player) { text += " | 本次刑期已解锁"; }
-    let data = ts.GetItemData(player, ItemID.CreateQuery(t"Items.AAJHandcuffs"));
-    if IsDefined(data) {
-      let ui = UIInventoryScriptableSystem.GetInstance(player.GetGame());
-      let listed = IsDefined(ui) && IsDefined(ui.GetPlayerItem(data.GetID()));
-      let hidden = InventoryDataManagerV2.IsItemBlacklisted(data) || data.HasTag(n"HideInBackpackUI");
-      text += s" | 手铐数量=\(data.GetQuantity()) 背包条目=\(listed) 隐藏=\(hidden)";
-    }
-    if IsDefined(this.cuffs) { text += " | " + this.cuffs.status; }
-    if NotEquals(this.cuffError, "") { text += " | 手铐模型加载失败，已停止重试；可重新点击佩戴。"; }
-    text += " | " + AAJHandcuffEquipment.SlotDiagnostic(player);
+    let text = GetLocalizedTextByKey(n"AAJ-UI-243");
+    if cuffs { text = GetLocalizedTextByKey(n"AAJ-UI-244"); }
+    if AAJHandcuffEquipment.IsEquipped(player) { text = GetLocalizedTextByKey(n"AAJ-UI-245"); }
+    if this.ManualRequested(player) && !AAJHandcuffEquipment.IsEquipped(player) { text = GetLocalizedTextByKey(n"AAJ-UI-246"); }
+    text += GetLocalizedTextByKey(n"AAJ-UI-247");
+    if key { text += GetLocalizedTextByKey(n"AAJ-UI-248"); } else { text += GetLocalizedTextByKey(n"AAJ-UI-249"); }
+    if this.CustodyUnlocked(player) { text += GetLocalizedTextByKey(n"AAJ-UI-250"); }
+    if NotEquals(this.cuffError, "") { text += GetLocalizedTextByKey(n"AAJ-UI-277"); }
     return text;
   }
 

@@ -8,8 +8,8 @@
   {
     "id": 812400900002,
     "key": "AAJ-Handcuffs-Description",
-    "en-us": "Equip directly from your backpack. Select the equipped cuffs or use the handcuff key to unlock. Requires a key; both items are retained.",
-    "zh-cn": "可直接在背包中佩戴。点击已佩戴的手铐或使用手铐钥匙解锁；取下需要钥匙，两种物品均保留。"
+    "en-us": "Wear from inventory or the optional EquipmentEx wardrobe. Unlock with a reusable key; failed attempts may drop it nearby. A ripperdoc can remove the cuffs for a fee.",
+    "zh-cn": "可从背包或可选的 EquipmentEx 衣柜佩戴。使用可重复使用的钥匙解锁；失败时钥匙可能掉在脚边。义体医生可收费取下手铐。"
   },
   {
     "id": 812400900003,
@@ -20,7 +20,7 @@
   {
     "id": 812400900004,
     "key": "AAJ-HandcuffKey-Description",
-    "en-us": "Use from your backpack to unlock AAJ handcuffs. Reusable; unlocking keeps both items in your inventory.",
-    "zh-cn": "在背包中使用即可解锁 AAJ 手铐。钥匙可重复使用，解锁后手铐和钥匙均保留。"
+    "en-us": "Use to unlock AAJ handcuffs. Reusable and droppable; unlocking has a 50% chance to drop the key. Confiscated on admission. Sold at general and junk vendors.",
+    "zh-cn": "用于解锁 AAJ 手铐。可重复使用、可丢弃，解锁有一半几率脱手掉落。入狱时没收，杂货店与旧货店有售。"
   }
 ]

@@ -1,3 +1,4 @@
+local L = require('modules/localization')
 local Core = require('modules/core')
 local Layout = require('modules/layout')
 local WorldLayout = require('modules/world_layout')
@@ -87,11 +88,11 @@ function Prison:select(id)
     if id~=1 and id~=2 then return end
     local allowed,reason=self.api:canAct()
     if not allowed then return self.api:notify(reason) end
-    if self.api:readState().phase~=0 or self.api.booking or self.visitPending then return self.api:notify('请先完成当前收押流程。') end
-    if self.api.nativeSleep and self.api.nativeSleep:active() then return self.api:notify('请先结束或中止睡眠。') end
-    if self.origin and Core.distance(self.api:position(),self.origin)<8 then return self.api:notify('请先离开当前牢房 8 米再切换设施。') end
+    if self.api:readState().phase~=0 or self.api.booking or self.visitPending then return self.api:notify(L("AAJ-UI-161")) end
+    if self.api.nativeSleep and self.api.nativeSleep:active() then return self.api:notify(L("AAJ-UI-029")) end
+    if self.origin and Core.distance(self.api:position(),self.origin)<8 then return self.api:notify(L("AAJ-UI-162")) end
     self.layout.selectedFacility=id;self.layout.activeFacility=nil;self:save();self:reset()
-    self.api:notify(id==2 and '已选择重刑禁闭室，请等待床门就绪。' or '已选择普通牢房，请等待床门就绪。')
+    self.api:notify(id==2 and L("AAJ-UI-163") or L("AAJ-UI-164"))
 end
 
 function Prison:getOrigin(state)
@@ -296,7 +297,7 @@ function Prison:update(dt, state)
         self.unreadyFor=(self.unreadyFor or 0)+dt
         if self.unreadyFor>=15 and not self.failed and self.reason~='world_collision_not_ready' then
             self.failed=true
-            self.api:notify('牢房床门暂未就绪，正在原位置继续检查；不会移动牢房。')
+            self.api:notify(L("AAJ-UI-165"))
         end
         -- Re-request only missing entities, at most three times per session/reset.
         -- Never rebuild around a serving player or during a native sleep scene.
@@ -342,33 +343,33 @@ function Prison:isDoorOpen()
 end
 
 function Prison:place()
-    if self.world then return self.api:notify('牢房已迁移为固定监狱，可直接参观或测试入狱。') end
+    if self.world then return self.api:notify(L("AAJ-UI-166")) end
     local allowed, reason = self.api:canAct()
     if not allowed then return self.api:notify(reason) end
-    if self.api:readState().phase ~= 0 then return self.api:notify('请先完成当前刑期。') end
-    if self.api.nativeSleep and self.api.nativeSleep:active() then return self.api:notify('请先结束或中止睡眠。') end
+    if self.api:readState().phase ~= 0 then return self.api:notify(L("AAJ-UI-167")) end
+    if self.api.nativeSleep and self.api.nativeSleep:active() then return self.api:notify(L("AAJ-UI-029")) end
     local player = self.api:position()
-    if self.origin and Core.distance(player,self.origin) < 8 then return self.api:notify('请先离开牢房范围再移动建筑。') end
+    if self.origin and Core.distance(player,self.origin) < 8 then return self.api:notify(L("AAJ-UI-168")) end
     local origin = Layout.world(player,{x=0,y=12,z=.3,yaw=0})
     if self:selectedFacility()==2 then self.layout.severeOrigin=origin else self.layout.origin=origin end
     self.layout.activeFacility=nil
     self.layout.previewReturn = player
     self:save()
     self:reset()
-    self.api:notify('已将牢房固定在前方 12 米；请等待实体出现后进入检查。需要约 8×8 米的平坦空地。')
+    self.api:notify(L("AAJ-UI-169"))
 end
 
 function Prison:statusText()
-    if self.ready then return '牢房已就绪' end
-    if self.visitPending then return '正在等待监狱场景加载' end
-    if self.devicesReady and self.fixedWorld then return '床门已就绪，可参观或入狱；抵达后检查墙体' end
-    if self.reason=='world_node_not_registered' then return '固定监狱场景未注册，请检查 ArchiveXL 加载' end
-    return '正在初始化床门'
+    if self.ready then return L("AAJ-UI-170") end
+    if self.visitPending then return L("AAJ-UI-171") end
+    if self.devicesReady and self.fixedWorld then return L("AAJ-UI-172") end
+    if self.reason=='world_node_not_registered' then return L("AAJ-UI-173") end
+    return L("AAJ-UI-174")
 end
 
 function Prison:visit()
-    if self.api:readState().phase ~= 0 or self.api.booking then return self.api:notify('服刑或转移中不能参观。') end
-    if self.visitPending then return self.api:notify('正在等待监狱场景加载。') end
+    if self.api:readState().phase ~= 0 or self.api.booking then return self.api:notify(L("AAJ-UI-175")) end
+    if self.visitPending then return self.api:notify(L("AAJ-UI-176")) end
     local allowed, reason = self.api:canAct()
     if not allowed then return self.api:notify(reason) end
     if not self.ready and not (self.fixedWorld and self.devicesReady) then return self.api:notify(self:statusText()) end
@@ -379,7 +380,7 @@ function Prison:visit()
     else
         self.visitPending={elapsed=0,origin=self.layout.previewReturn}
         self.api:teleport(self.world.approach)
-        self.api:notify('已前往监狱外，等待墙体与床门检查。')
+        self.api:notify(L("AAJ-UI-177"))
     end
 end
 
@@ -394,11 +395,11 @@ function Prison:updateVisit(dt)
     elseif self.ready then
         self.visitPending=nil
         self.api:teleport(Layout.world(self.origin,Layout.forFacility(self.facilityId).jail))
-        self.api:notify('牢房检查通过，已进入参观。')
+        self.api:notify(L("AAJ-UI-178"))
     elseif visit.elapsed>=30 then
         self.visitPending=nil
         self.api:teleport(visit.origin)
-        self.api:notify('监狱场景未就绪，已返回参观前位置。')
+        self.api:notify(L("AAJ-UI-179"))
     end
 end
 

@@ -92,6 +92,9 @@ def main():
         return kind
 
     lua = LuaRuntime(unpack_returned_tuples=True)
+    mod = ROOT/'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail'
+    lua.globals().AAJ_MOD_PATH = mod.as_posix()
+    lua.execute('package.path = AAJ_MOD_PATH .. "/?.lua;" .. package.path')
     lua.globals().record_exists = exists
     lua.globals().clone_record = clone
     lua.globals().create_record = create
@@ -152,7 +155,7 @@ def main():
     report = {'status':'passed', 'runtime_verified':False, 'negative_controls':['plain text', 'onEquip', 'onAttach'],
               'database_sha256':hashlib.sha256(data).hexdigest(),
               'flat_types':checked, 'sources':{p.relative_to(ROOT).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
-                                             for p in (source, Path(__file__))}}
+                                             for p in (source, mod/'modules/localization.lua', Path(__file__))}}
     output = ROOT/'build/handcuffs/record-validation.json'
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2), encoding='utf-8')

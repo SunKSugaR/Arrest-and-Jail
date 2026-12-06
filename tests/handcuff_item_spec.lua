@@ -96,5 +96,10 @@ assert(not Item.registerRecords());assert(not Item.ready)
 fail=nil;assert(Item.registerRecords())
 fail='Items.AAJHandcuffs.placementSlots'
 assert(not Item.registerRecords());assert(not Item.ready and Item.error:find('placementSlots'))
+-- Without EquipmentEx, AAJ's private slot remains sufficient and no wrist slot is referenced.
+fail=nil;records['OutfitSlots.WristRight']=nil
+assert(Item.registerRecords() and Item.ready and not Item.wardrobe)
+assert(#flats['Items.AAJHandcuffs.placementSlots']==1)
+assert(flats['Items.AAJHandcuffs.placementSlots'][1]=='AttachmentSlots.AAJHandcuffs')
 TweakDB,CName,TweakDBID,LocKey,ResRef=db,names,ids,loc,res;Item.ready,Item.error=ready,err
 print('Handcuff equipment records: isolated slot plus EquipmentEx wrist, droppable priced key stocked once, idempotent registration and failed registration reported')

@@ -23,6 +23,17 @@ restriction_source = (ROOT / 'r6/scripts/ArrestAndJail/PrisonRestrictions.reds')
 lua.globals().RESTRICTION_FACT_KEYS = lua.table_from(sorted(set(
     re.findall(r'GetFactStr\("(arrest_jail_v1_[^"]+)"\)', restriction_source))))
 lua.execute('package.path = MOD_PATH .. "/?.lua;" .. package.path')
+from localization import validate_runtime
+from localization import onscreen_rows
+sys.path.insert(0, str(ROOT/'tests'))
+from localization_contract import fnv, merge
+ui_catalog = validate_runtime()
+native_indexes = {language: merge(onscreen_rows(language)) for language in ('en-us', 'zh-cn')}
+lua.globals().AAJ_NATIVE_LOOKUP = lambda key, language: native_indexes[language].get(fnv(key, 64), key)
+lua.globals().AAJ_UI_TEXT = lua.table_from({e['key']: lua.table_from({'en-us': e['en-us'], 'zh-cn': e['zh-cn']}) for e in ui_catalog})
+lua.execute("AAJ_TEST_LANGUAGE='zh-cn'; GetLocalizedTextByKey=function(key) return AAJ_NATIVE_LOOKUP(key,AAJ_TEST_LANGUAGE) end")
+lua.execute((ROOT / 'tests/localization_spec.lua').read_text(encoding='utf-8'))
+
 for file in sorted(MOD.rglob('*.lua')):
     lua.execute('assert(loadfile(...))', file.as_posix())
 print('LuaJIT 2.1: all mod files parse', flush=True)

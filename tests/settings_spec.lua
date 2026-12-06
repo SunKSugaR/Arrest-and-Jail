@@ -1,3 +1,4 @@
+local L=require('modules/localization')
 local Settings = require('modules/settings')
 local oldIO, oldJSON, oldGetMod, oldImGui, oldGame, oldCName = io, json, GetMod, ImGui, Game, CName
 local saved, corrupt, failWrite
@@ -57,12 +58,12 @@ GetMod=function(name)
         end}
 end
 s:registerNative();assert(s.native)
-registered[seconds.label].callback(120);registered[distance.label].callback(25.5)
+registered[L(seconds.label)].callback(120);registered[L(distance.label)].callback(25.5)
 assert(c.secondsPerStar==120 and c.officerDistance==25.5 and c.finePerStar==2500)
-assert(registered[fine.label].default==1000)
+assert(registered[L(fine.label)].default==1000)
 GetMod=function()error('unavailable')end;s:registerNative();assert(not s.native and s.error)
 ImGui={TextWrapped=function()end,Checkbox=function(_,value)return value,false end,SliderInt=function(label,value)
-    return label==fine.label and 4000 or value,label==fine.label
+    return label==L(fine.label) and 4000 or value,label==L(fine.label)
 end,SliderFloat=function(_,value)return value,false end}
 s:draw();assert(c.finePerStar==4000 and saved.finePerStar==4000)
 local nativeValues={finePerStar=700,secondsPerStar=180,gameHoursPerStar=12,officerDistance=17.5,knockdownArrest=true,policeControlAI=false}

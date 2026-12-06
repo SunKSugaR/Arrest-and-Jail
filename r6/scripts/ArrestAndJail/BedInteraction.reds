@@ -2,10 +2,10 @@
 @addMethod(CustomDeviceAction)
 public final func AAJSetSleepCaption() -> Void {
   if NotEquals(this.GetActionName(), n"aaj_sleep") { return; }
-  this.SetProperties(n"aaj_sleep", n"睡觉");
-  this.interactionChoice.caption = "睡觉";
+  this.SetProperties(n"aaj_sleep", n"AAJ-UI-223");
+  this.interactionChoice.caption = GetLocalizedTextByKey(n"AAJ-UI-223");
   InteractionChoiceCaption.Clear(this.interactionChoice.captionParts);
-  InteractionChoiceCaption.AddTextPart(this.interactionChoice.captionParts, "睡觉");
+  InteractionChoiceCaption.AddTextPart(this.interactionChoice.captionParts, GetLocalizedTextByKey(n"AAJ-UI-223"));
 }
 
 @wrapMethod(GenericDeviceControllerPS)

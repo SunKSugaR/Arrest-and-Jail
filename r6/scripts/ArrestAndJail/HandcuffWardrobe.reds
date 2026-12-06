@@ -103,7 +103,7 @@ public func AAJSyncWardrobe(player: ref<PlayerPuppet>, service: ref<AAJPrisonRes
   let settled = service.wardrobeWarmup >= 12;
 
   // Backstop for the slot listener (AAJTorsoSlotListener).
-  if locked && settled && AAJHoldWardrobeTorso(player, service) { message = "手铐铐在背后，上衣和整套服装换不了。"; }
+  if locked && settled && AAJHoldWardrobeTorso(player, service) { message = GetLocalizedTextByKey(n"AAJ-UI-240"); }
 
   let cuffs = ts.GetItemData(player, ItemID.CreateQuery(t"Items.AAJHandcuffs"));
   let mirrored = quests.GetFact(n"aaj_wardrobe_cuffs") == 1;
@@ -119,7 +119,7 @@ public func AAJSyncWardrobe(player: ref<PlayerPuppet>, service: ref<AAJPrisonRes
         quests.SetFact(n"aaj_cuff_manual", 1);
         quests.SetFact(n"aaj_wardrobe_cuffs", 1);
         locked = true;
-        message = "已从衣柜戴上手铐，取下需要钥匙。";
+        message = GetLocalizedTextByKey(n"AAJ-UI-241");
       }
     } else if !mirrored {
       quests.SetFact(n"aaj_wardrobe_cuffs", 1);

@@ -1,3 +1,4 @@
+local L = require('modules/localization')
 -- Uses the 0.4.11 bed scene unchanged; only a confirmed completed rest serves time.
 local Sleep = {}
 Sleep.__index = Sleep
@@ -18,7 +19,7 @@ function Sleep:abort()
     set('sentenceTarget',0);set('settled',1)
     set('tier4Seen',0);set('exitRequested',0);set('exitDone',0)
     self.wait=0
-    self.api:notify('已请求中止睡眠；剩余刑期保留，等待场景交还控制。')
+    self.api:notify(L("AAJ-UI-157"))
 end
 
 function Sleep:migrate()
@@ -35,7 +36,7 @@ function Sleep:migrate()
     end
     for _,k in ipairs({'enabled','done','phaseAck','entered','tier4Seen','exitRequested','exitDone','retry','sentenceTarget'}) do set(k,0) end
     set('settled',1);self.api:setFact('lab_enabled',0)
-    self.api:notify('旧版独立床门区域已撤下，床门现随正式牢房生成。')
+    self.api:notify(L("AAJ-UI-158"))
     return true
 end
 

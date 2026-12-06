@@ -1,3 +1,4 @@
+local L = require('modules/localization')
 -- Explicit, read-only export. No TweakDB mutation, inventory transfer or AI commands.
 local Diagnostics={}
 local function id(record) return record and tostring(record:GetID()) or nil end
@@ -67,6 +68,6 @@ function Diagnostics.export(api)
     local file,err=io.open('police-audit.json','w');assert(file,err)
     local written,writeErr=file:write(json.encode(report))
     local closed,closeErr=file:close();assert(written,writeErr);assert(closed,closeErr)
-    api:notify(('已导出 police-audit.json：%d 个热度池，%d 个附近单位，%d 项读取错误。'):format(#report.heatPools,#report.nearby,#report.errors))
+    api:notify(L("AAJ-UI-099",#report.heatPools,#report.nearby,#report.errors))
 end
 return Diagnostics

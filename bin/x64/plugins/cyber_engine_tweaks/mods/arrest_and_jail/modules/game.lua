@@ -1,3 +1,4 @@
+local L = require('modules/localization')
 -- CET bridge. No undocumented NPC AI override or private heat-stage call.
 local Adapter = {}
 Adapter.__index = Adapter
@@ -15,7 +16,7 @@ local function clone(p)
 end
 
 function Adapter.new()
-    local self = setmetatable({points = {}, message = '可从牢房与维护参观固定监狱，在模组设置 → AAJ → 按键绑定设置投降键；床和门使用游戏原版交互。'}, Adapter)
+    local self = setmetatable({points = {}, message = L("AAJ-UI-100")}, Adapter)
     local file = io.open('locations.json', 'r')
     if file then
         local text = file:read('*a'); file:close()
@@ -154,12 +155,12 @@ function Adapter:debt() return math.max(0, self:fact('debt')) end
 function Adapter:setDebt(n) self:setFact('debt', n) end
 
 function Adapter:canAct(allowNativeSleep)
-    if self.loading then return false, '载入中暂停处理。' end
+    if self.loading then return false, L("AAJ-UI-101") end
     local player = Game.GetPlayer()
-    if not player or not player:IsAttached() then return false, '请先载入存档。' end
-    if GetSingleton('inkMenuScenario'):GetSystemRequestsHandler():IsPreGame() then return false, '请先载入存档。' end
-    if player:IsDeadNoStatPool() then return false, '死亡状态不能执行。' end
-    if player:IsReplacer() or player:IsJohnnyReplacer() then return false, '当前角色状态不支持逮捕。' end
+    if not player or not player:IsAttached() then return false, L("AAJ-UI-102") end
+    if GetSingleton('inkMenuScenario'):GetSystemRequestsHandler():IsPreGame() then return false, L("AAJ-UI-102") end
+    if player:IsDeadNoStatPool() then return false, L("AAJ-UI-103") end
+    if player:IsReplacer() or player:IsJohnnyReplacer() then return false, L("AAJ-UI-104") end
     local defs = Game.GetAllBlackboardDefs()
     local system = Game.GetBlackboardSystem()
     local ui = system:Get(defs.UI_System)
@@ -167,25 +168,25 @@ function Adapter:canAct(allowNativeSleep)
     local bd = system:Get(defs.Braindance)
     local vehicle = system:Get(defs.UI_ActiveVehicleData)
     local psm = system:GetLocalInstanced(player:GetEntityID(), defs.PlayerStateMachine)
-    if not ui or not photo or not bd or not vehicle or not psm then return false, '游戏状态尚未就绪。' end
+    if not ui or not photo or not bd or not vehicle or not psm then return false, L("AAJ-UI-105") end
     if ui:GetBool(defs.UI_System.IsInMenu) or ui:GetBool(defs.UI_System.CircularBlurEnabled)
         or photo:GetBool(defs.PhotoMode.IsActive) or bd:GetBool(defs.Braindance.IsActive)
         or Game.GetTimeSystem():IsTimeDilationActive('UI_TutorialPopup') then
-        return false, '菜单、超梦或照片模式下暂停处理。'
+        return false, L("AAJ-UI-106")
     end
     local abortingSleep=allowNativeSleep and self.nativeSleep and self.nativeSleep:active()
     if not abortingSleep and (psm:GetInt(defs.PlayerStateMachine.SceneTier) >= 3
         or psm:GetInt(defs.PlayerStateMachine.HighLevel) > 1) then
-        return false, '受限剧情中暂停逮捕和转移。'
+        return false, L("AAJ-UI-107")
     end
     -- UI vehicle data can lag behind a collision/ejection. Query the actual mount.
     local arrestBridge=self:arrestBridge()
-    if not arrestBridge then return false, 'AAJ 状态桥接未加载，请检查 REDscript。' end
-    if arrestBridge:IsPlayerMounted(player) then return false, '请先下车。' end
+    if not arrestBridge then return false, L("AAJ-UI-108") end
+    if arrestBridge:IsPlayerMounted(player) then return false, L("AAJ-UI-109") end
     local possessionFact = Game.GetPlayerSystem():GetPossessedByJohnnyFactName()
-    if Game.GetQuestsSystem():GetFactStr(possessionFact) == 1 then return false, '强尼接管中不能执行。' end
+    if Game.GetQuestsSystem():GetFactStr(possessionFact) == 1 then return false, L("AAJ-UI-110") end
     if StatusEffectSystem.ObjectHasStatusEffectWithTag(player, CName.new('CyberspacePresence')) then
-        return false, '赛博空间中不能执行。'
+        return false, L("AAJ-UI-111")
     end
     return true
 end
@@ -221,7 +222,7 @@ function Adapter:preparePrisonTransfer(p)
     if not ok then p.staged=nil;error(err) end
     p.facilityWait=0
     self:teleport(prison.world.approach)
-    self:notify('已前往监狱外，等待场景加载；检查通过后正式收押。')
+    self:notify(L("AAJ-UI-112"))
     return true
 end
 
@@ -241,7 +242,7 @@ end
 function Adapter:markPoint(name)
     local allowed, reason = self:canAct()
     if not allowed then return self:notify(reason) end
-    if self:readState().phase ~= 0 then return self:notify('服刑时不能修改地点。') end
+    if self:readState().phase ~= 0 then return self:notify(L("AAJ-UI-113")) end
     local old = self.points[name]
     self.points[name] = self:position()
     local file, err = io.open('locations.json', 'w')
@@ -249,7 +250,7 @@ function Adapter:markPoint(name)
     local result, writeErr = file:write(json.encode(self.points))
     file:close()
     if not result then self.points[name] = old; error(writeErr) end
-    self:notify('已保存地点：' .. name)
+    self:notify(L("AAJ-UI-114") .. name)
 end
 
 function Adapter:stars() return tonumber(Game.GetPlayer():GetPreventionSystem():GetHeatStageAsInt()) end

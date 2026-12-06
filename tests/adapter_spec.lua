@@ -252,16 +252,22 @@ assert(package.loaded['modules/hud']==nil, 'Retired HUD must not be loaded')
 print('UI regression: normal gameplay never loads the retired HUD or calls ImGui')
 -- Render the compact panel with every group closed and open. Fail on caught UI errors.
 local allOpen, begins, ends = false, 0, 0
+local function checkReleaseText(message)
+    assert(not tostring(message):find('slotItem=',1,true),tostring(message))
+    assert(not tostring(message):find('configuredCombat=',1,true),tostring(message))
+    assert(message~=require('modules/localization')("AAJ-UI-265"),tostring(message))
+end
 ImGui={Begin=function()begins=begins+1;return true end,End=function()ends=ends+1 end,
     Checkbox=function(_,value)return value,false end,
-    Text=function()end,TextWrapped=function(message)
-        assert(not tostring(message):find('API error'),tostring(message))
-    end,Button=function()return false end,CollapsingHeader=function()return allOpen end,
+    Text=checkReleaseText,TextWrapped=checkReleaseText,
+    Button=function()return false end,CollapsingHeader=function()return allOpen end,
     SliderInt=function(_,value)return value,false end,SliderFloat=function(_,value)return value,false end}
 callbacks.onOverlayOpen();callbacks.onDraw()
 allOpen=true;callbacks.onDraw()
 assert(begins==2 and ends==2)
-callbacks.onOverlayClose();callbacks.onDraw();assert(begins==2)
+AAJ_TEST_LANGUAGE='en-us';callbacks.onDraw();assert(begins==3 and ends==3)
+AAJ_TEST_LANGUAGE='zh-cn'
+callbacks.onOverlayClose();callbacks.onDraw();assert(begins==3)
 ImGui=nil
 print('CET panel: closed/open groups render and Begin/End stay balanced')
 

@@ -12,7 +12,7 @@ local api={player=function()return player end,
     notify=function(_,text)notices[#notices+1]=text end}
 api.restrictions={getBridge=function()return bridge end,sync=function()syncs=syncs+1 end}
 Item.ready=true
-local labels={'领取手铐','领取手铐钥匙','佩戴手铐','用钥匙解锁手铐','应急取下手铐（测试）'}
+local labels={'领取手铐','领取手铐钥匙','佩戴手铐','用钥匙解锁手铐','应急取下手铐'}
 local outcomes={'received','already_owned','equip_requested','unlocked','emergency_removed'}
 for i,label in ipairs(labels) do
     result=outcomes[i]
