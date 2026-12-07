@@ -279,6 +279,11 @@ local catalog = {
     ["AAJ-UI-295"]={"Wait for admission or restraint collection to finish before fitting a blindfold.","请等收押或用具回收完成后再佩戴眼罩。"},
     ["AAJ-UI-296"]={"A personal blindfold is equipped. Remove it in your inventory or wardrobe.","当前佩戴的是个人眼罩，请在物品栏或衣柜中取下。"},
     ["AAJ-UI-297"]={"This action needs the AAJ sentence controller. Check that the AAJ CET module has loaded.","此操作需要服刑控制器，请检查 AAJ 的 CET 模块是否已加载。"},
+    ["AAJ-UI-298"]={"Cell status","牢房状态"},
+    ["AAJ-UI-299"]={"Waiting for floor collision","等待牢房地板碰撞加载"},
+    ["AAJ-UI-300"]={"Waiting for wall collision","等待牢房墙体碰撞加载"},
+    ["AAJ-UI-301"]={"Floor and walls loaded","地板与墙体已加载"},
+    ["AAJ-UI-302"]={"The landing did not hold. Admission cancelled.","落点失去支撑，已取消收押并返回原位。"},
 }
 -- Remember recent rendered messages so the CET panel can refresh its last notice
 -- after a language change, including formatted values. History is bounded.

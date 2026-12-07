@@ -53,12 +53,12 @@ The CET startup log should report `[Arrest and Jail] v0.10.2 loaded`.
 
 ## Getting started
 
-1. Pause the game and open **Arrest and Jail**, or open the AAJ panel in CET. In **Cell and maintenance**, select the ordinary cell and use **Visit cell** or **Enter jail (no fine)** to check the facility. The building is fixed outside the vanilla prison in Santo Domingo; no placement step is needed.
+1. Open the CET overlay and find **Arrest and Jail**. **Cell status** shows the active facility and its readiness. In **Cell and maintenance**, select the ordinary cell and use **Visit cell** or **Enter jail (no fine)** to check the facility. The building is fixed outside the vanilla prison in Santo Domingo; no placement step is needed.
 2. With Mod Settings installed, find AAJ in the game's **Mod Settings** menu. Assign separate keys for **Surrender**, **Pay outstanding fine**, and **Emergency release / Abort sleep**, then apply the settings. All three are unbound on a fresh installation. Duplicate AAJ bindings do nothing.
-3. During an eligible pursuit, surrender to a visible, valid officer within 15 metres by default. The pause menu and CET panel both offer **Surrender**. A real knockdown can trigger arrest automatically when a visible, valid officer is within 5 metres; transfer waits until you can safely get up.
+3. During an eligible pursuit, surrender to a visible, valid officer within 15 metres by default. Choose **Surrender** from the AAJ panel or use the configured binding. A real knockdown can trigger arrest automatically when a visible, valid officer is within 5 metres; transfer waits until you can safely get up.
 4. In jail, wait out the sentence or look at the bed and use the game's normal interaction to sleep. Once the sentence ends, open the door and walk into the outside corridor to finish release.
 
-With the default unbound keys, use **Pause > Arrest and Jail** or the CET action buttons. The pause menu displays the current debt next to **Pay outstanding fine**. Browsing the menu costs nothing. Beds and doors always use the game's normal interaction binding.
+When the AAJ CET panel is available, use its action buttons. If the panel is unavailable, **Pause > Arrest and Jail** provides the fallback controls, current debt and a read-only collision status for both fixed cells. Sentence operations still require the CET controller in this build. Browsing the menu costs nothing. Beds and doors always use the game's normal interaction binding.
 
 ## Arrests, fines, and sentences
 

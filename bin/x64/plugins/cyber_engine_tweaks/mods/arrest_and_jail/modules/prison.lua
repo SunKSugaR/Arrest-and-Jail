@@ -34,7 +34,7 @@ function Prison:reset()
     self.parts=nil
     self.facilityId=nil
     self.fixedWorld,self.wallCheckTimer,self.wallNPC,self.wallPlayer=nil,0,nil,nil
-    self.worldBridge=nil
+    self.worldBridge,self.floorReady=nil,nil
     self.devicesReady,self.visitPending=false,nil
     self.unreadyFor,self.retryWait,self.rebuilds=0,0,0
 end
@@ -49,7 +49,7 @@ function Prison:diagnostic()
         timer=self.timer,reason=self.reason,parts=self.parts,origin=self.origin,facilityId=self.facilityId,
         unreadyFor=self.unreadyFor,rebuilds=self.rebuilds,
         navigationReady=self.navigationReady,navigationObstacles=self.navigationCount,
-        fixedWorld=self.fixedWorld,wallNPC=self.wallNPC,wallPlayer=self.wallPlayer,devicesReady=self.devicesReady,
+        fixedWorld=self.fixedWorld,wallNPC=self.wallNPC,wallPlayer=self.wallPlayer,floorReady=self.floorReady,devicesReady=self.devicesReady,
         visiting=self.visitPending~=nil}
 end
 
@@ -286,7 +286,11 @@ function Prison:update(dt, state)
     -- Devices can initialize remotely; local physics cannot. Keep these receipts
     -- separate so admission can first travel to the safe exterior approach.
     self.devicesReady=self.ready
-    if self.ready and fixedWorld and (self.wallNPC~=5 or self.wallPlayer~=5) then
+    if self.devicesReady and fixedWorld then
+        local jail=state.jail or Layout.world(origin,Layout.forFacility(facilityId).jail)
+        self.floorReady=self:hasFloor(jail)
+    end
+    if self.ready and fixedWorld and (not self.floorReady or self.wallNPC~=5 or self.wallPlayer~=5) then
         self.ready=false;self.reason='world_collision_not_ready'
     end
     if self.navigation then
@@ -371,10 +375,36 @@ function Prison:place()
     self.api:notify(L("AAJ-UI-169"))
 end
 
+function Prison:hasFloor(jail)
+    return self.worldBridge and self.worldBridge:SupportsLanding(Vector4.new(jail.x,jail.y,jail.z,1)) or false
+end
+
+function Prison:entryReady(jail)
+    if not self.ready then return false end
+    if not self.fixedWorld then return true end
+    -- Distant positives can outlive the physical streaming region. Stage at
+    -- the exterior first, then sample the actual saved destination on entry.
+    return Core.distance(self.api:position(),jail)<=32 and math.abs(self.api:player():GetVelocity().z)<0.5 and self:hasFloor(jail)
+end
+
+function Prison:landed(jail)
+    if not self.fixedWorld then return true end
+    return self.worldBridge and self.worldBridge:StandingAtLanding(self.api:player(),Vector4.new(jail.x,jail.y,jail.z,1))
+end
+
+-- A teleport may still be pending. Only classify a fall in the destination's
+-- horizontal footprint, never by comparing elevations across districts.
+function Prison.belowLanding(position,target)
+    return position.z<target.z-2 and (position.x-target.x)^2+(position.y-target.y)^2<=16
+end
+
 function Prison:statusText()
-    if self.ready then return L("AAJ-UI-170") end
     if self.visitPending then return L("AAJ-UI-171") end
-    if self.devicesReady and self.fixedWorld then return L("AAJ-UI-172") end
+    if self.ready then return L("AAJ-UI-170") end
+    if self.devicesReady and self.fixedWorld then
+        if self.floorReady==false then return L("AAJ-UI-299") end
+        return L("AAJ-UI-172")
+    end
     if self.reason=='world_node_not_registered' then return L("AAJ-UI-173") end
     return L("AAJ-UI-174")
 end
@@ -387,8 +417,9 @@ function Prison:visit()
     if not self.ready and not (self.fixedWorld and self.devicesReady) then return self.api:notify(self:statusText()) end
     self.layout.previewReturn = self.api:position()
     self:save()
-    if self.ready then
-        self.api:teleport(Layout.world(self.origin,Layout.forFacility(self.facilityId).jail))
+    local jail=Layout.world(self.origin,Layout.forFacility(self.facilityId).jail)
+    if self:entryReady(jail) then
+        self.api:teleport(jail)
     else
         self.visitPending={elapsed=0,origin=self.layout.previewReturn}
         self.api:teleport(self.world.approach)
@@ -401,10 +432,10 @@ function Prison:updateVisit(dt)
     if not visit then return end
     if not self.api:canAct() then return end
     visit.elapsed=visit.elapsed+dt
-    if self.api:readState().phase~=0 or self.api.booking then
+    if self.api:readState().phase~=0 or self.api.booking or Prison.belowLanding(self.api:position(),self.world.approach) then
         self.visitPending=nil
         self.api:teleport(visit.origin)
-    elseif self.ready then
+    elseif self.ready and self:entryReady(Layout.world(self.origin,Layout.forFacility(self.facilityId).jail)) then
         self.visitPending=nil
         self.api:teleport(Layout.world(self.origin,Layout.forFacility(self.facilityId).jail))
         self.api:notify(L("AAJ-UI-178"))

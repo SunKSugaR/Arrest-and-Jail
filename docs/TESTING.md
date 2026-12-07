@@ -27,7 +27,7 @@ For changed scripts/resources, use [Development](DEVELOPMENT.md). Keep reports t
 ## Installation and facilities
 
 - One AAJ version installed; CET reports 0.10.2 and no AAJ script errors. Personal data and other mods preserved.
-- Visit/test both cells from nearby and a distant district. Check floor, furniture, lighting, parking, and doorway clearance.
+- Visit/test both cells from nearby and a distant district. For free entry, confirm the exterior loads first on a distant approach. The floor at the saved destination must support the player across consecutive polls before transfer and the player must settle before admission commits. On a fall through the entry or exterior, check the return to origin and unchanged balance and debt. Check floor, furniture, lighting, parking, and doorway clearance.
 - Both wall-query counts reach 5 before entry. Timeout returns to origin without fine or property loss.
 - Observe actual police paths along walls/doorways, distinguishing movement, animation displacement, and spawning inside. Record unit type and `fixedWorld`/`wallNPC`/`wallPlayer`.
 - Switching after leaving the current devices creates no competing beds or missing floor. Old-location sentences finish before safe migration.
@@ -92,7 +92,7 @@ On 2026-12-07 the tester reported that the in-game retest passed on the 0.10.2 r
 
 Run `node --test tests/player_commands.test.cjs` from the project root for the isolated command and wallet checks. The harness executes the decision bodies with mock engine services and synthetic quest facts. It covers an 80,000 balance, full and partial payment, rejected debits, transfer guards, free admission, duplicate commits, menu selection invalidation, restraint routing and owned-sleep recovery. No game process or save is involved. The existing Lua tests exercise the controller, custody, failed snapshot writes and the CET integration.
 
-For an eventual UI smoke check, open Pause > Arrest and Jail, browse the restraint and recovery pages and return to gameplay. Browsing is sufficient to check labels, navigation and cancellation. A paid transaction is unnecessary for this check. Offline tests do not exercise the game's Ink navigation or callback timing.
+With the AAJ CET module loaded, check Cell status in the overlay and verify the pause list has no AAJ entry. With the panel unavailable, open Pause > Arrest and Jail, check the physical status of both cells, browse the restraint and recovery pages and return to gameplay. Browsing is sufficient to check labels, navigation and cancellation. A paid transaction is unnecessary for this check. Offline tests do not exercise the game's Ink navigation or callback timing.
 
 ## Localization and optional dependencies
 

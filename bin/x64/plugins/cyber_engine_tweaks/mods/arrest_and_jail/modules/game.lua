@@ -242,14 +242,14 @@ function Adapter:preparePrisonTransfer(p)
     return true
 end
 
-function Adapter:prisonReady(facilityId,expectedOrigin)
+function Adapter:prisonReady(facilityId,expectedOrigin,jail)
     if not self.prison or not self.prison.ready or (facilityId and self.prison.facilityId~=facilityId) then return false end
     if expectedOrigin then
         local Core=require('modules/core')
         if not Core.validPosition(self.prison.origin) or Core.distance(self.prison.origin,expectedOrigin)>.01
             or math.abs((self.prison.origin.yaw-expectedOrigin.yaw+180)%360-180)>.01 then return false end
     end
-    return true
+    return not jail or self.prison:entryReady(jail)
 end
 function Adapter:openPrisonDoor()
     if not self.prison or not self.prison:setDoor(true) then error('Prison door entity is not ready') end

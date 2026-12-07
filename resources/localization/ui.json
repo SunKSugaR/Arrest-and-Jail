@@ -1383,5 +1383,30 @@
     "key": "AAJ-UI-297",
     "en-us": "This action needs the AAJ sentence controller. Check that the AAJ CET module has loaded.",
     "zh-cn": "此操作需要服刑控制器，请检查 AAJ 的 CET 模块是否已加载。"
+  },
+  {
+    "key": "AAJ-UI-298",
+    "en-us": "Cell status",
+    "zh-cn": "牢房状态"
+  },
+  {
+    "key": "AAJ-UI-299",
+    "en-us": "Waiting for floor collision",
+    "zh-cn": "等待牢房地板碰撞加载"
+  },
+  {
+    "key": "AAJ-UI-300",
+    "en-us": "Waiting for wall collision",
+    "zh-cn": "等待牢房墙体碰撞加载"
+  },
+  {
+    "key": "AAJ-UI-301",
+    "en-us": "Floor and walls loaded",
+    "zh-cn": "地板与墙体已加载"
+  },
+  {
+    "key": "AAJ-UI-302",
+    "en-us": "The landing did not hold. Admission cancelled.",
+    "zh-cn": "落点失去支撑，已取消收押并返回原位。"
   }
 ]

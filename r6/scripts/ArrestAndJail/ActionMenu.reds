@@ -24,7 +24,7 @@ private func PopulateMenuItemList() {
   this.aajOrigin = session.CurrentSession();
   this.aajClosing = false;
   session.CancelMenuSelection();
-  if this.aajOrigin > 0 { this.AAJAdd("main", n"AAJ-UI-253"); }
+  if this.aajOrigin > 0 && !session.HasCETPanel() { this.AAJAdd("main", n"AAJ-UI-253"); }
 }
 
 @addMethod(PauseMenuGameController)
@@ -37,6 +37,7 @@ private final func AAJPage(page: String) {
   this.m_menuListController.PushData(back);
   switch page {
     case "main":
+      this.AAJAdd("status", n"AAJ-UI-298");
       this.AAJAdd("surrender", n"AAJ-UI-023");
       let debt = GameInstance.GetQuestsSystem(GetGameInstance()).GetFact(n"arrest_jail_v1_debt");
       this.AAJAdd("pay", n"AAJ-UI-022", s" (\(Max(0, debt)))");
@@ -44,6 +45,11 @@ private final func AAJPage(page: String) {
       this.AAJAdd("restraints", n"AAJ-UI-005");
       this.AAJAdd("facilities", n"AAJ-UI-006");
       this.AAJAdd("recovery", n"AAJ-UI-268");
+      break;
+    case "status":
+      let world = GameInstance.GetScriptableServiceContainer().GetService(n"AAJPrisonWorld") as AAJPrisonWorld;
+      this.AAJAdd("info", n"AAJ-UI-017", " · " + GetLocalizedTextByKey(world.CollisionStatus(1)));
+      this.AAJAdd("info", n"AAJ-UI-016", " · " + GetLocalizedTextByKey(world.CollisionStatus(2)));
       break;
     case "restraints":
       this.AAJAdd("giveCuffs", n"AAJ-UI-151");
@@ -85,11 +91,13 @@ protected cb func OnMenuItemActivated(index: Int32, target: ref<ListItemControll
       this.ShowActionsList();
       break;
     case "main":
+    case "status":
     case "restraints":
     case "facilities":
     case "recovery":
       this.AAJPage(item.command);
       break;
+    case "info": break;
     default:
       this.aajClosing = true;
       session.QueueMenuSelection(item.command, this.aajOrigin);

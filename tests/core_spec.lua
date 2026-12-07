@@ -633,6 +633,32 @@ test('free fixed admission can load remotely and still never charge',function()
     eq(a.state.phase,1);eq(a.charges,0);eq(a.state.fine,0)
 end)
 
+test('fixed free admission samples the landing twice and rolls back a fall',function()
+    for _,fallAt in ipairs({'approach','cell','none'}) do
+        local c,a=stagedFixture()
+        a.cash=80000;a.owed=37;a.wanted=0
+        a.prison.fixedWorld=true
+        a.prison.world={approach=pos(90)}
+        a.prison.belowLanding=require('modules/prison').belowLanding
+        function a.prison:landed()return a.stationary end
+        c:directJail();c:update(.25);eq(a.location.x,90)
+        if fallAt=='approach' then a.location.z=-3;c:update(.25)
+        else
+            a.prisonLoaded=true;c:update(.25);eq(a.location.x,90)
+            a.prisonLoaded=false;c:update(.25)
+            a.prisonLoaded=true;c:update(.25);eq(a.location.x,90)
+            c:update(.25);eq(a.location.x,100)
+            c:update(.25);eq(a.state.phase,3)
+            a.stationary=true;c:update(.25);eq(a.state.phase,3)
+            if fallAt=='cell' then a.location.z=-3 end
+            c:update(.25)
+        end
+        eq(a.state.phase,fallAt=='none' and 1 or 0)
+        eq(a.location.x,fallAt=='none' and 100 or 0)
+        eq(a.cash,80000);eq(a.owed,37);eq(a.charges,0)
+    end
+end)
+
 test('physics lost after entry cannot commit a sentence',function()
     local c,a=stagedFixture();c:surrender();c:update(.25)
     a.prisonLoaded=true;c:update(.25);eq(a.location.x,100)

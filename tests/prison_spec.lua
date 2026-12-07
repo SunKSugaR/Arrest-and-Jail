@@ -153,6 +153,7 @@ p:update(3,{phase=0})
 assert(bridge.initRequests[p.bedID]+bridge.initRequests[p.doorID]==initRequests,'Do not reinitialize ready devices')
 -- Keep independent placements while only one native scene anchor is live.
 function api:position()return self.point or point(-999)end
+function api:player()return {GetVelocity=function()return {z=api.verticalSpeed or 0} end} end
 function api:readState()return self.state or {phase=0}end
 function api:canAct()return true end
 function p:save()self.saved=(self.saved or 0)+1 end -- Never write user placement in tests.
@@ -219,7 +220,8 @@ for id,origin in pairs(p.world.origins) do
     function body:GetWorldYaw()return self.origin.yaw end
     worldBodies[id]=body
 end
-local worldBridge={npc=5,player=5}
+local worldBridge={npc=5,player=5,floor=true}
+function worldBridge:SupportsLanding(point)self.lastLanding=point;return self.floor end
 function worldBridge:Registered(id)return worldBodies[id].attached end
 function worldBridge:Body()error("World scene must not require an entity lookup")end
 function worldBridge:WallHits(_,group)return group=='NPCBlocker' and self.npc or self.player end
@@ -235,6 +237,17 @@ assert(created==beforeWorld+2,'World shells must never be dynamically spawned')
 assert(navigation.owner==entities[p.doorID],'Fixed navigation uses a device lifetime, not a missing world entity')
 assert(p.layout.origin==oldOrdinary and p.layout.severeOrigin==oldSevere,'Keep old placements intact')
 near(p.origin.x,p.world.origins[1].x)
+local cell=Layout.world(p.origin,Layout.forFacility(1).jail)
+assert(not p:entryReady(cell),'Remote wall and floor hits cannot authorize direct entry')
+api.point=p.world.approach
+api.verticalSpeed=-3;assert(not p:entryReady(cell));api.verticalSpeed=0
+assert(p:entryReady(cell))
+worldBridge.floor=false
+assert(not p:entryReady(cell),'The floor can unload between the readiness poll and the click')
+assert(not p:update(.25,{phase=0}) and p.devicesReady and not p.failed)
+assert(p:statusText()==require('modules/localization')('AAJ-UI-299'))
+near(worldBridge.lastLanding.x,cell.x);near(worldBridge.lastLanding.z,cell.z)
+api.point=point(-999);worldBridge.floor=true
 worldBridge.npc=4
 assert(not p:update(2,{phase=0}) and p.reason=='world_collision_not_ready')
 assert(p:diagnostic().wallNPC==4 and p:diagnostic().wallPlayer==5)

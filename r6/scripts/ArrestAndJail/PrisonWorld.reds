@@ -14,6 +14,40 @@ public class AAJPrisonWorld extends ScriptableService {
     return this.Frame(facilityId, frame);
   }
 
+  // Both authored cell floors top out at local Z=0. A street or a lower
+  // storey below the annex cannot authorize a teleport into the cell.
+  public final func SupportsLanding(point: Vector4) -> Bool {
+    let start = point;
+    let end = point;
+    start.Z += 0.40;
+    end.Z -= 0.45;
+    let hit: TraceResult;
+    if !GameInstance.GetSpatialQueriesSystem(GetGameInstance()).SyncRaycastByCollisionGroup(start, end, n"PlayerBlocker", hit, true, false) {
+      return false;
+    }
+    let surface = Cast<Vector4>(hit.position);
+    return AbsF(surface.Z - (point.Z - 0.04)) <= 0.10 && hit.normal.Z >= 0.8;
+  }
+
+  public final func StandingAtLanding(player: ref<PlayerPuppet>, point: Vector4) -> Bool {
+    let feet = player.GetWorldPosition();
+    let velocity = player.GetVelocity();
+    return AbsF(feet.Z - point.Z) <= 0.30 && AbsF(velocity.Z) < 0.5;
+  }
+
+  // Read-only status for the fallback UI, including when the Lua facility
+  // controller is absent. It describes the streamed geometry only.
+  public final func CollisionStatus(facilityId: Int32) -> CName {
+    let frame: Transform;
+    if !this.Frame(facilityId, frame) { return n"AAJ-UI-173"; }
+    let point = Transform.TransformPoint(frame, new Vector4(0.0, 0.0, 0.04, 1.0));
+    if !this.SupportsLanding(point) { return n"AAJ-UI-299"; }
+    if this.WallHits(facilityId, n"PlayerBlocker") != 5 || this.WallHits(facilityId, n"NPCBlocker") != 5 {
+      return n"AAJ-UI-300";
+    }
+    return n"AAJ-UI-301";
+  }
+
   private final func WallHit(frame: Transform, x: Float, y: Float, dx: Float, dy: Float, group: CName) -> Bool {
     let center = Transform.TransformPoint(frame, new Vector4(x, y, 1.4, 1.0));
     let start = Transform.TransformPoint(frame, new Vector4(x-dx*0.6, y-dy*0.6, 1.4, 1.0));

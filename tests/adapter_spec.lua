@@ -288,7 +288,16 @@ ImGui={Begin=function()begins=begins+1;return true end,End=function()ends=ends+1
     Text=checkReleaseText,TextWrapped=checkReleaseText,
     Button=function()return false end,CollapsingHeader=function()return allOpen end,
     SliderInt=function(_,value)return value,false end,SliderFloat=function(_,value)return value,false end}
-callbacks.onOverlayOpen();callbacks.onDraw()
+local panel={}
+local checkPanel=assert(observers['AAJSession.CheckPanel'])
+checkPanel(session,panel);eq(panel.available,true)
+local ui=ImGui;ImGui=nil;checkPanel(session,panel);eq(panel.available,false);ImGui=ui
+local shown=false
+ImGui.TextWrapped=function(text)
+    checkReleaseText(text)
+    if text:find(require('modules/localization')('AAJ-UI-298'),1,true) then shown=true end
+end
+callbacks.onOverlayOpen();callbacks.onDraw();assert(shown)
 allOpen=true;callbacks.onDraw()
 assert(begins==2 and ends==2)
 local payments=0

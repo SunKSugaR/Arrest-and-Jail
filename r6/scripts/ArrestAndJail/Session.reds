@@ -1,3 +1,9 @@
+// Queried synchronously whenever the pause list is built. An unloaded CET
+// module has no observer and therefore cannot leave a stale presence flag.
+public class AAJPanelAvailability extends IScriptable {
+  public let available: Bool;
+}
+
 public class AAJSession extends ScriptableService {
   private let ready: Bool;
   private let player: wref<PlayerPuppet>;
@@ -7,6 +13,14 @@ public class AAJSession extends ScriptableService {
 
   public static func Get() -> ref<AAJSession> {
     return GameInstance.GetScriptableServiceContainer().GetService(n"AAJSession") as AAJSession;
+  }
+
+  public func CheckPanel(panel: ref<AAJPanelAvailability>) {}
+
+  public final func HasCETPanel() -> Bool {
+    let panel = new AAJPanelAvailability();
+    this.CheckPanel(panel);
+    return panel.available;
   }
 
   private cb func OnLoad() { this.Listen(); }

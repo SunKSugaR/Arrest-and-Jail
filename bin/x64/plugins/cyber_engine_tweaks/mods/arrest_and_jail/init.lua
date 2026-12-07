@@ -126,6 +126,9 @@ registerForEvent('onInit',function()
     else
         print('[Arrest and Jail] Native localization not loaded; restart the game to load the text archive. Game-language fallback active.')
     end
+    Observe('AAJSession','CheckPanel',function(_,panel)
+        panel.available=core~=nil and ImGui~=nil
+    end)
     print('[Arrest and Jail] v0.10.2 loaded. Handcuff inventory, manual wear and reusable key controls.')
 end)
 
@@ -208,6 +211,9 @@ registerForEvent('onDraw',function()
         safe(function()
             if not expanded then return end
             local state=api:readState()
+            local facility=api.prison and api.prison:getFacility(state)
+            local status=facility and (L(facility==2 and "AAJ-UI-016" or "AAJ-UI-017").." · "..api.prison:statusText()) or L("AAJ-UI-032")
+            ImGui.TextWrapped(L("AAJ-UI-298").." · "..status)
             ImGui.TextWrapped(L(api.message))
             if state.phase==3 then ImGui.Text(L("AAJ-UI-000"))
             elseif state.phase~=0 then ImGui.Text(L("AAJ-UI-001",state.remaining,state.paid))
@@ -225,7 +231,6 @@ registerForEvent('onDraw',function()
                     ImGui.Text(L("AAJ-UI-015")..(api.prison:selectedFacility()==2 and L("AAJ-UI-016") or L("AAJ-UI-017")))
                     if ImGui.Button(L("AAJ-UI-018")) then panelCommand('ordinary') end
                     if ImGui.Button(L("AAJ-UI-019")) then panelCommand('severe') end
-                    ImGui.Text(api.prison:statusText())
                     if ImGui.Button(L("AAJ-UI-020")) then panelCommand('visit') end
                     if ImGui.Button(L("AAJ-UI-267")) then panelCommand('admitFree') end
                 end
