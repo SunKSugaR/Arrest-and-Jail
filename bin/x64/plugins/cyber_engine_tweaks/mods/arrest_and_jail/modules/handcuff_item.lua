@@ -26,9 +26,6 @@ function Item.checkRecords()
 end
 
 function Item.draw(api,execute)
-    ImGui.TextWrapped(L("AAJ-UI-144"))
-    ImGui.TextWrapped(L("AAJ-UI-145")..(Item.wardrobe and '' or L("AAJ-UI-146")))
-    ImGui.TextWrapped(L("AAJ-UI-148"))
     local bridge=api.restrictions:getBridge()
     ImGui.TextWrapped(bridge and bridge:CuffInventory(api:player()) or L("AAJ-UI-149"))
     if not Item.ready then ImGui.TextWrapped(L("AAJ-UI-271")) end
@@ -36,11 +33,16 @@ function Item.draw(api,execute)
         {'unlock',L("AAJ-UI-154")},{'removeCuffs',L("AAJ-UI-272")}}) do
         if ImGui.Button(entry[2]) then execute(entry[1]) end
     end
-    ImGui.TextWrapped(L("AAJ-UI-156"))
     if bridge then
         ImGui.TextWrapped(L(bridge:WearingBlindfold(api:player()) and "AAJ-UI-288" or "AAJ-UI-289"))
     end
     if ImGui.Button(L("AAJ-UI-286")) then execute('wearMask') end
     if ImGui.Button(L("AAJ-UI-287")) then execute('removeMask') end
+    if ImGui.CollapsingHeader(L("AAJ-UI-307")) then
+        ImGui.TextWrapped(L("AAJ-UI-144"))
+        ImGui.TextWrapped(L("AAJ-UI-145")..(Item.wardrobe and '' or L("AAJ-UI-146")))
+        ImGui.TextWrapped(L("AAJ-UI-148"))
+        ImGui.TextWrapped(L("AAJ-UI-156"))
+    end
 end
 return Item

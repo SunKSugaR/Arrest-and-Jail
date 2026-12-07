@@ -9,6 +9,7 @@ local Trace = require('modules/arrest_trace')
 local Custody = require('modules/custody')
 local Restrictions = require('modules/restrictions')
 local HandcuffItem = require('modules/handcuff_item')
+local Panel = require('modules/panel')
 local config = require('config')
 local api, core, sleep, settings
 local session, lastSession = nil, 0
@@ -207,43 +208,6 @@ registerForEvent('onDraw',function()
         if syncSession()==0 then return end
         local player=Game.GetPlayer()
         if not player or not player:IsAttached() then return end
-        local expanded=ImGui.Begin('Arrest and Jail | 0.10.2')
-        safe(function()
-            if not expanded then return end
-            local state=api:readState()
-            local facility=api.prison and api.prison:getFacility(state)
-            local status=facility and (L(facility==2 and "AAJ-UI-016" or "AAJ-UI-017").." · "..api.prison:statusText()) or L("AAJ-UI-032")
-            ImGui.TextWrapped(L("AAJ-UI-298").." · "..status)
-            ImGui.TextWrapped(L(api.message))
-            if state.phase==3 then ImGui.Text(L("AAJ-UI-000"))
-            elseif state.phase~=0 then ImGui.Text(L("AAJ-UI-001",state.remaining,state.paid))
-            elseif (state.escapeCase or 0)>0 then ImGui.TextWrapped(state.escapeCase>=3 and L("AAJ-UI-280") or L("AAJ-UI-278")) end
-            ImGui.Text(L("AAJ-UI-002",api:debt()))
-            if ImGui.Button(L("AAJ-UI-023")) then panelCommand('surrender') end
-            if ImGui.Button(L("AAJ-UI-022")) then panelCommand('pay') end
-            if ImGui.Button(L("AAJ-UI-003")) then panelCommand('emergency') end
-            if fault then ImGui.TextWrapped(L("AAJ-UI-265")) end
-            if ImGui.CollapsingHeader(L("AAJ-UI-004")) then settings:draw() end
-            if ImGui.CollapsingHeader(L("AAJ-UI-005")) then HandcuffItem.draw(api,panelCommand) end
-            if ImGui.CollapsingHeader(L("AAJ-UI-006")) then
-                ImGui.TextWrapped(L("AAJ-UI-266"))
-                if api.prison then
-                    ImGui.Text(L("AAJ-UI-015")..(api.prison:selectedFacility()==2 and L("AAJ-UI-016") or L("AAJ-UI-017")))
-                    if ImGui.Button(L("AAJ-UI-018")) then panelCommand('ordinary') end
-                    if ImGui.Button(L("AAJ-UI-019")) then panelCommand('severe') end
-                    if ImGui.Button(L("AAJ-UI-020")) then panelCommand('visit') end
-                    if ImGui.Button(L("AAJ-UI-267")) then panelCommand('admitFree') end
-                end
-            end
-            if ImGui.CollapsingHeader(L("AAJ-UI-268")) then
-                if ImGui.Button(L("AAJ-UI-012")) then panelCommand('property') end
-                if state.phase~=0 and state.prisonMode~=1 then
-                    if ImGui.Button(L("AAJ-UI-024")) then panelCommand('legacyRelease') end
-                end
-                if ImGui.Button(L("AAJ-UI-269")) then panelCommand('export') end
-                if ImGui.Button(L("AAJ-UI-026")) then panelCommand('reset') end
-            end
-        end)
-        ImGui.End()
+        Panel.draw(api,settings,panelCommand,fault)
     end)
 end)

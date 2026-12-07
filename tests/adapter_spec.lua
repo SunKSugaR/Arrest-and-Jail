@@ -276,30 +276,50 @@ Core.surrender,Core.startRelease=oldSurrender,oldRelease
 print('Session handoff: transient transfer state, overlay capture, stale generation, and controller routing passed')
 assert(package.loaded['modules/hud']==nil, 'Retired HUD must not be loaded')
 print('UI regression: normal gameplay never loads the retired HUD or calls ImGui')
--- Render the compact panel with every group closed and open. Fail on caught UI errors.
-local allOpen, begins, ends = false, 0, 0
+-- Drive one page per frame, including collapsed windows and short screens.
+local begins,ends,children,tabs,colors=0,0,0,0,0
+local selected='AAJ-UI-303'
+local expanded,screenW,screenH=true,1920,1080
+local width,height,maxWidth,maxHeight
+local shown=false
+local function noop()end
 local function checkReleaseText(message)
     assert(not tostring(message):find('slotItem=',1,true),tostring(message))
     assert(not tostring(message):find('configuredCombat=',1,true),tostring(message))
     assert(message~=require('modules/localization')("AAJ-UI-265"),tostring(message))
+    if message==require('modules/localization')('AAJ-UI-298') then shown=true end
 end
-ImGui={Begin=function()begins=begins+1;return true end,End=function()ends=ends+1 end,
-    Checkbox=function(_,value)return value,false end,
-    Text=checkReleaseText,TextWrapped=checkReleaseText,
-    Button=function()return false end,CollapsingHeader=function()return allOpen end,
+GetDisplayResolution=function()return screenW,screenH end
+ImGuiCond={FirstUseEver=4}
+ImGuiCol=setmetatable({},{__index=function(_,name)return name end})
+ImGui={Begin=function(title)assert(title:find('###AAJControlPanel',1,true));begins=begins+1;return expanded end,
+    End=function()ends=ends+1 end,
+    SetNextWindowSize=function(w,h,cond)eq(cond,4);width,height=w,h end,
+    SetNextWindowSizeConstraints=function(w,h,mw,mh)assert(w<=mw and h<=mh);maxWidth,maxHeight=mw,mh end,
+    PushStyleColor=function(k)assert(k);colors=colors+1 end,PopStyleColor=function(n)colors=colors-n;assert(colors>=0)end,
+    GetContentRegionAvail=function()return width-20,220 end,
+    CalcTextSize=function(label)return #label*8,16 end,SameLine=noop,Spacing=noop,Separator=noop,
+    BeginTabBar=function()tabs=tabs+1;return true end,EndTabBar=function()tabs=tabs-1 end,
+    BeginTabItem=function(label)return label:find('###'..selected,1,true)~=nil end,EndTabItem=noop,
+    BeginChild=function()children=children+1;return true end,EndChild=function()children=children-1 end,
+    Checkbox=function(_,value)return value,false end,Text=checkReleaseText,TextWrapped=checkReleaseText,
+    Button=function()return false end,CollapsingHeader=function()return true end,
     SliderInt=function(_,value)return value,false end,SliderFloat=function(_,value)return value,false end}
 local panel={}
 local checkPanel=assert(observers['AAJSession.CheckPanel'])
 checkPanel(session,panel);eq(panel.available,true)
 local ui=ImGui;ImGui=nil;checkPanel(session,panel);eq(panel.available,false);ImGui=ui
-local shown=false
-ImGui.TextWrapped=function(text)
-    checkReleaseText(text)
-    if text:find(require('modules/localization')('AAJ-UI-298'),1,true) then shown=true end
+callbacks.onOverlayOpen()
+for _,page in ipairs({'AAJ-UI-303','AAJ-UI-255','AAJ-UI-304','AAJ-UI-004','AAJ-UI-306'}) do
+    selected=page;callbacks.onDraw()
+    eq(children,0);eq(colors,0);eq(tabs,0)
 end
-callbacks.onOverlayOpen();callbacks.onDraw();assert(shown)
-allOpen=true;callbacks.onDraw()
-assert(begins==2 and ends==2)
+assert(shown and begins==5 and ends==5);eq(width,540);eq(height,320)
+selected='AAJ-UI-303'
+screenW,screenH=480,360;expanded=false;callbacks.onDraw()
+assert(height<=screenH*.8 and width<=screenW*.94 and maxWidth<=screenW and maxHeight<=screenH*.8)
+eq(ends,6);eq(colors,0)
+expanded=true
 local payments=0
 function session:Execute(command,origin,fromOverlay)
     eq(command,'pay');eq(origin,sessionID);eq(fromOverlay,true)
@@ -310,11 +330,11 @@ end
 ImGui.Button=function(label)return label==require('modules/localization')('AAJ-UI-022') end
 callbacks.onDraw();eq(payments,1)
 ImGui.Button=function()return false end
-AAJ_TEST_LANGUAGE='en-us';callbacks.onDraw();assert(begins==4 and ends==4)
+AAJ_TEST_LANGUAGE='en-us';callbacks.onDraw();assert(begins==8 and ends==8 and colors==0)
 AAJ_TEST_LANGUAGE='zh-cn'
-callbacks.onOverlayClose();callbacks.onDraw();assert(begins==4)
+callbacks.onOverlayClose();callbacks.onDraw();assert(begins==8)
 ImGui=nil
-print('CET panel: closed/open groups render and Begin/End stay balanced')
+print('CET panel: five pages, saved-size policy, small displays, collapsed window and balanced ImGui scopes')
 
 -- Reproduce the previous gate exception: log once, pause gameplay, keep tracing,
 -- then allow a normal session reset to retry. Stub tracing to avoid disk writes.

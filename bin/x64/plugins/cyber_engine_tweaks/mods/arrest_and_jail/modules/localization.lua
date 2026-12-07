@@ -6,7 +6,7 @@ local catalog = {
     ["AAJ-UI-001"]={"Sentence remaining: %d seconds | Fine paid: %d","剩余刑期：%d 秒 | 已缴罚款：%d"},
     ["AAJ-UI-002"]={"Outstanding fine: %d","欠款：%d"},
     ["AAJ-UI-003"]={"Emergency release / Abort sleep / Return from visit","紧急释放 / 中止睡眠 / 返回参观前"},
-    ["AAJ-UI-004"]={"Gameplay settings","玩法配置"},
+    ["AAJ-UI-004"]={"Settings","设置"},
     ["AAJ-UI-005"]={"Custody restraints","收押约束"},
     ["AAJ-UI-006"]={"Cell and maintenance","牢房与维护"},
     ["AAJ-UI-012"]={"Retry property return","重试归还暂管财物"},
@@ -93,7 +93,7 @@ local catalog = {
     ["AAJ-UI-097"]={"Exported custody-debug.txt for diagnostics, not as an item-recovery source.","已导出 custody-debug.txt（诊断，不作为物品恢复来源）。"},
     ["AAJ-UI-098"]={"Could not export property diagnostics. Check logs; the custody ledger is retained.","财物诊断导出失败，请检查桥接和日志；暂管流程未清空。"},
     ["AAJ-UI-099"]={"Exported police-audit.json: %d heat pools, %d registered units, heat %d.","已导出 police-audit.json：%d 个热度池，%d 个附近单位，%d 项读取错误。"},
-    ["AAJ-UI-100"]={"Visit the fixed prison from Cell and maintenance. Bind Surrender in Mod Settings > AAJ > Key bindings. Beds and doors use normal game interactions.","可从牢房与维护参观固定监狱，在模组设置 → AAJ → 按键绑定设置投降键；床和门使用游戏原版交互。"},
+    ["AAJ-UI-100"]={"Visit the annex from Facilities. Assign a surrender key in Mod Settings → AAJ → Key bindings.","可从「收押设施」参观牢房。投降键可在模组设置 → AAJ → 按键绑定中设置。"},
     ["AAJ-UI-101"]={"Loading in progress. Actions paused.","载入中暂停处理。"},
     ["AAJ-UI-102"]={"Load a save first.","请先载入存档。"},
     ["AAJ-UI-103"]={"Cannot act while dead.","死亡状态不能执行。"},
@@ -284,6 +284,10 @@ local catalog = {
     ["AAJ-UI-300"]={"Waiting for wall collision","等待牢房墙体碰撞加载"},
     ["AAJ-UI-301"]={"Floor and walls loaded","地板与墙体已加载"},
     ["AAJ-UI-302"]={"The landing did not hold. Admission cancelled.","落点失去支撑，已取消收押并返回原位。"},
+    ["AAJ-UI-303"]={"Overview","总览"},
+    ["AAJ-UI-304"]={"Restraints","约束"},
+    ["AAJ-UI-306"]={"Recovery","恢复"},
+    ["AAJ-UI-307"]={"Using restraints","约束用具说明"},
 }
 -- Remember recent rendered messages so the CET panel can refresh its last notice
 -- after a language change, including formatted values. History is bounded.

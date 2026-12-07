@@ -21,8 +21,8 @@
   },
   {
     "key": "AAJ-UI-004",
-    "en-us": "Gameplay settings",
-    "zh-cn": "玩法配置"
+    "en-us": "Settings",
+    "zh-cn": "设置"
   },
   {
     "key": "AAJ-UI-005",
@@ -456,8 +456,8 @@
   },
   {
     "key": "AAJ-UI-100",
-    "en-us": "Visit the fixed prison from Cell and maintenance. Bind Surrender in Mod Settings > AAJ > Key bindings. Beds and doors use normal game interactions.",
-    "zh-cn": "可从牢房与维护参观固定监狱，在模组设置 → AAJ → 按键绑定设置投降键；床和门使用游戏原版交互。"
+    "en-us": "Visit the annex from Facilities. Assign a surrender key in Mod Settings → AAJ → Key bindings.",
+    "zh-cn": "可从「收押设施」参观牢房。投降键可在模组设置 → AAJ → 按键绑定中设置。"
   },
   {
     "key": "AAJ-UI-101",
@@ -1408,5 +1408,25 @@
     "key": "AAJ-UI-302",
     "en-us": "The landing did not hold. Admission cancelled.",
     "zh-cn": "落点失去支撑，已取消收押并返回原位。"
+  },
+  {
+    "key": "AAJ-UI-303",
+    "en-us": "Overview",
+    "zh-cn": "总览"
+  },
+  {
+    "key": "AAJ-UI-304",
+    "en-us": "Restraints",
+    "zh-cn": "约束"
+  },
+  {
+    "key": "AAJ-UI-306",
+    "en-us": "Recovery",
+    "zh-cn": "恢复"
+  },
+  {
+    "key": "AAJ-UI-307",
+    "en-us": "Using restraints",
+    "zh-cn": "约束用具说明"
   }
 ]
