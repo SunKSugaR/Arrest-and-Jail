@@ -20,44 +20,38 @@ local colors={
     {'SliderGrab',     .380,.770,.760,1},
 }
 
-local function action(execute,command,key,width)
+local function action(execute,command,key)
+    local width=ImGui.GetContentRegionAvail()
     local label=L(key)
     if ImGui.CalcTextSize(label)+18>width then label=label:gsub(' / ',' /\n') end
     if ImGui.Button(label,width,0) then execute(command) end
-end
-
-local function pair(execute,left,leftKey,right,rightKey)
-    local width=ImGui.GetContentRegionAvail()
-    local half=math.floor((width-8)/2)
-    local leftWidth=ImGui.CalcTextSize(L(leftKey))
-    local rightWidth=ImGui.CalcTextSize(L(rightKey))
-    local together=half>=math.max(leftWidth,rightWidth)+18
-    action(execute,left,leftKey,together and half or width)
-    if together then ImGui.SameLine(0,8) end
-    action(execute,right,rightKey,together and half or width)
 end
 
 local function overview(api,state,execute)
     if state.phase==3 then ImGui.TextWrapped(L("AAJ-UI-000"))
     elseif state.phase~=0 then ImGui.TextWrapped(L("AAJ-UI-001",state.remaining,state.paid))
     elseif (state.escapeCase or 0)>0 then ImGui.TextWrapped(L(state.escapeCase>=3 and "AAJ-UI-280" or "AAJ-UI-278")) end
-    pair(execute,'surrender',"AAJ-UI-023",'pay',"AAJ-UI-022")
-    action(execute,'emergency',"AAJ-UI-003",ImGui.GetContentRegionAvail())
+    action(execute,'surrender',"AAJ-UI-023")
+    action(execute,'pay',"AAJ-UI-022")
+    action(execute,'emergency',"AAJ-UI-003")
 end
 
 local function facilities(api,state,execute)
     if api.prison then
         ImGui.TextWrapped(L("AAJ-UI-015")..L(api.prison:selectedFacility()==2 and "AAJ-UI-016" or "AAJ-UI-017"))
-        pair(execute,'ordinary',"AAJ-UI-018",'severe',"AAJ-UI-019")
-        pair(execute,'visit',"AAJ-UI-020",'admitFree',"AAJ-UI-267")
+        action(execute,'ordinary',"AAJ-UI-018")
+        action(execute,'severe',"AAJ-UI-019")
+        action(execute,'visit',"AAJ-UI-020")
+        action(execute,'admitFree',"AAJ-UI-267")
     end
     ImGui.TextWrapped(L("AAJ-UI-266"))
 end
 
 local function recovery(api,state,execute)
-    action(execute,'property',"AAJ-UI-012",ImGui.GetContentRegionAvail())
-    if state.phase~=0 and state.prisonMode~=1 then action(execute,'legacyRelease',"AAJ-UI-024",ImGui.GetContentRegionAvail()) end
-    pair(execute,'export',"AAJ-UI-269",'reset',"AAJ-UI-026")
+    action(execute,'property',"AAJ-UI-012")
+    if state.phase~=0 and state.prisonMode~=1 then action(execute,'legacyRelease',"AAJ-UI-024") end
+    action(execute,'export',"AAJ-UI-269")
+    action(execute,'reset',"AAJ-UI-026")
 end
 
 local pages={

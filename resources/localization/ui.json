@@ -456,8 +456,8 @@
   },
   {
     "key": "AAJ-UI-100",
-    "en-us": "Visit the annex from Facilities. Assign a surrender key in Mod Settings → AAJ → Key bindings.",
-    "zh-cn": "可从「收押设施」参观牢房。投降键可在模组设置 → AAJ → 按键绑定中设置。"
+    "en-us": "Visit the annex from Facilities. Assign a surrender key in Mod Settings > AAJ > Key bindings.",
+    "zh-cn": "可从「收押设施」参观牢房。投降键可在模组设置 > AAJ > 按键绑定中设置。"
   },
   {
     "key": "AAJ-UI-101",
@@ -997,7 +997,7 @@
   {
     "key": "AAJ-UI-218",
     "en-us": "Bind keys in Mod Settings > Arrest and Jail > Key bindings, then apply. Beds and doors use normal interactions.",
-    "zh-cn": "按键：游戏菜单 → 模组设置 → AAJ 逮捕与服刑 → 按键绑定，修改后应用。初次升级需重新设置；床和门沿用原版交互。"
+    "zh-cn": "按键：游戏菜单 > 模组设置 > AAJ 逮捕与服刑 > 按键绑定，修改后应用。初次升级需重新设置；床和门沿用原版交互。"
   },
   {
     "key": "AAJ-UI-219",
@@ -1007,12 +1007,12 @@
   {
     "key": "AAJ-UI-220",
     "en-us": "Gameplay options: Mod Settings > Arrest and Jail. Apply changes to save.",
-    "zh-cn": "玩法参数：游戏菜单 → 模组设置 → AAJ 逮捕与服刑（修改后应用）。"
+    "zh-cn": "玩法参数：游戏菜单 > 模组设置 > AAJ 逮捕与服刑（修改后应用）。"
   },
   {
     "key": "AAJ-UI-221",
     "en-us": "Gameplay options: Mods > Arrest and Jail (Native Settings UI).",
-    "zh-cn": "玩法参数：游戏菜单 → 模组 → Arrest and Jail（Native Settings）。"
+    "zh-cn": "玩法参数：游戏菜单 > 模组 > Arrest and Jail（Native Settings）。"
   },
   {
     "key": "AAJ-UI-222",

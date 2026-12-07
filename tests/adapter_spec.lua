@@ -281,6 +281,7 @@ local begins,ends,children,tabs,colors=0,0,0,0,0
 local selected='AAJ-UI-303'
 local expanded,screenW,screenH=true,1920,1080
 local width,height,maxWidth,maxHeight
+local buttonWidths={}
 local shown=false
 local function noop()end
 local function checkReleaseText(message)
@@ -303,15 +304,17 @@ ImGui={Begin=function(title)assert(title:find('###AAJControlPanel',1,true));begi
     BeginTabItem=function(label)return label:find('###'..selected,1,true)~=nil end,EndTabItem=noop,
     BeginChild=function()children=children+1;return true end,EndChild=function()children=children-1 end,
     Checkbox=function(_,value)return value,false end,Text=checkReleaseText,TextWrapped=checkReleaseText,
-    Button=function()return false end,CollapsingHeader=function()return true end,
+    Button=function(_,w)buttonWidths[#buttonWidths+1]=w or false;return false end,CollapsingHeader=function()return true end,
     SliderInt=function(_,value)return value,false end,SliderFloat=function(_,value)return value,false end}
 local panel={}
 local checkPanel=assert(observers['AAJSession.CheckPanel'])
 checkPanel(session,panel);eq(panel.available,true)
 local ui=ImGui;ImGui=nil;checkPanel(session,panel);eq(panel.available,false);ImGui=ui
 callbacks.onOverlayOpen()
-for _,page in ipairs({'AAJ-UI-303','AAJ-UI-255','AAJ-UI-304','AAJ-UI-004','AAJ-UI-306'}) do
-    selected=page;callbacks.onDraw()
+for _,page in ipairs({{'AAJ-UI-303',3},{'AAJ-UI-255',4},{'AAJ-UI-304',7},{'AAJ-UI-004',0},{'AAJ-UI-306',3}}) do
+    selected=page[1];buttonWidths={};callbacks.onDraw()
+    eq(#buttonWidths,page[2])
+    for _,w in ipairs(buttonWidths) do eq(w,width-20) end
     eq(children,0);eq(colors,0);eq(tabs,0)
 end
 assert(shown and begins==5 and ends==5);eq(width,540);eq(height,320)
