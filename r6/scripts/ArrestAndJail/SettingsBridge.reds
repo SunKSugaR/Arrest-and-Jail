@@ -113,7 +113,6 @@ public func AAJRegisterSettings(config: ref<AAJGameplaySettings>) -> Bool {
 public class AAJSettingsBridge extends ScriptableService {
   private let config: ref<AAJGameplaySettings>;
   private let available: Bool;
-  private let keys: ref<CallbackSystemHandler>;
 
   private cb func OnLoad() -> Void {
     this.EnsureSettings();
@@ -124,28 +123,20 @@ public class AAJSettingsBridge extends ScriptableService {
       this.config = new AAJGameplaySettings();
       this.available = AAJRegisterSettings(this.config);
     }
-    if !IsDefined(this.keys) {
-      this.keys = GameInstance.GetCallbackSystem().RegisterCallback(n"Input/Key", this, n"OnKey");
-    }
   }
 
-  private cb func OnKey(event: ref<KeyInputEvent>) -> Void {
+  public final func CommandForKey(key: EInputKey) -> Int32 {
     // Read the live settings on every press: Apply takes effect without reloading.
     // No raw F/Choice1 listener: native bed and door devices own interaction.
-    if !IsDefined(this.config) || NotEquals(event.GetAction(), EInputAction.IACT_Press) { return; }
-    let key = event.GetKey();
-    if Equals(key, EInputKey.IK_None) { return; }
+    this.EnsureSettings();
+    if Equals(key, EInputKey.IK_None) { return 0; }
     let matches = 0;
     let command = 0;
     if Equals(key, this.config.surrenderKey) { matches += 1; command = 1; }
     if Equals(key, this.config.payKey) { matches += 1; command = 2; }
     if Equals(key, this.config.emergencyKey) { matches += 1; command = 3; }
-    if matches == 1 { this.OnBinding(command); }
+    return matches == 1 ? command : 0;
   }
-
-  // CET observes this synchronous notification and applies session/menu gates.
-  // Never queue input across a menu close, load, or player attachment.
-  public func OnBinding(command: Int32) -> Void {}
 
   public final func IsAvailable() -> Bool {
     this.EnsureSettings();

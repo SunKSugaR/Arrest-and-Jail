@@ -188,6 +188,8 @@ a:teleport({x=-10,y=20,z=5,yaw=-95})
 print('Adapter: gameplay gates and officer line-of-sight/distance contracts passed')
 
 local callbacks, hotkeys, observers={},{},{}
+local sessionID=0
+local session={CurrentSession=function()return sessionID end}
 -- Fixed facilities are configured immediately. Before world restoration the
 -- real adapter must safely wait, rather than relying on an unplaced cell.
 Game.GetDynamicEntitySystem=function()return{IsReady=function()return false end}end
@@ -196,6 +198,7 @@ Game.GetScriptableSystemsContainer=function()return{Get=function(_,name)
 end}end
 Game.GetScriptableServiceContainer=function() return {GetService=function(_,name)
     assert(name~='AAJHudService','Retired custom HUD must not be accessed')
+    if name=='AAJSession' then return session end
     if name=='AAJArrestBridge' then return arrestBridge end
     return nil
 end} end
@@ -208,14 +211,14 @@ local n=0; for _ in pairs(hotkeys) do n=n+1 end; eq(n,0)
 callbacks.onInit()
 -- No ImGui access at all during normal gameplay.
 callbacks.onDraw()
-assert(observers['PlayerPuppet.OnGameAttached'] and observers['PlayerPuppet.OnTakeControl'])
-observers['LoadingScreenProgressBarController.SetProgress']({},.5)
+assert(not observers['PlayerPuppet.OnGameAttached'] and not observers['LoadingScreenProgressBarController.SetProgress'])
 callbacks.onUpdate(60)
-observers['LoadingScreenProgressBarController.SetProgress']({},1)
+sessionID=1
 callbacks.onUpdate(.25)
 print('CET entry: initialization, lifecycle, loading and no legacy hotkey registrations passed')
 -- Exercise the actual observed binding entry, including menu capture and sleep recovery.
-local binding=assert(observers['AAJSettingsBridge.OnBinding'])
+local dispatch=assert(observers['AAJSession.OnCommand'])
+local function binding(_,command) dispatch(session,command,sessionID) end
 local Core=require('modules/core')
 local Sleep=require('modules/native_sleep')
 local oldSurrender,oldPay,oldRelease,oldAbort=Core.surrender,Core.payDebt,Core.startRelease,Sleep.abort
@@ -235,8 +238,13 @@ end
 flags.attached=false;pressAll();flags.attached=true
 flags.sceneTier=4;pressAll();flags.sceneTier=1
 callbacks.onOverlayOpen();pressAll();callbacks.onOverlayClose()
-observers['LoadingScreenProgressBarController.SetProgress']({},.5);pressAll()
-observers['LoadingScreenProgressBarController.SetProgress']({},1)
+local oldReset, resets=Core.reset,0
+Core.reset=function(self) resets=resets+1; oldReset(self) end
+sessionID=0;callbacks.onUpdate(0);pressAll();callbacks.onUpdate(0);eq(resets,1)
+sessionID=2;dispatch(session,1,1);callbacks.onUpdate(0);eq(resets,1)
+-- A whole save switch between frames still invalidates the former controller.
+sessionID=3;dispatch(session,2,2);callbacks.onUpdate(0);eq(resets,2)
+Core.reset=oldReset
 eq(actions.surrender,1);eq(actions.pay,1);eq(actions.release,1);eq(actions.abort,0)
 -- Our own Tier4 sleep permits only emergency abort, and still blocks menus.
 facts.aaj_lab_sleep_busy=1;flags.sceneTier=4
@@ -290,7 +298,7 @@ Adapter.canAct=function()gateCalls=gateCalls+1;error('injected gate failure')end
 callbacks.onUpdate(0);callbacks.onUpdate(0);callbacks.onUpdate(0)
 assert(gateCalls==1 and errors==1 and faults==1 and samples==3)
 Adapter.canAct=savedGate
-observers['PlayerPuppet.OnGameAttached']()
+sessionID=sessionID+1
 callbacks.onUpdate(0)
 assert(samples==4 and faults==1)
 Trace.sample,Trace.recordFault,print=savedSample,savedFault,savedPrint

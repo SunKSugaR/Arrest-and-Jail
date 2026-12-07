@@ -11,6 +11,7 @@ local Restrictions = require('modules/restrictions')
 local HandcuffItem = require('modules/handcuff_item')
 local config = require('config')
 local api, core, sleep, settings
+local session, lastSession = nil, 0
 local overlay, accumulator, fault = false, 0, nil
 local settingsWait = 0
 local stage='initializing'
@@ -48,12 +49,23 @@ local function emergency()
     else core:startRelease(true) end
 end
 
+local function syncSession()
+    session=session or Game.GetScriptableServiceContainer():GetService(CName.new('AAJSession'))
+    local current=session and session:CurrentSession() or 0
+    api.loading=current==0
+    if current~=lastSession then
+        if lastSession~=0 or fault then reset() end
+        lastSession=current
+    end
+    return current
+end
+
 registerForEvent('onInit',function()
     Restrictions.checkRecords()
     local itemsReady,itemError=HandcuffItem.checkRecords()
     if not itemsReady then print('[Arrest and Jail] Item records: '..tostring(itemError)) end
     settings=Settings.new(config)
-    api=Adapter.new(); api.nativePrison=true; api.config=config
+    api=Adapter.new(); api.nativePrison=true; api.config=config; api.loading=true
     api.restrictions=Restrictions.new(api,config)
     api.custody=Custody.new(api)
     api.police=Police.new(api,config)
@@ -61,10 +73,11 @@ registerForEvent('onInit',function()
     api.trace=Trace.new(api,core,config)
     sleep=Sleep.new(api,core); api.nativeSleep=sleep
     safe(function() api.prison=Prison.new(api) end)
-    Observe('AAJSettingsBridge','OnBinding',function(_,command)
+    Observe('AAJSession','OnCommand',function(_,command,origin)
         if command~=1 and command~=2 and command~=3 then return end
-        if overlay or api.loading or (fault and command~=3) then return end
+        if overlay then return end
         safe(function()
+            if origin==0 or syncSession()~=origin or (fault and command~=3) then return end
             stage='key_binding'
             -- Only our own sleep may bypass the scene-tier gate for abort.
             if not api:canAct(command==3) then return end
@@ -76,15 +89,6 @@ registerForEvent('onInit',function()
     end)
     -- Registration at initialization makes the title-screen settings page available.
     settings:registerNative()
-    Observe('PlayerPuppet','OnGameAttached',reset)
-    Observe('PlayerPuppet','OnTakeControl',reset)
-    Observe('PlayerPuppet','OnDetach',reset)
-    Observe('LoadingScreenProgressBarController','SetProgress',function(_,progress)
-        if type(progress)~='number' then progress=_ end
-        api.loading=progress<1
-        if api.loading then reset() end
-    end)
-    Observe('QuestTrackerGameController','OnInitialize',function() api.loading=false end)
     local localized,nativeTitle=pcall(function() return Game.GetLocalizedTextByKey(CName.new('AAJ-UI-253')) end)
     if localized and nativeTitle and nativeTitle~='' and nativeTitle~='AAJ-UI-253' then
         print('[Arrest and Jail] Native localization: '..nativeTitle)
@@ -104,6 +108,7 @@ end)
 
 registerForEvent('onUpdate',function(dt)
     if not core then return end
+    safe(syncSession)
     -- A latched fault pauses gameplay until reset, but never suppresses diagnostics.
     if fault then api.trace:sample(dt,stage,fault);return end
     -- Menu registration is independent of player attachment and gameplay gates.
@@ -115,11 +120,11 @@ registerForEvent('onUpdate',function(dt)
         stage='settings_sync'
         settings:sync()
         stage='player_session'
-        if not Game.GetPlayer() then reset();return end
+        if api.loading then return end
         stage='prison_restrictions'
         api.restrictions:update(dt)
         stage='sleep_migration'
-        if api.loading or not sleep:migrate() then api.police:reset();return end
+        if not sleep:migrate() then api.police:reset();return end
         stage='sleep_update'
         sleep:update(dt) -- observes our Tier4 even while ordinary gameplay is gated
         stage='gameplay_gate'
@@ -161,6 +166,7 @@ end)
 registerForEvent('onDraw',function()
     if not overlay or not api or not core then return end
     safe(function()
+        if syncSession()==0 then return end
         local player=Game.GetPlayer()
         if not player or not player:IsAttached() then return end
         local expanded=ImGui.Begin('Arrest and Jail | 0.10.2')
@@ -201,7 +207,7 @@ registerForEvent('onDraw',function()
                 end
                 if ImGui.Button(L("AAJ-UI-026")) then
                     if sleep:active() then api:notify(L("AAJ-UI-027"))
-                    else api.loading=false;reset();if not api.prison then api.prison=Prison.new(api) end end
+                    else reset();if not api.prison then api.prison=Prison.new(api) end end
                 end
             end
         end)
