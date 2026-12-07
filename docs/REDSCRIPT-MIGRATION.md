@@ -2,6 +2,27 @@
 
 Use the Nexus 0.10.2 release as the compatibility baseline. Move gameplay into redscript and keep Codeware, TweakXL, ArchiveXL and RED4ext as dependencies. Players can keep CET installed for other mods. Make each phase independently testable and choose the release version and date at packaging time.
 
+## Handoff for the next session (2026-12-07)
+
+Resume on `codex/pure-redscript-refactor`. The latest installed gameplay build is `dcbd7dc`, packaged locally as 0.10.2. Phase 3 is in progress. A complete arrest-to-release playthrough still needs the Lua controller.
+
+| Area | Current ownership |
+|---|---|
+| Records and equipment (phase 1) | TweakXL and redscript register the restraints, vendor stock and prison effects. CET checks record readiness at startup. Custody now protects braindance access items and outfit previews. |
+| Session, input and menus (phase 2) | Redscript tracks the attached player and dispatches commands from key bindings, the CET panel and the native pause menu. Keep the CET settings/debug panel as the preferred interface when present. The native menu provides the fallback. Both display cell status. |
+| Money and sentences (phase 3) | Redscript settles manual debt payments and booking fines. Lua stages the sentence facts and drives transfer, confinement, sleep settlement, escape, checkout and property-return retries. Fixed-world booking requires two consecutive successful landing checks and rolls back a fall before charging. |
+| CET independence (phase 4) | Personal JSON configuration, support export and gameplay updates still run in Lua. The eventual CET-free acceptance test must cover the full sentence lifecycle, settings and recovery controls. The optional overlay can continue to call the shared native commands. |
+
+**Verification to carry forward.** The player reported successful in-game retests of the custody/restriction fixes and session/key dispatch. On the affected legacy save, selecting **Remove blindfold** once after loading cleared the stale preview and third-person appearance. The latest build passed the automated suite, offline script compilation and deployment verification for 48 files. The rare free-admission fall has an automated rollback case. An in-game retest of that case, the latest panel layout and an end-to-end run without CET remain open.
+
+### Start phase 3 with the saved sentence
+
+1. Move the sentence snapshot read/write contract in `modules/game.lua` into redscript. Start with `readState`, `writeStateFields`, the position helpers and their callers in `saveArrest`, `restoreArrest` and `commitBooking`. Use `tests/adapter_spec.lua` for the existing round-trip, save-switch and invalid-snapshot cases.
+2. Preserve the `arrest_jail_v1_` fact names, position validity bits and signed thousandths for coordinates and yaw. Preserve the phase values (0 idle, 3 accepted, 1 serving, 2 releasing). Stage the fields before publishing a new phase. For booking, `AAJDebtPayment.CommitBooking` already owns the debit, debt update and final transition to phase 1.
+3. Route the existing Lua controller through the native snapshot implementation and retire the replaced writes in the same change. Exercise a staged transfer and an interrupted checkout on save copies. Reload each twice and check the return position, balance, debt, time and original items for duplicate settlement. Free admission covers the transfer path without spending the player's money.
+
+After snapshot compatibility is established, move facility arrival and door checks, then the sentence transitions that consume them. The ownership table below lists the remaining design decisions for facilities, sleep and personal settings.
+
 ## Migration phases
 
 ### 0. Establish the baseline
@@ -16,7 +37,7 @@ Move record registration from `handcuff_item.lua` and `restrictions.lua` using t
 
 On an existing save, equip and unlock the original cuffs. Check that general stores and junk shops stock keys after restocking and retain their existing inventory. Test equipping cuffs with and without EquipmentEx and verify that restrictions applied by other mods still work.
 
-**Development branch progress.** `RestrictionRecords.reds` registers the five existing transient prison effects. TweakXL imports the cuffs, key, blindfold, icons, prices, vendor items and private attachment slot from `r6/tweaks/ArrestAndJail/items.yaml`. `HandcuffSlots.reds` adds the private slot to player templates. `ItemRecords.reds` links the optional wrist and eye slots and appends missing AAJ stock entries to market and junk vendors. CET reads back item readiness at startup and still handles arrests and player actions.
+**Development branch progress.** `RestrictionRecords.reds` registers the five existing transient prison effects. TweakXL imports the cuffs, key, blindfold, icons, prices, vendor items and private attachment slot from `r6/tweaks/ArrestAndJail/items.yaml`. `HandcuffSlots.reds` adds the private slot to player templates. `ItemRecords.reds` links the optional wrist and eye slots and appends missing AAJ stock entries to market and junk vendors.
 
 **Item handoff acceptance.** Start a fresh process with an existing save. Check cuff and key names, icons and prices, equip the original cuffs, unlock with a key and try the blindfold. Restock a general store and a junk shop and check for one listing of each item alongside existing merchandise. With EquipmentEx, check wrist and eye placement. Without it, verify the private cuff slot, native visor placement and empty key placement. The offline database check covers vanilla flat names, types, record references and the shipped item contract. Vendor restocking and wardrobe behavior require a game session.
 
@@ -46,7 +67,7 @@ Complete a one- or two-star ordinary sentence, then test three- or four-star con
 
 **Booking fines.** After the existing custody, arrival and door-lock checks, Lua stages the sentence fields while phase 3 still marks the accepted arrest. Redscript deducts the affordable amount, adds the unpaid balance to existing debt, records the payment and commits phase 1 synchronously. Failure to stage the fields precedes all wallet changes. A rejected debit leaves the wallet and debt intact. A repeated commit sees phase 1 and exits. Free admission skips both the wallet and debt. The remaining sentence transitions still belong to the Lua controller.
 
-### 4. Remove the runtime Lua dependency
+### 4. Remove the gameplay dependency on Lua
 
 Check access to settings, key bindings, facility visits, direct admission, emergency cuff removal, property-return retries, bilingual prompts and diagnostics. Rehearse an upgrade with existing `settings.json`, `prison.json` and `locations.json` files. Verify that the new implementation can read them, or provide a separate conversion tool if needed. Update packaging, validation and installation instructions, and check for a leftover Lua entry point after upgrading.
 
@@ -69,7 +90,7 @@ Keep the existing Lua tests as a behavioral reference and check the new implemen
 
 ## Testing in a mod collection
 
-- Compile offline, deploy after normal game exit and test from a fresh process in the current setup. An optional in-game command to reapply AAJ settings could update options for future admissions while preserving the current sentence snapshot. Loading edited `.reds` files requires a separate script compilation and reload mechanism.
+- Run `python tools/build_and_deploy.py` for gameplay updates. After a hot deployment, reload changed scripts with RedHotTools and changed Lua with CET **Reload all mods**. Use a fresh process when comparing startup behavior or testing a different dependency profile.
 - Start each phase with an in-game check specific to its change. For session and sentence changes, load a serving save, switch to a pre-arrest save, then reload the serving save. Final checks cover property and equipment return, beds and doors, control after waking, escape and recapture. Exercise both old and new saves and record offline compilation separately.
 - If loading crashes again, record the time, save, preceding action and whether this was the first load after launch. Keep the matching crash report and redscript and RED4ext logs. Compare 0.10.2 and the migrated build using the same collection and save copies. If the crash is repeatable, narrow it down in a separate profile containing only the required dependencies.
 
