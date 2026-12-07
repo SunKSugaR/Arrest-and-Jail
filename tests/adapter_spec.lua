@@ -1,14 +1,17 @@
 -- These are bridge contract tests, not a simulation of the REDengine ABI.
 local Adapter = require('modules/game')
 local facts, cash, clock, requests = {}, 2300, 9000, {}
+local writes = {}
 local function eq(a,b) assert(a==b,tostring(a)..' ~= '..tostring(b)) end
 local quests={}
 function quests:GetFactStr(k) return facts[k] or 0 end
-function quests:SetFactStr(k,v) facts[k]=v end
+function quests:SetFactStr(k,v) facts[k]=v; writes[#writes+1]={k,v} end
+quests.GetFact, quests.SetFact = quests.GetFactStr, quests.SetFactStr
 local prevention={}
 function prevention:GetHeatStageAsInt() return 2 end
 function prevention:QueueRequest(r) requests[#requests+1]=r end
 local player={}
+function player:GetGame() return Game end
 function player:GetPreventionSystem() return prevention end
 local transactions={}
 function transactions:GetItemQuantity() return cash end
@@ -22,11 +25,21 @@ Game={GetQuestsSystem=function() return quests end, GetPlayer=function() return 
 TweakDBID={new=function(x) return x end}; ItemID={FromTDBID=function(x) return x end}
 GameTime={GetSeconds=function(x) return x end}
 EPreventionSystemInstruction={Safe=0}; EPreventionHeatStage={Heat_0=0}
-NewObject=function() return {} end
+NewObject=function(name) return setmetatable({}, {__index=_G[name]}) end
+GameInstance={GetQuestsSystem=function(game) return game.GetQuestsSystem() end}
+IsDefined=function(value) return value~=nil end
 local a=setmetatable({points={}},Adapter)
 local state={phase=1, remaining=120, releaseTime=52200, stars=2, fine=2000, paid=2000,
     jail={x=-1234.567,y=350.1,z=10.5,yaw=-95.7},release={x=400,y=-20,z=5,yaw=10}}
 a:writeState(state)
+eq(writes[#writes][1],'arrest_jail_v1_phase')
+eq(facts.arrest_jail_v1_cell_x,-1234567); eq(facts.arrest_jail_v1_cell_yaw,-95700)
+local markers={}
+for _,write in ipairs(writes) do
+    if write[1]:match('^arrest_jail_v1_cell_') then markers[#markers+1]=write end
+end
+eq(markers[1][1],'arrest_jail_v1_cell_valid');eq(markers[1][2],0)
+eq(markers[#markers][1],'arrest_jail_v1_cell_valid');eq(markers[#markers][2],1)
 assert(#RESTRICTION_FACT_KEYS>0,'Native restriction fact reads were not found')
 for _,key in ipairs(RESTRICTION_FACT_KEYS) do
     assert(facts[key]~=nil,'Native restriction reads an unwritten save fact: '..key)
@@ -49,7 +62,9 @@ AAJDebtPayment={CommitBooking=function(who,free)
     commits=commits+1;a:setFact('paid',2000);a:setFact('phase',1);return 2000
 end}
 a:setFact('phase',3);eq(a:commitBooking(state,false),2000)
+local beforeRepeat=#writes
 eq(a:commitBooking(state,false),-2);eq(commits,1);a:clearState()
+eq(#writes,beforeRepeat+1)
 a:advanceTimeTo(8000); eq(clock,9000); a:advanceTimeTo(10000); eq(clock,10000)
 print('Adapter: fact round-trip, save isolation, money, request and time contracts passed')
 
@@ -115,6 +130,41 @@ local ok=pcall(function()a:preparePrisonTransfer(arrest)end)
 eq(ok,false);eq(moves,1);eq(arrest.staged,nil)
 a.saveArrest=oldSave;a.teleport=oldTeleport;a.notify=nil;a.prison=nil;a:clearState()
 print('Adapter: accepted arrest fact snapshot, recovery and invalid-data rejection passed')
+
+-- Load a checkout from legacy facts, switch saves and resume it twice.
+local legacy={arrest_jail_v1_phase=2, arrest_jail_v1_releaseArrived=1,
+    arrest_jail_v1_exit_valid=1, arrest_jail_v1_exit_x=-987654321, arrest_jail_v1_exit_yaw=-155555,
+    arrest_jail_v1_releaseTime=50001, arrest_jail_v1_paid=1200, arrest_jail_v1_debt=800,
+    arrest_jail_v1_gearRecovery=1}
+local original=facts
+local transfer={arrest_jail_v1_phase=3, arrest_jail_v1_schema=2,
+    arrest_jail_v1_profileId=1, arrest_jail_v1_facilityId=1, arrest_jail_v1_stars=2,
+    arrest_jail_v1_sentenceSeconds=120, arrest_jail_v1_sentenceHours=12, arrest_jail_v1_fine=2000,
+    arrest_jail_v1_testFree=1, arrest_jail_v1_transferStaged=1, arrest_jail_v1_escapeCase=2,
+    arrest_jail_v1_cell_valid=1, arrest_jail_v1_exit_valid=1, arrest_jail_v1_arrestOrigin_valid=1,
+    arrest_jail_v1_arrestOrigin_x=-13579, arrest_jail_v1_arrestOrigin_yaw=179125}
+for _=1,2 do
+    facts=legacy
+    local checkout=a:readState()
+    eq(checkout.phase,2);eq(checkout.releaseArrived,1);eq(checkout.jail,nil);eq(checkout.origin,nil)
+    eq(checkout.release.x,-987654.321);eq(checkout.release.yaw,-155.555)
+    a:writeState(checkout)
+    eq(facts.arrest_jail_v1_exit_x,-987654321);eq(a:fact('releaseTime'),50001)
+    eq(a:fact('paid'),1200);eq(a:debt(),800);eq(a:fact('gearRecovery'),1)
+    facts=transfer
+    local pending=a:restoreArrest(a:readState())
+    eq(pending.testFree,true);eq(pending.staged,true);eq(pending.origin.x,-13.579);eq(pending.origin.yaw,179.125)
+    a:saveArrest(pending)
+    eq(a:fact('escapeCase'),2);eq(a:fact('arrestOrigin_x'),-13579)
+    facts={};eq(a:readState().phase,0);eq(a:readState().release,nil)
+end
+facts=transfer
+facts.arrest_jail_v1_arrestOrigin_valid=2
+eq(a:restoreArrest(a:readState()),nil)
+local beforeInvalid=#writes
+eq(pcall(function() a:writeState({phase=2}) end),false)
+eq(#writes,beforeInvalid);eq(a:fact('phase'),3)
+facts=original
 
 local flags={attached=true,highLevel=1,sceneTier=1}
 local defs={}

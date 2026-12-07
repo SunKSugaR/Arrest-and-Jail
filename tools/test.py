@@ -17,8 +17,7 @@ lua.globals().MOD_PATH = MOD.as_posix()
 severe=json.loads((ROOT/'assets/severe_cell/manifest.json').read_text())
 lua.globals().SEVERE_BED_ANCHOR=lua.table_from(severe['native_bed_anchor'])
 lua.globals().SEVERE_DOOR_ANCHOR=lua.table_from(severe['native_door_anchor'])
-# Validate the actual REDscript consumer against facts produced by the Lua
-# adapter, rather than mocking both sides with independently invented names.
+# Validate the restriction consumer against the facts written by the snapshot.
 restriction_source = (ROOT / 'r6/scripts/ArrestAndJail/PrisonRestrictions.reds').read_text(encoding='utf-8')
 lua.globals().RESTRICTION_FACT_KEYS = lua.table_from(sorted(set(
     re.findall(r'GetFactStr\("(arrest_jail_v1_[^"]+)"\)', restriction_source))))
@@ -45,6 +44,8 @@ lua.execute((ROOT / 'tests/core_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/custody_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/police_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/arrest_trace_spec.lua').read_text(encoding='utf-8'))
+from snapshot_contract import load_snapshot_methods
+load_snapshot_methods(lua, (ROOT / 'r6/scripts/ArrestAndJail/SentenceSnapshot.reds').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/adapter_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/prison_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/native_sleep_spec.lua').read_text(encoding='utf-8'))

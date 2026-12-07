@@ -39,57 +39,45 @@ end
 function Adapter:fact(name) return Game.GetQuestsSystem():GetFactStr(PREFIX .. name) end
 function Adapter:setFact(name, value) Game.GetQuestsSystem():SetFactStr(PREFIX .. name, round(value)) end
 
-function Adapter:readPositionFact(name)
-    if self:fact(name .. '_valid') ~= 1 then return nil end
-    local p = {}
-    for _, key in ipairs({'x', 'y', 'z', 'yaw'}) do p[key] = self:fact(name .. '_' .. key) / 1000 end
-    return p
-end
+-- Keep signed thousandths as integers across CET's RTTI boundary. Passing a
+-- world position through a Float here can change an existing save on checkout.
+local positions = {'jail','release','origin','roomOrigin','bed','gate','returnPoint'}
 
-function Adapter:writePositionFact(name, p)
-    self:setFact(name .. '_valid', 0)
-    for _, key in ipairs({'x', 'y', 'z', 'yaw'}) do self:setFact(name .. '_' .. key, p[key] * 1000) end
-    self:setFact(name .. '_valid', 1)
+local function toSnapshot(state)
+    local snapshot = NewObject('AAJSentenceSnapshot')
+    snapshot.phase = state.phase
+    snapshot.hasEscapeCase = state.escapeCase ~= nil
+    snapshot.escapeCase = state.escapeCase or 0
+    for _, key in ipairs(fields) do snapshot[key] = round(state[key] or 0) end
+    for _, key in ipairs(positions) do
+        local point = state[key]
+        if point then
+            local saved = NewObject('AAJSavedPosition')
+            for _, axis in ipairs({'x','y','z','yaw'}) do saved[axis] = round(point[axis] * 1000) end
+            snapshot[key] = saved
+        end
+    end
+    return snapshot
 end
 
 function Adapter:readState()
-    local state = {phase = self:fact('phase'), escapeCase = self:fact('escapeCase'), gearRecovery = self:fact('gearRecovery')}
-    if state.phase ~= 0 then
-        for _, key in ipairs(fields) do state[key] = self:fact(key) end
-        state.jail, state.release = self:readPositionFact('cell'), self:readPositionFact('exit')
-        if state.phase==3 then state.origin=self:readPositionFact('arrestOrigin') end
-        if state.prisonMode == 1 then
-            for _, key in ipairs({'roomOrigin','bed','gate','returnPoint'}) do state[key] = self:readPositionFact(key) end
-        end
+    local snapshot = AAJSentenceSnapshot.Read(Game.GetQuestsSystem())
+    local state = {phase=snapshot.phase, escapeCase=snapshot.escapeCase, gearRecovery=snapshot.gearRecovery}
+    if state.phase == 0 then return state end
+    for _, key in ipairs(fields) do state[key] = snapshot[key] end
+    for _, key in ipairs(positions) do
+        local p = snapshot[key]
+        if p then state[key] = {x=p.x/1000, y=p.y/1000, z=p.z/1000, yaw=p.yaw/1000} end
     end
     return state
 end
 
-function Adapter:writeStateFields(state)
-    if state.escapeCase ~= nil then self:setFact('escapeCase',state.escapeCase) end
-    if state.phase==0 or state.phase==3 then
-        Game.GetQuestsSystem():SetFactStr('aaj_cuff_unlocked',0)
-    end
-    for _, key in ipairs(fields) do self:setFact(key, state[key] or 0) end
-    if state.jail then self:writePositionFact('cell', state.jail) end
-    self:writePositionFact('exit', state.release)
-    if state.origin then self:writePositionFact('arrestOrigin',state.origin) end
-    if state.prisonMode == 1 then
-        for _, key in ipairs({'roomOrigin','bed','gate','returnPoint'}) do
-            if state[key] then self:writePositionFact(key,state[key]) end
-        end
-    end
-end
-
 function Adapter:writeState(state)
-    self:writeStateFields(state)
-    self:setFact('phase', state.phase) -- Commit marker written last.
+    assert(toSnapshot(state):Save(Game.GetQuestsSystem()), 'Missing sentence release position')
 end
 
-function Adapter:commitBooking(state,free)
-    if self:fact('phase')~=3 then return -2 end
-    self:writeStateFields(state)
-    return AAJDebtPayment.CommitBooking(self:player(),free)
+function Adapter:commitBooking(state, free)
+    return toSnapshot(state):Book(self:player(), free)
 end
 
 function Adapter:saveArrest(p)
@@ -164,8 +152,8 @@ function Adapter:arrestOfficerNearby(radius)
     return bridge and bridge:OfficerNearby(Game.GetPlayer(),radius) or false
 end
 
-function Adapter:writeRemaining(n) self:setFact('remaining', n) end
-function Adapter:clearState() self:setFact('phase', 0) end
+function Adapter:writeRemaining(n) AAJSentenceSnapshot.SetRemaining(Game.GetQuestsSystem(), round(n)) end
+function Adapter:clearState() AAJSentenceSnapshot.Clear(Game.GetQuestsSystem()) end
 function Adapter:debt() return math.max(0, self:fact('debt')) end
 
 function Adapter:canAct(allowNativeSleep)

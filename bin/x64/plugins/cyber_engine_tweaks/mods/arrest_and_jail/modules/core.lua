@@ -268,7 +268,7 @@ function Core:finishBooking(p)
         state.roomOrigin, state.bed, state.gate = p.prison.roomOrigin, p.prison.bed, p.prison.gate
         state.returnPoint = p.origin
     end
-    -- Finish all fallible Lua snapshot writes before the native wallet commit.
+    -- Native booking stages the snapshot before settling the wallet and publishing phase 1.
     local ok,paid=pcall(self.api.commitBooking,self.api,state,p.testFree==true)
     if ok and paid==-2 then self.pending=nil;return end
     if not ok or paid<0 then
