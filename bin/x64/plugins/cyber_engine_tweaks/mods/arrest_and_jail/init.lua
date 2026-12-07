@@ -48,9 +48,9 @@ local function emergency()
     else core:startRelease(true) end
 end
 
-registerForEvent('onTweak',function() Restrictions.registerRecords();HandcuffItem.registerRecords() end)
+registerForEvent('onTweak',function() HandcuffItem.registerRecords() end)
 registerForEvent('onInit',function()
-    if not Restrictions.recordsReady then Restrictions.registerRecords() end
+    Restrictions.checkRecords()
     if not HandcuffItem.ready then HandcuffItem.registerRecords() end
     settings=Settings.new(config)
     api=Adapter.new(); api.nativePrison=true; api.config=config

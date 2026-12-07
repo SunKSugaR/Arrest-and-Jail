@@ -6,28 +6,32 @@ local oldGame,oldCName,oldTweakDB=Game,CName,TweakDB
 local oldReady,oldError=Restrictions.recordsReady,Restrictions.recordError
 local function eq(a,b)assert(a==b,tostring(a)..' ~= '..tostring(b))end
 
--- Clone only AAJ records, without editing the original effects or their flats.
-local records,clones={},0
-CName={new=function(v)return v end}
-for _,name in ipairs(Restrictions.effects) do records['GameplayRestriction.'..name]={source=name} end
+-- Simulate TweakXL's completed startup. There is deliberately no write API.
+local records,flats={},{}
+for _,name in ipairs({'NoCombat','NoWeapons','NoCyberware','NoGrenadeOrGadget','NoScanning'}) do
+    local id='AAJ.Prison'..name
+    records[id]=true
+    flats[id..'.savable']=false
+    flats[id..'.gameplayTags']={{value='Keep'}}
+end
+flats['AAJ.PrisonNoScanning.gameplayTags']={'NoQuickHacks'}
 TweakDB={GetRecord=function(_,name)return records[name]end,
-    CloneRecord=function(_,target,source)
-        assert(target:match('^AAJ%.Prison'));assert(source:match('^GameplayRestriction%.'))
-        assert(records[source]);records[target]={source=source};clones=clones+1;return true
-    end,GetFlat=function(_,key)
-        assert(key:match('^GameplayRestriction%.'));return {{value='Keep'}, {value='NoQuickHacks'}, 'NoQuickHacks'}
-    end,SetFlat=function(_,key,value)
-        if key:match('^AAJ%.Prison.+%.gameplayTags$') then
-            eq(#value,1);eq(value[1].value,'Keep');return true
-        end
-        assert(key:match('^AAJ%.Prison.+%.savable$'));eq(value,false);return true
-    end}
-assert(Restrictions.registerRecords());eq(clones,5)
-assert(Restrictions.registerRecords());eq(clones,5) -- onTweak plus onInit/reload is idempotent.
-records['GameplayRestriction.NoCyberware']=nil
-assert(not Restrictions.registerRecords() and Restrictions.recordError:find('NoCyberware',1,true))
-records['GameplayRestriction.NoCyberware']={source='NoCyberware'}
-assert(Restrictions.registerRecords())
+    GetFlat=function(_,key)return flats[key]end}
+assert(Restrictions.checkRecords())
+for id in pairs(records) do
+    records[id]=false
+    assert(not Restrictions.checkRecords() and Restrictions.recordError:find(id,1,true))
+    records[id]=true
+    flats[id..'.savable']=true
+    assert(not Restrictions.checkRecords() and Restrictions.recordError:find(id,1,true))
+    flats[id..'.savable']=false
+end
+for _,badTag in ipairs({'NoQuickHacks',{value='NoQuickHacks'}}) do
+    flats['AAJ.PrisonNoCombat.gameplayTags']={badTag}
+    assert(not Restrictions.checkRecords() and Restrictions.recordError:find('NoQuickHacks',1,true))
+end
+flats['AAJ.PrisonNoCombat.gameplayTags']={}
+assert(Restrictions.checkRecords())
 
 local pulses,resets,notices=0,0,{}
 local last,failed,missing,manual,unlocked,wardrobe,keyNotice
@@ -140,4 +144,4 @@ assert(r:sync());assert(#notices==before+2)
 HandcuffItem.ready=oldItemReady;HandcuffItem.error=nil
 Game,CName,TweakDB=oldGame,oldCName,oldTweakDB
 Restrictions.recordsReady,Restrictions.recordError=oldReady,oldError
-print('Restrictions: record isolation/idempotence, independent policies, release/load cleanup, sleep/menu lease, throttling and resource failure passed; native effects/lock/watchdog require runtime verification')
+print('Restrictions: read-only record checks, independent policies, release/load cleanup, sleep/menu lease, throttling and resource failure passed; native effects/lock/watchdog require runtime verification')

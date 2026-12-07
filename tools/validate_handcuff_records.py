@@ -1,4 +1,4 @@
-"""Run actual Lua registration against flat types read from the installed TweakDB.
+"""Check native restriction clone sources and Lua handcuff flats in the installed TweakDB.
 
 This checks data contracts, not CET execution, item spawning or localization loading.
 The binary layout follows WolvenKit's TweakDBReader (header / flat type pools).
@@ -6,6 +6,7 @@ The binary layout follows WolvenKit's TweakDBReader (header / flat type pools).
 import argparse
 import hashlib
 import json
+import re
 import struct
 import sys
 import zlib
@@ -91,6 +92,16 @@ def main():
         checked[name] = kind
         return kind
 
+    restriction_source = ROOT/'r6/scripts/ArrestAndJail/RestrictionRecords.reds'
+    clone_pairs = re.findall(r'this\.Configure\(t"([^"]+)",\s*t"([^"]+)"\)',
+                             restriction_source.read_text(encoding='utf-8'))
+    names = ('NoCombat', 'NoWeapons', 'NoCyberware', 'NoGrenadeOrGadget', 'NoScanning')
+    assert sorted(clone_pairs) == sorted(('AAJ.Prison'+n, 'GameplayRestriction.'+n) for n in names)
+    for _, base in clone_pairs:
+        assert exists(base), f'Missing vanilla restriction {base}'
+        assert field_type(base+'.savable') == 'Bool'
+        assert field_type(base+'.gameplayTags') == 'array:CName'
+
     lua = LuaRuntime(unpack_returned_tuples=True)
     mod = ROOT/'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail'
     lua.globals().AAJ_MOD_PATH = mod.as_posix()
@@ -155,11 +166,11 @@ def main():
     report = {'status':'passed', 'runtime_verified':False, 'negative_controls':['plain text', 'onEquip', 'onAttach'],
               'database_sha256':hashlib.sha256(data).hexdigest(),
               'flat_types':checked, 'sources':{p.relative_to(ROOT).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
-                                             for p in (source, mod/'modules/localization.lua', Path(__file__))}}
+                                             for p in (restriction_source, source, mod/'modules/localization.lua', Path(__file__))}}
     output = ROOT/'build/handcuffs/record-validation.json'
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2), encoding='utf-8')
-    print(f'Handcuff registration: {len(checked)} flat names/types verified against installed TweakDB; initial registration and retry passed.')
+    print(f'Restriction and handcuff records: {len(clone_pairs)} native clone sources and {len(checked)} flat names/types checked; Lua item registration and retry passed.')
 
 
 if __name__ == '__main__':

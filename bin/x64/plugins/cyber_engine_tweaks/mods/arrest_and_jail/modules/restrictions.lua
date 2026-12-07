@@ -5,28 +5,20 @@ local HandcuffItem=require('modules/handcuff_item')
 Restrictions.__index=Restrictions
 Restrictions.effects={'NoCombat','NoWeapons','NoCyberware','NoGrenadeOrGadget','NoScanning'}
 
-function Restrictions.registerRecords()
+-- TweakXL owns the records. Read back the applied flats once for diagnostics.
+function Restrictions.checkRecords()
     local ok,err=pcall(function()
         assert(TweakDB,'TweakDB unavailable')
         for _,name in ipairs(Restrictions.effects) do
-            local source='GameplayRestriction.'..name
             local target='AAJ.Prison'..name
-            assert(TweakDB:GetRecord(source),'Missing restriction: '..source)
-            if not TweakDB:GetRecord(target) then
-                assert(TweakDB:CloneRecord(target,source),'Cannot create '..target)
-            end
-            assert(TweakDB:GetRecord(target),'Missing cloned restriction: '..target)
+            assert(TweakDB:GetRecord(target),'Missing restriction: '..target)
+            assert(TweakDB:GetFlat(target..'.savable')==false,'Invalid savable flat: '..target)
             if name~='NoScanning' then
-                local tags={}
-                for _,tag in ipairs(assert(TweakDB:GetFlat(source..'.gameplayTags'))) do
+                for _,tag in ipairs(assert(TweakDB:GetFlat(target..'.gameplayTags'),target..'.gameplayTags')) do
                     local value=type(tag)=='string' and tag or tag.value
-                    if value~='NoQuickHacks' then tags[#tags+1]=tag end
+                    assert(value~='NoQuickHacks','Unexpected NoQuickHacks tag: '..target)
                 end
-                assert(TweakDB:SetFlat(target..'.gameplayTags',tags),'Cannot configure '..target)
             end
-            -- Rebuild from sentence facts after load. Never persist a transient
-            -- restriction whose provider could be missing on the next session.
-            assert(TweakDB:SetFlat(target..'.savable',false),'Cannot make restriction transient: '..target)
         end
     end)
     Restrictions.recordsReady=ok
