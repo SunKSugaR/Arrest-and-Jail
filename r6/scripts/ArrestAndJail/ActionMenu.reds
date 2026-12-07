@@ -1,0 +1,110 @@
+// Use the pause list's own mouse, keyboard and gamepad navigation.
+public class AAJMenuItem extends PauseMenuListItemData {
+  public let command: String;
+}
+
+@addField(PauseMenuGameController)
+private let aajClosing: Bool;
+
+@addField(PauseMenuGameController)
+private let aajOrigin: Int32;
+
+@addMethod(PauseMenuGameController)
+private final func AAJAdd(command: String, label: CName, opt suffix: String) {
+  let item = new AAJMenuItem();
+  item.command = command;
+  item.label = GetLocalizedTextByKey(label) + suffix;
+  this.m_menuListController.PushData(item);
+}
+
+@wrapMethod(PauseMenuGameController)
+private func PopulateMenuItemList() {
+  wrappedMethod();
+  let session = AAJSession.Get();
+  this.aajOrigin = session.CurrentSession();
+  this.aajClosing = false;
+  session.CancelMenuSelection();
+  if this.aajOrigin > 0 { this.AAJAdd("main", n"AAJ-UI-253"); }
+}
+
+@addMethod(PauseMenuGameController)
+private final func AAJPage(page: String) {
+  this.Clear();
+  // Put Back first so opening a page cannot immediately select a paid action.
+  let back = new AAJMenuItem();
+  back.command = Equals(page, "main") ? "pause" : "main";
+  back.label = GetLocalizedText("UI-UserActions-NavigateBack");
+  this.m_menuListController.PushData(back);
+  switch page {
+    case "main":
+      this.AAJAdd("surrender", n"AAJ-UI-023");
+      let debt = GameInstance.GetQuestsSystem(GetGameInstance()).GetFact(n"arrest_jail_v1_debt");
+      this.AAJAdd("pay", n"AAJ-UI-022", s" (\(Max(0, debt)))");
+      this.AAJAdd("emergency", n"AAJ-UI-003");
+      this.AAJAdd("restraints", n"AAJ-UI-005");
+      this.AAJAdd("facilities", n"AAJ-UI-006");
+      this.AAJAdd("recovery", n"AAJ-UI-268");
+      break;
+    case "restraints":
+      this.AAJAdd("giveCuffs", n"AAJ-UI-151");
+      this.AAJAdd("giveKey", n"AAJ-UI-152");
+      this.AAJAdd("wearCuffs", n"AAJ-UI-153");
+      this.AAJAdd("unlock", n"AAJ-UI-154");
+      this.AAJAdd("removeCuffs", n"AAJ-UI-272");
+      this.AAJAdd("wearMask", n"AAJ-UI-286");
+      this.AAJAdd("removeMask", n"AAJ-UI-287");
+      break;
+    case "facilities":
+      this.AAJAdd("ordinary", n"AAJ-UI-018");
+      this.AAJAdd("severe", n"AAJ-UI-019");
+      this.AAJAdd("visit", n"AAJ-UI-020");
+      this.AAJAdd("admitFree", n"AAJ-UI-267");
+      break;
+    case "recovery":
+      this.AAJAdd("property", n"AAJ-UI-012");
+      let q = GameInstance.GetQuestsSystem(GetGameInstance());
+      if q.GetFact(n"arrest_jail_v1_phase") != 0 && q.GetFact(n"arrest_jail_v1_prisonMode") != 1 {
+        this.AAJAdd("legacyRelease", n"AAJ-UI-024");
+      }
+      this.AAJAdd("export", n"AAJ-UI-269");
+      this.AAJAdd("reset", n"AAJ-UI-026");
+      break;
+  }
+  this.m_menuListController.Refresh();
+  this.m_menuListController.SetSelectedIndex(0);
+}
+
+@wrapMethod(PauseMenuGameController)
+protected cb func OnMenuItemActivated(index: Int32, target: ref<ListItemController>) -> Bool {
+  let item = target.GetData() as AAJMenuItem;
+  if !IsDefined(item) { return wrappedMethod(index, target); }
+  let session = AAJSession.Get();
+  if this.aajClosing || this.aajOrigin == 0 || this.aajOrigin != session.CurrentSession() { return true; }
+  switch item.command {
+    case "pause":
+      this.ShowActionsList();
+      break;
+    case "main":
+    case "restraints":
+    case "facilities":
+    case "recovery":
+      this.AAJPage(item.command);
+      break;
+    default:
+      this.aajClosing = true;
+      session.QueueMenuSelection(item.command, this.aajOrigin);
+      this.m_menuEventDispatcher.SpawnEvent(n"OnClosePauseMenu");
+  }
+  return true;
+}
+
+// A deliberate menu selection gets one attempt after resume. Key presses never
+// enter this path. A load, detached player or another menu discards the selection.
+public class AAJMenuSelection extends DelayCallback {
+  public let origin: Int32;
+  public let command: String;
+
+  public func Call() {
+    AAJSession.Get().FinishMenuSelection(this);
+  }
+}

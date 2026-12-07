@@ -329,14 +329,10 @@ public class AAJPrisonRestrictions extends ScriptableService {
   }
 
   private final func PoseSuspended() -> Bool {
-    let quests = GameInstance.GetQuestsSystem(this.player.GetGame());
     let bb = GameInstance.GetBlackboardSystem(this.player.GetGame()).GetLocalInstanced(this.player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
     if !IsDefined(bb) || bb.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) >= 3 { return true; }
     if GameInstance.GetWorkspotSystem(this.player.GetGame()).IsActorInWorkspot(this.player) { return true; }
-    return quests.GetFact(n"aaj_lab_sleep_request") == 1 || quests.GetFact(n"aaj_lab_sleep_busy") == 1
-      || quests.GetFact(n"aaj_lab_sleep_abort") == 1
-      || (quests.GetFact(n"aaj_lab_sleep_done") == 1 && quests.GetFact(n"aaj_lab_sleep_settled") != 1
-        && quests.GetFact(n"aaj_lab_sleep_sentenceTarget") > 0);
+    return AAJOwnedSleep.Active(GameInstance.GetQuestsSystem(this.player.GetGame()));
   }
 
   private final func Schedule() {

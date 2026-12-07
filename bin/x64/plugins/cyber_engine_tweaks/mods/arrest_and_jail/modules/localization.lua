@@ -129,9 +129,7 @@ local catalog = {
     ["AAJ-UI-137"]={"The ripperdoc removed the handcuffs.","义体医生取下了手铐。"},
     ["AAJ-UI-138"]={"Not enough money. The ripperdoc declined.","钱不够，义体医生拒绝了。"},
     ["AAJ-UI-139"]={"Emergency removal complete. Items retained; sentence and release state unchanged.","已应急取下手铐，物品保留；没有改变刑期或释放角色。"},
-    ["AAJ-UI-140"]={"Cannot use handcuffs while loading.","载入期间不能操作手铐。"},
     ["AAJ-UI-142"]={"Handcuff bridge not loaded. Check redscript.","手铐桥接未加载，请检查 REDscript。"},
-    ["AAJ-UI-143"]={"Handcuff action result: ","手铐操作结果："},
     ["AAJ-UI-144"]={"Obtain cuffs here, then wear them from inventory or EquipmentEx's right-wrist wardrobe slot. Wardrobe removal attempts a key unlock. Unlocking has a 50% chance to drop the key; pick it up and retry. Admission confiscates keys. General/junk vendors sell cuffs and keys, and ripperdocs offer paid removal.","领取后可从背包或 EquipmentEx 衣柜（右手腕）佩戴手铐，在衣柜取下等同用钥匙解锁。钥匙解锁有一半几率脱手掉到脚边，捡起后再试；入狱时钥匙会被没收。杂货店与旧货店出售手铐和钥匙，义体医生也可以收费取下手铐。"},
     ["AAJ-UI-145"]={"While cuffed, upper-body clothing and outfits cannot change, and active/arm cyberware cannot be used.","戴铐期间：上衣（外套、内衣、整套服装）不能穿脱，主动义体和手臂义体无法使用。"},
     ["AAJ-UI-146"]={" EquipmentEx is not installed; use the inventory instead of its wardrobe slot."," 未检测到 EquipmentEx，衣柜栏位不可用。"},
@@ -273,13 +271,14 @@ local catalog = {
     ["AAJ-UI-287"]={"Remove blindfold","取下眼罩"},
     ["AAJ-UI-288"]={"Blindfold equipped","眼罩：已佩戴"},
     ["AAJ-UI-289"]={"Blindfold off","眼罩：未佩戴"},
-    ["AAJ-UI-290"]={"Blindfold equipped. Close CET and hold the scanner control to test it.","已戴上眼罩。关闭 CET 面板，长按扫描键即可测试。"},
+    ["AAJ-UI-290"]={"Blindfold equipped. Hold the scanner control to test it.","已戴上眼罩。长按扫描键即可测试。"},
     ["AAJ-UI-291"]={"Blindfold off.","眼罩已取下。"},
     ["AAJ-UI-292"]={"This confinement sentence requires the blindfold until release.","本次禁闭要求佩戴眼罩，出狱时会收回。"},
     ["AAJ-UI-293"]={"Blindfold equipment is unavailable. Check that the AAJ scripts and item records are loaded.","眼罩装备尚未就绪，请检查 AAJ 脚本和物品记录是否已加载。"},
     ["AAJ-UI-294"]={"The equipment change could not finish. Close clothing menus and try again.","装备切换尚未完成，请关闭服装菜单后重试。"},
     ["AAJ-UI-295"]={"Wait for admission or restraint collection to finish before fitting a blindfold.","请等收押或用具回收完成后再佩戴眼罩。"},
     ["AAJ-UI-296"]={"A personal blindfold is equipped. Remove it in your inventory or wardrobe.","当前佩戴的是个人眼罩，请在物品栏或衣柜中取下。"},
+    ["AAJ-UI-297"]={"This action needs the AAJ sentence controller. Check that the AAJ CET module has loaded.","此操作需要服刑控制器，请检查 AAJ 的 CET 模块是否已加载。"},
 }
 -- Remember recent rendered messages so the CET panel can refresh its last notice
 -- after a language change, including formatted values. History is bounded.

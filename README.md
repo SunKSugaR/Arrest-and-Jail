@@ -53,12 +53,12 @@ The CET startup log should report `[Arrest and Jail] v0.10.2 loaded`.
 
 ## Getting started
 
-1. Open CET and find **Arrest and Jail**. In **Cell and maintenance**, select the ordinary cell and use **Visit cell** or **Enter jail (no fine)** to check the facility. The building is fixed outside the vanilla prison in Santo Domingo; no placement step is needed.
+1. Pause the game and open **Arrest and Jail**, or open the AAJ panel in CET. In **Cell and maintenance**, select the ordinary cell and use **Visit cell** or **Enter jail (no fine)** to check the facility. The building is fixed outside the vanilla prison in Santo Domingo; no placement step is needed.
 2. With Mod Settings installed, find AAJ in the game's **Mod Settings** menu. Assign separate keys for **Surrender**, **Pay outstanding fine**, and **Emergency release / Abort sleep**, then apply the settings. All three are unbound on a fresh installation. Duplicate AAJ bindings do nothing.
-3. During an eligible pursuit, surrender to a visible, valid officer within 15 metres by default. You can also use the CET surrender button. A real knockdown can trigger arrest automatically when a visible, valid officer is within 5 metres; transfer waits until you can safely get up.
+3. During an eligible pursuit, surrender to a visible, valid officer within 15 metres by default. The pause menu and CET panel both offer **Surrender**. A real knockdown can trigger arrest automatically when a visible, valid officer is within 5 metres; transfer waits until you can safely get up.
 4. In jail, wait out the sentence or look at the bed and use the game's normal interaction to sleep. Once the sentence ends, open the door and walk into the outside corridor to finish release.
 
-AAJ does not register CET hotkeys. Without Mod Settings, use the CET action buttons. Beds and doors always use the game's normal interaction binding.
+With the default unbound keys, use **Pause > Arrest and Jail** or the CET action buttons. The pause menu displays the current debt next to **Pay outstanding fine**. Browsing the menu costs nothing. Beds and doors always use the game's normal interaction binding.
 
 ## Arrests, fines, and sentences
 

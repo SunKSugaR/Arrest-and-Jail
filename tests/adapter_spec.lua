@@ -38,10 +38,18 @@ facts.arrest_jail_v1_blindfolded=nil;eq(a:readState().blindfolded,0)
 state.releaseArrived=1;a:writeState(state);eq(a:readState().releaseArrived,1)
 state.releaseArrived=nil;a:writeState(state);eq(a:readState().releaseArrived,0)
 a:writeRemaining(27); eq(a:readState().remaining,27)
-a:setDebt(700); a:clearState(); eq(a:readState().phase,0); eq(a:debt(),700)
+a:setFact('debt',700); a:clearState(); eq(a:readState().phase,0); eq(a:debt(),700)
 local saved=facts; facts={}; eq(a:readState().phase,0); eq(a:debt(),0); facts=saved
 eq(a:stars(),2); a:clearWanted(); eq(#requests,1); eq(requests[1].instruction,0)
-eq(a:takeMoney(2000),true); eq(a:money(),300); a:giveMoney(2000); eq(a:money(),2300)
+-- The native entry must see all staged fields while phase 3 still protects them.
+local commits=0
+AAJDebtPayment={CommitBooking=function(who,free)
+    eq(who,player);eq(free,false);eq(a:fact('phase'),3);eq(a:fact('fine'),2000)
+    eq(a:readState().jail.x,state.jail.x)
+    commits=commits+1;a:setFact('paid',2000);a:setFact('phase',1);return 2000
+end}
+a:setFact('phase',3);eq(a:commitBooking(state,false),2000)
+eq(a:commitBooking(state,false),-2);eq(commits,1);a:clearState()
 a:advanceTimeTo(8000); eq(clock,9000); a:advanceTimeTo(10000); eq(clock,10000)
 print('Adapter: fact round-trip, save isolation, money, request and time contracts passed')
 
@@ -187,6 +195,16 @@ end} end
 a:teleport({x=-10,y=20,z=5,yaw=-95})
 print('Adapter: gameplay gates and officer line-of-sight/distance contracts passed')
 
+AAJOwnedSleep={Active=function(q)
+    local function f(k)return q:GetFactStr('aaj_lab_sleep_'..k)end
+    return f('request')==1 or f('busy')==1 or f('abort')==1 or
+        (f('done')==1 and f('settled')~=1 and f('sentenceTarget')>0)
+end,Abort=function(q)
+    for _,k in ipairs({'enabled','done','request','sentenceTarget','tier4Seen','exitRequested','exitDone'}) do
+        q:SetFactStr('aaj_lab_sleep_'..k,0)
+    end
+    q:SetFactStr('aaj_lab_sleep_settled',1);q:SetFactStr('aaj_lab_sleep_abort',1)
+end}
 local callbacks, hotkeys, observers={},{},{}
 local sessionID=0
 local session={CurrentSession=function()return sessionID end}
@@ -216,65 +234,46 @@ callbacks.onUpdate(60)
 sessionID=1
 callbacks.onUpdate(.25)
 print('CET entry: initialization, lifecycle, loading and no legacy hotkey registrations passed')
--- Exercise the actual observed binding entry, including menu capture and sleep recovery.
-local dispatch=assert(observers['AAJSession.OnCommand'])
-local function binding(_,command) dispatch(session,command,sessionID) end
-local Core=require('modules/core')
-local Sleep=require('modules/native_sleep')
-local oldSurrender,oldRelease,oldAbort=Core.surrender,Core.startRelease,Sleep.abort
-local actions={surrender=0,release=0,abort=0}
-local liveCore
-Core.surrender=function(self) liveCore=self;actions.surrender=actions.surrender+1 end
-Core.startRelease=function(_,emergency) assert(emergency);actions.release=actions.release+1 end
-Sleep.abort=function() actions.abort=actions.abort+1 end
-a:setFact('phase',1)
-binding({},1);binding({},3)
-eq(actions.surrender,1);eq(actions.release,1)
-local function pressAll() binding({},1);binding({},3) end
-local paymentContext=assert(observers['AAJSession.CheckPaymentContext'])
-local function checkPayment(origin,keyPress)
+-- Exercise the synchronous handoff. Gameplay gates and wallet operations run
+-- in redscript; these bridge tests cover the transient state supplied by CET.
+local contextHandler=assert(observers['AAJSession.CheckCommand'])
+local dispatch=assert(observers['AAJSession.OnControllerCommand'])
+local function check(command,origin,fromOverlay)
     local context={}
-    paymentContext(session,context,origin,keyPress)
+    contextHandler(session,context,command,origin,fromOverlay)
     return context
 end
-eq(checkPayment(sessionID,true).transferPending,false)
+local Core=require('modules/core')
+local oldSurrender,oldRelease=Core.surrender,Core.startRelease
+local liveCore,surrenders,releases=nil,0,0
+Core.surrender=function(self)liveCore=self;surrenders=surrenders+1 end
+Core.startRelease=function(_,emergency)assert(emergency);releases=releases+1 end
+a:setFact('phase',1)
+dispatch(session,'surrender',sessionID);dispatch(session,'emergency',sessionID)
+eq(surrenders,1);eq(releases,1)
+eq(check('pay',sessionID,false).transferPending,false)
 liveCore.pending={kind='release'}
 liveCore.releaseAttempted=true
-eq(checkPayment(sessionID,true).transferPending,true)
-eq(checkPayment(sessionID,false).releaseAttemptFinished,false)
+eq(check('pay',sessionID,false).transferPending,true)
+eq(check('pay',sessionID,true).releaseAttemptFinished,false)
 liveCore.pending=nil
-eq(checkPayment(sessionID,false).releaseAttemptFinished,true)
+eq(check('pay',sessionID,true).releaseAttemptFinished,true)
 liveCore.releaseAttempted=false
-for _,key in ipairs({'dead','replacer','johnny','tutorial','pregame','cyberspace','missingPSM',
-    'UI_System.IsInMenu','UI_System.CircularBlurEnabled','PhotoMode.IsActive','Braindance.IsActive','actualMounted'}) do
-    flags[key]=true;pressAll();flags[key]=nil
-end
-flags.attached=false;pressAll();flags.attached=true
-flags.sceneTier=4;pressAll();flags.sceneTier=1
-callbacks.onOverlayOpen();pressAll()
-eq(checkPayment(sessionID,true).blocked,true)
-eq(checkPayment(sessionID,false).blocked,false)
+callbacks.onOverlayOpen()
+eq(check('pay',sessionID,false).blocked,true)
+eq(check('pay',sessionID,true).blocked,false)
 callbacks.onOverlayClose()
-local oldReset, resets=Core.reset,0
-Core.reset=function(self) resets=resets+1; oldReset(self) end
-sessionID=0;callbacks.onUpdate(0);pressAll();callbacks.onUpdate(0);eq(resets,1)
-sessionID=2;dispatch(session,1,1);callbacks.onUpdate(0);eq(resets,1)
--- A whole save switch between frames still invalidates the former controller.
-sessionID=3;eq(checkPayment(2,true).blocked,true);callbacks.onUpdate(0);eq(resets,2)
+local oldReset,resets=Core.reset,0
+Core.reset=function(self)resets=resets+1;oldReset(self)end
+sessionID=0;callbacks.onUpdate(0);callbacks.onUpdate(0);eq(resets,1)
+eq(check('pay',0,true).blocked,true)
+sessionID=2;dispatch(session,'surrender',1);callbacks.onUpdate(0);eq(resets,1)
+sessionID=3;eq(check('pay',2,false).blocked,true);callbacks.onUpdate(0);eq(resets,2)
 Core.reset=oldReset
-eq(actions.surrender,1);eq(actions.release,1);eq(actions.abort,0)
--- Our own Tier4 sleep permits only emergency abort, and still blocks menus.
-facts.aaj_lab_sleep_busy=1;flags.sceneTier=4
-pressAll();eq(actions.abort,1);eq(actions.surrender,1)
-flags['UI_System.IsInMenu']=true;pressAll();eq(actions.abort,1)
-flags['UI_System.IsInMenu']=nil
-callbacks.onOverlayOpen();pressAll();callbacks.onOverlayClose();eq(actions.abort,1)
-facts.aaj_lab_sleep_busy=0;flags.sceneTier=1
--- No captured input is replayed on returning to gameplay; a new press is required.
-eq(actions.release,1);binding({},3);eq(actions.release,2)
+eq(surrenders,1);eq(releases,1)
 a:setFact('phase',0)
-Core.surrender,Core.startRelease,Sleep.abort=oldSurrender,oldRelease,oldAbort
-print('Bindings: routing, menu/overlay/loading gates, no deferred actions and owned-sleep abort passed')
+Core.surrender,Core.startRelease=oldSurrender,oldRelease
+print('Session handoff: transient transfer state, overlay capture, stale generation, and controller routing passed')
 assert(package.loaded['modules/hud']==nil, 'Retired HUD must not be loaded')
 print('UI regression: normal gameplay never loads the retired HUD or calls ImGui')
 -- Render the compact panel with every group closed and open. Fail on caught UI errors.
@@ -293,10 +292,11 @@ callbacks.onOverlayOpen();callbacks.onDraw()
 allOpen=true;callbacks.onDraw()
 assert(begins==2 and ends==2)
 local payments=0
-function session:PayDebt(origin,keyPress)
-    eq(origin,sessionID);eq(keyPress,false);eq(checkPayment(origin,false).blocked,false)
+function session:Execute(command,origin,fromOverlay)
+    eq(command,'pay');eq(origin,sessionID);eq(fromOverlay,true)
+    eq(check(command,origin,true).blocked,false)
     payments=payments+1
-    observers['AAJSession.OnPaymentNotice'](self,'AAJ-UI-068',700,800)
+    observers['AAJSession.OnActionNotice'](self,'AAJ-UI-068',700,800)
 end
 ImGui.Button=function(label)return label==require('modules/localization')('AAJ-UI-022') end
 callbacks.onDraw();eq(payments,1)
@@ -323,7 +323,7 @@ print=function(message) if tostring(message):find('ERROR',1,true) then errors=er
 Adapter.canAct=function()gateCalls=gateCalls+1;error('injected gate failure')end
 callbacks.onUpdate(0);callbacks.onUpdate(0);callbacks.onUpdate(0)
 assert(gateCalls==1 and errors==1 and faults==1 and samples==3)
-eq(checkPayment(sessionID,true).blocked,true)
+eq(check('pay',sessionID,false).blocked,true)
 Adapter.canAct=savedGate
 sessionID=sessionID+1
 callbacks.onUpdate(0)

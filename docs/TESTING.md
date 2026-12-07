@@ -88,6 +88,12 @@ On 2026-12-07 the tester reported that the in-game retest passed on the 0.10.2 r
 - Check live/preview poses, icons, hidden preview weapons, walking/running/turning/crouching, male/female V, bodies, thick clothing, and clipping.
 - Sleep suspends/restores pose; manual wear saves correctly; release clears sentence restraints. Emergency cuff removal recovers without ending the sentence.
 
+## Session commands and fine settlement
+
+Run `node --test tests/player_commands.test.cjs` from the project root for the isolated command and wallet checks. The harness executes the decision bodies with mock engine services and synthetic quest facts. It covers an 80,000 balance, full and partial payment, rejected debits, transfer guards, free admission, duplicate commits, menu selection invalidation, restraint routing and owned-sleep recovery. No game process or save is involved. The existing Lua tests exercise the controller, custody, failed snapshot writes and the CET integration.
+
+For an eventual UI smoke check, open Pause > Arrest and Jail, browse the restraint and recovery pages and return to gameplay. Browsing is sufficient to check labels, navigation and cancellation. A paid transaction is unnecessary for this check. Offline tests do not exercise the game's Ink navigation or callback timing.
+
 ## Localization and optional dependencies
 
 - Compile with/without EquipmentEx and with/without Mod Settings. Without EquipmentEx, inventory wear/unlock and AAJ's own cuff slot remain available.

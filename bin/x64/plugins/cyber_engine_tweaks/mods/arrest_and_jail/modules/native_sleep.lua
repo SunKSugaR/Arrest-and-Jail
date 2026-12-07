@@ -10,14 +10,11 @@ function Sleep.new(api,core)
 end
 
 function Sleep:active()
-    return fact('request')==1 or fact('busy')==1 or fact('abort')==1
-        or (fact('done')==1 and fact('settled')~=1 and fact('sentenceTarget')>0)
+    return AAJOwnedSleep.Active(Game.GetQuestsSystem())
 end
 
 function Sleep:abort()
-    set('enabled',0);set('done',0);set('request',0);set('abort',1)
-    set('sentenceTarget',0);set('settled',1)
-    set('tier4Seen',0);set('exitRequested',0);set('exitDone',0)
+    AAJOwnedSleep.Abort(Game.GetQuestsSystem())
     self.wait=0
     self.api:notify(L("AAJ-UI-157"))
 end

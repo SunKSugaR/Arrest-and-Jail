@@ -42,8 +42,7 @@ local function reset()
 end
 
 local function emergency()
-    if sleep:active() then sleep:abort()
-    elseif (api:readState().escapeCase or 0)>0 then core:startRelease(true)
+    if (api:readState().escapeCase or 0)>0 then core:startRelease(true)
     elseif api.custody and api:readState().phase==0 and api.custody:pending() then api.custody:retry()
     elseif api:readState().phase==0 and not core.pending and api.prison then api.prison:returnFromPreview()
     else core:startRelease(true) end
@@ -73,29 +72,49 @@ registerForEvent('onInit',function()
     api.trace=Trace.new(api,core,config)
     sleep=Sleep.new(api,core); api.nativeSleep=sleep
     safe(function() api.prison=Prison.new(api) end)
-    Observe('AAJSession','OnCommand',function(_,command,origin)
-        if command~=1 and command~=3 then return end
-        if overlay then return end
-        safe(function()
-            if origin==0 or syncSession()~=origin or (fault and command~=3) then return end
-            stage='key_binding'
-            -- Only our own sleep may bypass the scene-tier gate for abort.
-            if not api:canAct(command==3) then return end
-            print('[Arrest and Jail] Input: '..(command==1 and 'surrender' or 'emergency'))
-            if command==1 then core:surrender()
-            else emergency() end
-        end)
-    end)
-    Observe('AAJSession','CheckPaymentContext',function(_,context,origin,keyPress)
+    Observe('AAJSession','CheckCommand',function(_,context,command,origin,fromOverlay)
         context.blocked=true
         safe(function()
-            if syncSession()~=origin or (keyPress and (overlay or fault)) then return end
+            if origin==0 or syncSession()~=origin or (overlay and not fromOverlay) then return end
+            if fault and not fromOverlay and command~='emergency' and command~='reset' and command~='export'
+                and command~='property' and command~='removeCuffs' then return end
             context.transferPending=core.pending~=nil
             context.releaseAttemptFinished=core.releaseAttempted and not core.pending or false
+            context.itemsUnavailable=not HandcuffItem.ready
+            context.controllerReady=true
             context.blocked=false
         end)
     end)
-    Observe('AAJSession','OnPaymentNotice',function(_,key,paid,remaining)
+    Observe('AAJSession','OnControllerCommand',function(_,command,origin)
+        safe(function()
+            if origin==0 or syncSession()~=origin then return end
+            stage='player_command'
+            if command=='surrender' then core:surrender()
+            elseif command=='emergency' then emergency()
+            elseif command=='property' then api.custody:retry()
+            elseif command=='legacyRelease' then
+                local state=api:readState()
+                if state.phase~=0 and state.prisonMode~=1 then core:interact() end
+            elseif command=='export' then
+                api.custody:export()
+                require('modules/diagnostics').export(api)
+                api:notify(L("AAJ-UI-270"))
+            elseif command=='reset' then
+                if sleep:active() then api:notify(L("AAJ-UI-027"))
+                else reset();if not api.prison then api.prison=Prison.new(api) end end
+            elseif not api.prison then api:notify(L("AAJ-UI-032"))
+            elseif command=='admitFree' then core:directJail(api.prison:selectedFacility()==2 and 3 or 1)
+            elseif core.pending then api:notify(L("AAJ-UI-030"))
+            elseif command=='ordinary' then api.prison:select(1)
+            elseif command=='severe' then api.prison:select(2)
+            elseif command=='visit' then api.prison:visit() end
+        end)
+    end)
+    Observe('AAJSession','OnRestraintChange',function()
+        safe(function() api.restrictions:sync() end)
+    end)
+    Observe('AAJSession','OnActionNotice',function(_,key,paid,remaining)
+        if key=='AAJ-UI-157' then sleep.wait=0 end
         api.message=key=='AAJ-UI-068' and L(key,paid,remaining) or L(key)
         print('[Arrest and Jail] '..api.message)
     end)
@@ -175,6 +194,10 @@ registerForEvent('onUpdate',function(dt)
     if Game.GetPlayer() and not api.loading then api.trace:sample(dt,stage,fault) end
 end)
 
+local function panelCommand(command)
+    session:Execute(command,lastSession,true)
+end
+
 registerForEvent('onDraw',function()
     if not overlay or not api or not core then return end
     safe(function()
@@ -190,37 +213,30 @@ registerForEvent('onDraw',function()
             elseif state.phase~=0 then ImGui.Text(L("AAJ-UI-001",state.remaining,state.paid))
             elseif (state.escapeCase or 0)>0 then ImGui.TextWrapped(state.escapeCase>=3 and L("AAJ-UI-280") or L("AAJ-UI-278")) end
             ImGui.Text(L("AAJ-UI-002",api:debt()))
-            if ImGui.Button(L("AAJ-UI-023")) then core:surrender() end
-            if ImGui.Button(L("AAJ-UI-022")) then session:PayDebt(lastSession,false) end
-            if ImGui.Button(L("AAJ-UI-003")) then emergency() end
+            if ImGui.Button(L("AAJ-UI-023")) then panelCommand('surrender') end
+            if ImGui.Button(L("AAJ-UI-022")) then panelCommand('pay') end
+            if ImGui.Button(L("AAJ-UI-003")) then panelCommand('emergency') end
             if fault then ImGui.TextWrapped(L("AAJ-UI-265")) end
             if ImGui.CollapsingHeader(L("AAJ-UI-004")) then settings:draw() end
-            if ImGui.CollapsingHeader(L("AAJ-UI-005")) then HandcuffItem.draw(api) end
+            if ImGui.CollapsingHeader(L("AAJ-UI-005")) then HandcuffItem.draw(api,panelCommand) end
             if ImGui.CollapsingHeader(L("AAJ-UI-006")) then
                 ImGui.TextWrapped(L("AAJ-UI-266"))
                 if api.prison then
                     ImGui.Text(L("AAJ-UI-015")..(api.prison:selectedFacility()==2 and L("AAJ-UI-016") or L("AAJ-UI-017")))
-                    if ImGui.Button(L("AAJ-UI-018")) and not core.pending then api.prison:select(1) end
-                    if ImGui.Button(L("AAJ-UI-019")) and not core.pending then api.prison:select(2) end
+                    if ImGui.Button(L("AAJ-UI-018")) then panelCommand('ordinary') end
+                    if ImGui.Button(L("AAJ-UI-019")) then panelCommand('severe') end
                     ImGui.Text(api.prison:statusText())
-                    if ImGui.Button(L("AAJ-UI-020")) and not core.pending then api.prison:visit() end
-                    if ImGui.Button(L("AAJ-UI-267")) then core:directJail(api.prison:selectedFacility()==2 and 3 or 1) end
+                    if ImGui.Button(L("AAJ-UI-020")) then panelCommand('visit') end
+                    if ImGui.Button(L("AAJ-UI-267")) then panelCommand('admitFree') end
                 end
             end
             if ImGui.CollapsingHeader(L("AAJ-UI-268")) then
-                if ImGui.Button(L("AAJ-UI-012")) then api.custody:retry() end
+                if ImGui.Button(L("AAJ-UI-012")) then panelCommand('property') end
                 if state.phase~=0 and state.prisonMode~=1 then
-                    if ImGui.Button(L("AAJ-UI-024")) then core:interact() end
+                    if ImGui.Button(L("AAJ-UI-024")) then panelCommand('legacyRelease') end
                 end
-                if ImGui.Button(L("AAJ-UI-269")) then
-                    api.custody:export()
-                    require('modules/diagnostics').export(api)
-                    api:notify(L("AAJ-UI-270"))
-                end
-                if ImGui.Button(L("AAJ-UI-026")) then
-                    if sleep:active() then api:notify(L("AAJ-UI-027"))
-                    else reset();if not api.prison then api.prison=Prison.new(api) end end
-                end
+                if ImGui.Button(L("AAJ-UI-269")) then panelCommand('export') end
+                if ImGui.Button(L("AAJ-UI-026")) then panelCommand('reset') end
             end
         end)
         ImGui.End()

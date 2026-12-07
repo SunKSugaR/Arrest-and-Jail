@@ -65,7 +65,7 @@ function Adapter:readState()
     return state
 end
 
-function Adapter:writeState(state)
+function Adapter:writeStateFields(state)
     if state.escapeCase ~= nil then self:setFact('escapeCase',state.escapeCase) end
     if state.phase==0 or state.phase==3 then
         Game.GetQuestsSystem():SetFactStr('aaj_cuff_unlocked',0)
@@ -79,7 +79,17 @@ function Adapter:writeState(state)
             if state[key] then self:writePositionFact(key,state[key]) end
         end
     end
+end
+
+function Adapter:writeState(state)
+    self:writeStateFields(state)
     self:setFact('phase', state.phase) -- Commit marker written last.
+end
+
+function Adapter:commitBooking(state,free)
+    if self:fact('phase')~=3 then return -2 end
+    self:writeStateFields(state)
+    return AAJDebtPayment.CommitBooking(self:player(),free)
 end
 
 function Adapter:saveArrest(p)
@@ -157,7 +167,6 @@ end
 function Adapter:writeRemaining(n) self:setFact('remaining', n) end
 function Adapter:clearState() self:setFact('phase', 0) end
 function Adapter:debt() return math.max(0, self:fact('debt')) end
-function Adapter:setDebt(n) self:setFact('debt', n) end
 
 function Adapter:canAct(allowNativeSleep)
     if self.loading then return false, L("AAJ-UI-101") end
@@ -286,15 +295,6 @@ function Adapter:clearWanted()
     request.instruction = EPreventionSystemInstruction.Safe
     request.heatStage = EPreventionHeatStage.Heat_0
     Game.GetPlayer():GetPreventionSystem():QueueRequest(request)
-end
-
-local function moneyID() return ItemID.FromTDBID(TweakDBID.new('Items.money')) end
-function Adapter:money() return Game.GetTransactionSystem():GetItemQuantity(Game.GetPlayer(), moneyID()) end
-function Adapter:takeMoney(amount)
-    return Game.GetTransactionSystem():RemoveItem(Game.GetPlayer(), moneyID(), amount)
-end
-function Adapter:giveMoney(amount)
-    if not Game.GetTransactionSystem():GiveItem(Game.GetPlayer(), moneyID(), amount) then error('Money refund failed') end
 end
 
 function Adapter:teleport(p)

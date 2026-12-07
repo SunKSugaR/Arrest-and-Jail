@@ -635,19 +635,9 @@
     "zh-cn": "已应急取下手铐，物品保留；没有改变刑期或释放角色。"
   },
   {
-    "key": "AAJ-UI-140",
-    "en-us": "Cannot use handcuffs while loading.",
-    "zh-cn": "载入期间不能操作手铐。"
-  },
-  {
     "key": "AAJ-UI-142",
     "en-us": "Handcuff bridge not loaded. Check redscript.",
     "zh-cn": "手铐桥接未加载，请检查 REDscript。"
-  },
-  {
-    "key": "AAJ-UI-143",
-    "en-us": "Handcuff action result: ",
-    "zh-cn": "手铐操作结果："
   },
   {
     "key": "AAJ-UI-144",
@@ -1356,8 +1346,8 @@
   },
   {
     "key": "AAJ-UI-290",
-    "en-us": "Blindfold equipped. Close CET and hold the scanner control to test it.",
-    "zh-cn": "已戴上眼罩。关闭 CET 面板，长按扫描键即可测试。"
+    "en-us": "Blindfold equipped. Hold the scanner control to test it.",
+    "zh-cn": "已戴上眼罩。长按扫描键即可测试。"
   },
   {
     "key": "AAJ-UI-291",
@@ -1388,5 +1378,10 @@
     "key": "AAJ-UI-296",
     "en-us": "A personal blindfold is equipped. Remove it in your inventory or wardrobe.",
     "zh-cn": "当前佩戴的是个人眼罩，请在物品栏或衣柜中取下。"
+  },
+  {
+    "key": "AAJ-UI-297",
+    "en-us": "This action needs the AAJ sentence controller. Check that the AAJ CET module has loaded.",
+    "zh-cn": "此操作需要服刑控制器，请检查 AAJ 的 CET 模块是否已加载。"
   }
 ]

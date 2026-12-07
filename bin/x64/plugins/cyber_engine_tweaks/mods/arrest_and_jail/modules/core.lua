@@ -252,17 +252,10 @@ function Core:finishBooking(p)
         if result==0 then self.api.custody:notice(message);return end
     end
     local fine = p.testFree and 0 or policy.fine
-    local paid = p.testFree and 0 or math.min(fine, self.api:money())
-    local oldDebt = self.api:debt()
-    if paid > 0 and not self.api:takeMoney(paid) then
-        self.api:teleport(p.origin)
-        self:cancelArrest()
-        return self:message(L("AAJ-UI-070"))
-    end
     local state = {
         phase = 1, remaining = policy.sentenceSeconds,
         releaseTime = self.api:gameTime() + policy.sentenceHours * 3600,
-        stars = p.stars, fine = fine, paid = paid, emergency = 0,
+        stars = p.stars, fine = fine, emergency = 0,
         jail = p.jail, release = p.release,
         schema=policy.schema, profileId=policy.profileId, facilityId=policy.facilityId,
         custodyPolicy=policy.custodyPolicy, restraintPolicy=policy.restraintPolicy, escapeCase=0,
@@ -273,14 +266,10 @@ function Core:finishBooking(p)
         state.roomOrigin, state.bed, state.gate = p.prison.roomOrigin, p.prison.bed, p.prison.gate
         state.returnPoint = p.origin
     end
-    -- No yielding between payment and facts. Restore payment if persistence fails.
-    local ok, err = pcall(function()
-        if not p.testFree then self.api:setDebt(oldDebt + fine - paid) end
-        self.api:writeState(state)
-    end)
-    if not ok then
-        if not p.testFree then self.api:setDebt(oldDebt) end
-        if paid > 0 then self.api:giveMoney(paid) end
+    -- Finish all fallible Lua snapshot writes before the native wallet commit.
+    local ok,paid=pcall(self.api.commitBooking,self.api,state,p.testFree==true)
+    if ok and paid==-2 then self.pending=nil;return end
+    if not ok or paid<0 then
         if escapeCase>0 then
             self.api:setFact('escapeCase',escapeCase)
             self.api.custody:endRecaptureAttempt()
@@ -288,7 +277,8 @@ function Core:finishBooking(p)
         self.api:clearState()
         self.api:teleport(p.origin)
         self.pending = nil
-        error(err)
+        if not ok then error(paid) end
+        return self:message(L("AAJ-UI-070"))
     end
     self.pending, self.fraction, self.readyNotified = nil, 0, false
     if p.testFree then return self:message(L("AAJ-UI-071")) end

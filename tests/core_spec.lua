@@ -31,14 +31,20 @@ local function fixture(stars, money)
         self.teleports=self.teleports+1
         if not self.blockTeleport then self.location=copy(p) end
     end
-    function a:money() return self.cash end
-    function a:takeMoney(n)
-        if self.failCharge then return false end
-        self.cash=self.cash-n; self.charges=self.charges+1; return true
+    function a:commitBooking(s,free)
+        if self.failSave then error('save failed') end
+        if self.state.phase==1 then return -2 end
+        local paid=0
+        if not free then
+            paid=math.min(s.fine,self.cash)
+            if paid>0 and self.failCharge then return -1 end
+            self.cash=self.cash-paid
+            if paid>0 then self.charges=self.charges+1 end
+            self.owed=self.owed+(s.fine-paid)
+        end
+        s.paid=paid;self:writeState(s)
+        return paid
     end
-    function a:giveMoney(n) self.cash=self.cash+n end
-    function a:debt() return self.owed end
-    function a:setDebt(n) self.owed=n end
     function a:gameTime() return self.clock end
     function a:advanceTimeTo(n)
         if self.failTime then error('time failed') end
@@ -131,7 +137,7 @@ test('failed deduction returns to arrest origin', function()
     local c,a=fixture(); a.failCharge=true; book(c)
     eq(a.location.x,0); eq(a.state.phase,0); eq(a.cash,5000)
 end)
-test('fact write failure refunds and clears incomplete sentence', function()
+test('fact write failure leaves wallet intact and clears incomplete sentence', function()
     local c,a=fixture(); a.failSave=true
     local ok=pcall(function() book(c) end)
     eq(ok,false); eq(a.cash,5000); eq(a.owed,0); eq(a.state.phase,0); eq(a.location.x,0)
@@ -240,9 +246,8 @@ test('load during model release reopens door and waits for walk-out', function()
 end)
 test('free direct admission needs no police and never touches money or debt', function()
     local c,a=prisonFixture();a.wanted=0;a.officer=false;a.owed=789
-    function a:money() error('free admission must not read wallet') end
-    function a:takeMoney() error('free admission must not charge') end
-    function a:setDebt() error('free admission must not rewrite debt') end
+    local commit=a.commitBooking
+    function a:commitBooking(state,free) assert(free and state.fine==0);return commit(self,state,free) end
     c:directJail();c:update(.25)
     eq(a.state.phase,1);eq(a.state.remaining,60);eq(a.state.fine,0);eq(a.state.paid,0)
     eq(a.cash,5000);eq(a.owed,789);eq(a.state.returnPoint.x,0)

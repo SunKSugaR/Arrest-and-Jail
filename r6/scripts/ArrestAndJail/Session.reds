@@ -3,6 +3,11 @@ public class AAJSession extends ScriptableService {
   private let player: wref<PlayerPuppet>;
   private let generation: Int32;
   private let handlers: array<ref<CallbackSystemHandler>>;
+  private let selection: ref<AAJMenuSelection>;
+
+  public static func Get() -> ref<AAJSession> {
+    return GameInstance.GetScriptableServiceContainer().GetService(n"AAJSession") as AAJSession;
+  }
 
   private cb func OnLoad() { this.Listen(); }
   private cb func OnReload() { this.Unlisten(); this.Listen(); }
@@ -18,11 +23,13 @@ public class AAJSession extends ScriptableService {
   }
 
   private final func Unlisten() {
+    this.CancelMenuSelection();
     for handler in this.handlers { handler.Unregister(); }
     ArrayClear(this.handlers);
   }
 
   private cb func OnBoundary(event: ref<GameSessionEvent>) {
+    this.CancelMenuSelection();
     this.ready = false;
     this.player = null;
   }
@@ -32,7 +39,23 @@ public class AAJSession extends ScriptableService {
   }
 
   public final func Detached(player: ref<PlayerPuppet>) {
-    if this.player == player { this.player = null; }
+    if this.player == player { this.CancelMenuSelection(); this.player = null; }
+  }
+
+  public final func CancelMenuSelection() { this.selection = null; }
+
+  public final func QueueMenuSelection(command: String, origin: Int32) {
+    let selection = new AAJMenuSelection();
+    selection.origin = origin;
+    selection.command = command;
+    this.selection = selection;
+    GameInstance.GetDelaySystem(GetGameInstance()).DelayCallback(selection, 0.10);
+  }
+
+  public final func FinishMenuSelection(selection: ref<AAJMenuSelection>) {
+    if this.selection != selection { return; }
+    this.CancelMenuSelection();
+    this.Execute(selection.command, selection.origin, false);
   }
 
   // Zero blocks work during loads and before the controlled puppet attaches.
@@ -60,35 +83,30 @@ public class AAJSession extends ScriptableService {
     if !IsDefined(settings) { return; }
     let command = settings.CommandForKey(event.GetKey());
     if command == 0 { return; }
-    let session = this.CurrentSession();
-    if session == 0 { return; }
-    let game = this.player.GetGame();
-    let def = GetAllBlackboardDefs().UI_System;
-    let ui = GameInstance.GetBlackboardSystem(game).Get(def);
-    if !IsDefined(ui) || ui.GetBool(def.IsInMenu) || ui.GetBool(def.CircularBlurEnabled)
-      || GameInstance.GetTimeSystem(game).IsPausedState() { return; }
-    if command == 2 {
-      this.PayDebt(session, true);
-    } else {
-      this.OnCommand(command, session);
+    let origin = this.CurrentSession();
+    switch command {
+      case 1: this.Execute("surrender", origin, false, true); break;
+      case 2: this.Execute("pay", origin, false, true); break;
+      case 3: this.Execute("emergency", origin, false, true); break;
     }
   }
 
-  public func CheckPaymentContext(context: ref<AAJPaymentContext>, origin: Int32, keyPress: Bool) {}
+  public func CheckCommand(context: ref<AAJCommandContext>, command: String, origin: Int32, fromOverlay: Bool) {}
+  public func OnControllerCommand(command: String, origin: Int32) {}
+  public func OnRestraintChange() {}
+  public func OnActionNotice(key: String, paid: Int32, remaining: Int32) {}
 
-  public func OnPaymentNotice(key: String, paid: Int32, remaining: Int32) {}
-
-  private final func PaymentNotice(player: ref<PlayerPuppet>, key: CName, opt paid: Int32, opt remaining: Int32) {
+  private final func Notice(player: ref<PlayerPuppet>, key: CName, opt paid: Int32, opt remaining: Int32) {
     let text = GetLocalizedTextByKey(key);
     if Equals(key, n"AAJ-UI-068") {
       text = StrBeforeFirst(text, "%d") + IntToString(paid) + StrReplace(StrAfterFirst(text, "%d"), "%d", IntToString(remaining));
     }
     let notices = GameInstance.GetScriptableServiceContainer().GetService(n"AAJArrestBridge") as AAJArrestBridge;
     if IsDefined(notices) { notices.ShowNotice(player, text); }
-    this.OnPaymentNotice(NameToString(key), paid, remaining);
+    this.OnActionNotice(NameToString(key), paid, remaining);
   }
 
-  private final func PaymentUnavailable(player: ref<PlayerPuppet>) -> CName {
+  private final func Unavailable(player: ref<PlayerPuppet>, allowSleep: Bool) -> CName {
     if player.IsDeadNoStatPool() { return n"AAJ-UI-103"; }
     if player.IsReplacer() || player.IsJohnnyReplacer() { return n"AAJ-UI-104"; }
     let game = player.GetGame();
@@ -99,10 +117,10 @@ public class AAJSession extends ScriptableService {
     let bd = boards.Get(defs.Braindance);
     let psm = boards.GetLocalInstanced(player.GetEntityID(), defs.PlayerStateMachine);
     if !IsDefined(ui) || !IsDefined(photo) || !IsDefined(bd) || !IsDefined(psm) || !IsDefined(boards.Get(defs.UI_ActiveVehicleData)) { return n"AAJ-UI-105"; }
-    if ui.GetBool(defs.UI_System.IsInMenu) || ui.GetBool(defs.UI_System.CircularBlurEnabled)
+    if GameInstance.GetTimeSystem(game).IsPausedState() || ui.GetBool(defs.UI_System.IsInMenu) || ui.GetBool(defs.UI_System.CircularBlurEnabled)
       || photo.GetBool(defs.PhotoMode.IsActive) || bd.GetBool(defs.Braindance.IsActive)
       || GameInstance.GetTimeSystem(game).IsTimeDilationActive(n"UI_TutorialPopup") { return n"AAJ-UI-106"; }
-    if psm.GetInt(defs.PlayerStateMachine.SceneTier) >= 3 || psm.GetInt(defs.PlayerStateMachine.HighLevel) > 1 { return n"AAJ-UI-107"; }
+    if !allowSleep && (psm.GetInt(defs.PlayerStateMachine.SceneTier) >= 3 || psm.GetInt(defs.PlayerStateMachine.HighLevel) > 1) { return n"AAJ-UI-107"; }
     if VehicleComponent.IsMountedToVehicle(game, player) { return n"AAJ-UI-109"; }
     if GameInstance.GetQuestsSystem(game).GetFactStr(GameInstance.GetPlayerSystem(game).GetPossessedByJohnnyFactName()) == 1 { return n"AAJ-UI-110"; }
     if StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"CyberspacePresence") { return n"AAJ-UI-111"; }
@@ -110,24 +128,51 @@ public class AAJSession extends ScriptableService {
   }
 
   public final func PayDebt(origin: Int32, opt keyPress: Bool) {
-    if origin == 0 || this.CurrentSession() != origin { return; }
-    let context = new AAJPaymentContext();
-    this.CheckPaymentContext(context, origin, keyPress);
-    if context.blocked || this.CurrentSession() != origin { return; }
-    let player = GetPlayer(GetGameInstance());
-    let reason = this.PaymentUnavailable(player);
-    if IsNameValid(reason) {
-      if !keyPress { this.PaymentNotice(player, reason); }
-      return;
-    }
-    let paid: Int32;
-    let remaining: Int32;
-    let result = AAJDebtPayment.Settle(player, context, paid, remaining);
-    this.PaymentNotice(player, result, paid, remaining);
+    this.Execute("pay", origin, !keyPress, keyPress);
   }
 
-  // Temporary synchronous handoff to the Lua sentence controller.
-  public func OnCommand(command: Int32, session: Int32) {}
+  public final func Execute(command: String, origin: Int32, fromOverlay: Bool, opt keyPress: Bool) {
+    if origin == 0 || this.CurrentSession() != origin { return; }
+    let context = new AAJCommandContext();
+    this.CheckCommand(context, command, origin, fromOverlay);
+    if context.blocked || this.CurrentSession() != origin { return; }
+    let player = this.player;
+    // The overlay also serves as a recovery console when a gameplay probe fails.
+    if fromOverlay && context.controllerReady && (Equals(command, "export") || Equals(command, "reset")) {
+      this.OnControllerCommand(command, origin);
+      return;
+    }
+    let sleepRecovery = (Equals(command, "emergency") || Equals(command, "removeCuffs")) && AAJOwnedSleep.Active(GameInstance.GetQuestsSystem(player.GetGame()));
+    let reason = this.Unavailable(player, sleepRecovery);
+    if IsNameValid(reason) {
+      if !keyPress { this.Notice(player, reason); }
+      return;
+    }
+    let result: CName;
+    if Equals(command, "pay") {
+      let paid: Int32;
+      let remaining: Int32;
+      result = AAJDebtPayment.Settle(player, context, paid, remaining);
+      this.Notice(player, result, paid, remaining);
+      return;
+    }
+    if sleepRecovery && Equals(command, "emergency") {
+      AAJOwnedSleep.Abort(GameInstance.GetQuestsSystem(player.GetGame()));
+      this.Notice(player, n"AAJ-UI-157");
+      return;
+    }
+    result = AAJRestraintCommands.Apply(player, command, context.itemsUnavailable);
+    if IsNameValid(result) {
+      this.OnRestraintChange();
+      this.Notice(player, result);
+      return;
+    }
+    if context.controllerReady {
+      this.OnControllerCommand(command, origin);
+    } else {
+      this.Notice(player, n"AAJ-UI-297");
+    }
+  }
 }
 
 @wrapMethod(PlayerPuppet)
