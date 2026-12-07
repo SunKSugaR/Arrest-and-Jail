@@ -1,44 +1,13 @@
 # Changelog
 
-Current package version: **0.10.2**. This file consolidates the former per-build release notes. Earlier investigations and deployment records remain in Git history. The developer reported on 2026-12-06 that implemented gameplay has passed in-game testing. Historical entries describe how that baseline developed.
+## 0.10.2 — Jailbreaks, recapture and blindfolds
 
-## 0.10.2 — Blindfold controls in CET
+Changes since 0.9.17, including the 0.10.0 previews and both patch releases.
 
-Open **Custody restraints** to wear or remove the blindfold during free play. The controls use the same face garment, vision and scanner behaviour as confinement. Removing the test blindfold restores the previous face equipment and EquipmentEx eye appearance. Recapture still enforces the sentence blindfold.
-
-## 0.10.1 — Blindfold blackout while holding the scanner
-
-The blindfold keeps the blackout and warning up while the scan control is held or the native scanner is visible, including when its HUD loads late. Releasing hold or toggling the scanner off restores nearby outlines after the scanner closes.
-
-## 0.10.0 — Escape, recapture and blindfolded scanning
-
-Ordinary-cell escape leads to a three-star pursuit and blindfolded confinement on recapture. A direct three- or four-star confinement admission allows a 6 RAM door hack. Checkout resumes stored-property returns independently of restraint collection. While blindfolded, opening the scanner shows the centred warning. Target scanning, tagging, pulses, target switching and quickhack submissions are blocked, including a previously selected command. The scanner controls return when the blindfold is removed.
-
-## 0.10.0-preview.6 — Blindfold object outlines and checkout recovery
-
-Within four metres the blindfold highlights the visible edges of the bed and door. Scanning blacks out the scene and centres the notice in the game's warning colour. On arrival at the release point, personal property returns from the existing ledger while the jail tracks outstanding gear by instance. Loading a save interrupted at restraint collection resumes checkout. In-game verification of this update is pending.
-
-## 0.10.0-preview.5 — Restraint checkout and blindfold vision
-
-Loose cuffs can be bought and dropped. Checkout collects the cuffs in the cell before returning stored belongings. Recapture equips a face garment and restores the prior face item on checkout. The blindfold draws nearby collision contours over black. Scanner input stays enabled and gives a localized blackout notice.
-
-## 0.10.0-preview.4 — Confinement escape and recapture blindfold
-
-Direct confinement admission offers a 6 RAM cyberdeck door hack. An outward crossing opens a five-star escape case, retaining stored property until emergency recovery or a future special-facility admission. Ordinary escape followed by recapture now applies a save-local blindfold with limited sight, nearby bed/door outlines, and a scanner lock. Sleeping and normal release remain available. In-game verification for these additions is pending.
-
-## 0.10.0-preview.3 — Ordinary door scanner interaction
-
-When the locked ordinary door becomes eligible for escape, AAJ exposes its native quickhack, rebuilds its netrunner playstyle and refreshes the scanner. The same transition clears the offer when eligibility ends. Export support logs while looking at the locked door to record its actual scanner state, equipped cyberdeck and quickhack restrictions.
-
-## 0.10.0-preview.2 — CET door and custody compatibility
-
-Fixed a prison update error when CET exposed the two-argument door lock method. Door hacking now shares its eligibility through a save-local quest fact. Property storage also uses its original one-argument call and reads the saved escape case on recapture. Reload the REDscript and CET scripts together when updating a running game.
-
-## 0.10.0-preview.1 — Ordinary escape and recapture
-
-- Complete a normal confinement release on this save and enable three-/four-star admission to expose the ordinary cell door's native quickhack. An early outward crossing of the exterior corridor starts a three-star pursuit.
-- The escape case survives lost heat and reloads. A subsequent eligible arrest sends V to confinement. Recapture appends eligible property to the same vault and ledger. Emergency recovery can close a fugitive case and return held property.
-- Added AI-contact collision shapes to the five walls of each fixed room. NPC traversal, native scanner interaction and inventory transfers require in-game testing for this preview. The December 6 gameplay report covers 0.9.17.
+- **Escape from an ordinary cell.** Enable confinement and complete one normal confinement sentence on the same save to unlock the cell door quickhack. Hack the door with a cyberdeck and cross the outer corridor to start a three-star pursuit. The escape case survives losing your wanted level and reloading a save.
+- **Face confinement on recapture.** If police catch V after an ordinary jailbreak, V returns to custody wearing a blindfold and can sleep through the sentence. If V enters confinement directly at three or four stars, the door can be hacked for 6 RAM. Escaping that cell starts a five-star pursuit.
+- **Wear and test the blindfold.** Nearby beds and doors have dim outlines within four metres. Opening the scanner blacks out the view and blocks scans, tags, pulses, target switching and quickhacks for as long as it stays open. In free play, use **CET → Custody restraints** to try the blindfold on, preview it in the inventory or wardrobe, and restore the previous face gear when done.
+- **Recover belongings at checkout.** Recapture adds newly confiscated items to the original property ledger. Release returns stored belongings even while the jail collects issued restraints, and loading an interrupted checkout resumes the return. Loose handcuffs can now be bought and dropped.
 
 ## 0.9.17 — Localization lookup fix
 

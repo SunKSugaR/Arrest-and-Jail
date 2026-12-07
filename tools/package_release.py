@@ -22,6 +22,7 @@ def main():
              'CHANGELOG.md': ROOT/'docs/CHANGELOG.md',
              'NEXUS-DESCRIPTION.txt': ROOT/'docs/NEXUS-DESCRIPTION.txt',
              'NEXUS-SUMMARY.txt': ROOT/'docs/NEXUS-SUMMARY.txt',
+             'NEXUS-FILE-DESCRIPTION.txt': ROOT/'docs/NEXUS-FILE-DESCRIPTION.txt',
              'HEADER.png': ROOT/'assets/marketing/arrest-and-jail-header-1600x800.png'}
     for name, source in files.items():
         shutil.copyfile(source, output/name)
