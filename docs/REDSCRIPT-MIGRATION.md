@@ -22,6 +22,8 @@ On an existing save, equip and unlock the original cuffs. Check that general sto
 
 **Runtime comparison pending.** Use the three save copies described in phase 0. On the first fresh launch, inspect the five AAJ effects and their vanilla sources. Enable prison combat restrictions, load the serving save, then release with an independently applied restriction still active. Check that AAJ effects disappear, the independent effect survives and the door quickhack remains available when the player is eligible. Repeat after loading the pre-arrest save in the same process.
 
+**Legacy blindfold recovery, tested in game.** Loading the affected save still showed the blindfold. Selecting **Remove blindfold** once in the CET custody panel cleared it, and the player reported that subsequent checks passed. Automatic cleanup on load remains unverified for this save.
+
 ### 2. Move session handling and player input
 
 Create a redscript entry point for each game session. Observe player attachment and detachment, menus, save loading and scheduled callbacks before handing over commands one at a time. With both CET and Mod Settings absent, verify that players can find and use surrender, debt payment, emergency release and the player actions previously available only through the overlay.
