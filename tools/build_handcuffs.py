@@ -16,6 +16,7 @@ import retarget_handcuffs
 import handcuff_pose
 import sleep_pose
 import handcuff_icons
+from release import ITEM_TWEAK
 import localization as ui_localization
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +27,7 @@ PAPERDOLL_GRAPH_SOURCE = ROOT / '.reference/restraints/json/player_paperdoll.ani
 CLI = [str(ROOT / '.tools/dotnet/dotnet.exe'), str(ROOT / '.tools/wolvenkit10/WolvenKit.CLI.dll')]
 ITEM_SOURCE = ROOT / '.reference/restraints/json/handcuffs_a_closed.ent.json'
 TEXT_SOURCE = ROOT / 'resources/handcuffs/text.json'
-ITEM_LUA = ROOT / 'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail/modules/handcuff_item.lua'
+ITEM_RECORDS = ROOT / ITEM_TWEAK
 XL_CONFIG = ROOT / 'archive/pc/mod/arrest_and_jail_native_lab.archive.xl'
 
 
@@ -34,8 +35,8 @@ def localization():
     entries = json.loads(TEXT_SOURCE.read_text(encoding='utf-8'))
     ids = [entry['id'] for entry in entries]
     assert ids and len(set(ids)) == len(ids)
-    assert all(0 < ident < 2**53 for ident in ids), 'CET numeric LocKey must be exact'
-    used = set(map(int, re.findall(r'LocKey\((\d+)\)', ITEM_LUA.read_text(encoding='utf-8'))))
+    assert all(0 < ident < 2**64 for ident in ids), 'Expected numeric localization keys'
+    used = set(map(int, re.findall(r'LocKey#(\d+)', ITEM_RECORDS.read_text(encoding='utf-8'))))
     assert used == set(ids), 'Item localization keys must have matching text resources'
     ui_localization.validate_runtime()
     header = json.loads(ITEM_SOURCE.read_text(encoding='utf-8-sig'))['Header']
@@ -391,7 +392,7 @@ def main():
               'graph': graph_report, 'animations': animations, 'equipment': item_report, 'localization': text_report, 'icons': icon_report,
               'sha256': hashlib.sha256(archive.read_bytes()).hexdigest(),
               'sources': {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-                          for p in (SOURCE, GRAPH_SOURCE, PAPERDOLL_GRAPH_SOURCE, *retarget_handcuffs.PAPERDOLL_RIGS.values(), ITEM_SOURCE, TEXT_SOURCE, ITEM_LUA, XL_CONFIG, ui_localization.UI_SOURCE, ui_localization.LUA_SOURCE, Path(ui_localization.__file__), Path(__file__), Path(retarget_handcuffs.__file__),
+                          for p in (SOURCE, GRAPH_SOURCE, PAPERDOLL_GRAPH_SOURCE, *retarget_handcuffs.PAPERDOLL_RIGS.values(), ITEM_SOURCE, TEXT_SOURCE, ITEM_RECORDS, XL_CONFIG, ui_localization.UI_SOURCE, ui_localization.LUA_SOURCE, Path(ui_localization.__file__), Path(__file__), Path(retarget_handcuffs.__file__),
                                     Path(handcuff_pose.__file__), Path(sleep_pose.__file__), Path(handcuff_icons.__file__), Path(handcuff_icons.render_icons.__file__),
                                     retarget_handcuffs.SOURCE, retarget_handcuffs.NATIVE_GLB,
                                     *retarget_handcuffs.PLAYER_GLBS.values())}}

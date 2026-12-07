@@ -18,7 +18,7 @@ import tempfile
 import time
 from zipfile import ZipFile
 
-from release import DEFAULT_GAME, ROOT, RUNTIME_PACKAGE
+from release import DEFAULT_GAME, ITEM_TWEAK, ROOT, RUNTIME_PACKAGE
 
 MOD = 'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail/'
 SCRIPTS = 'r6/scripts/ArrestAndJail/'
@@ -40,7 +40,7 @@ def runtime_path(name):
     p = PurePosixPath(name)
     if chr(92) in name or ':' in name or p.is_absolute() or '..' in p.parts or str(p) != name:
         raise ValueError(f'Unsafe package path: {name}')
-    if not (name in ASSETS or name.startswith(MOD) and name.endswith('.lua')
+    if not (name == ITEM_TWEAK or name in ASSETS or name.startswith(MOD) and name.endswith('.lua')
             or name.startswith(SCRIPTS) and name.endswith('.reds')):
         raise ValueError(f'Not an AAJ runtime file: {name}')
     return name
@@ -55,6 +55,8 @@ def read_package(package):
                 raise ValueError(f'Duplicate package path: {name}')
             result[name] = z.read(entry)
     required = ASSETS | {MOD + 'init.lua', MOD + 'config.lua', SCRIPTS + 'ArrestBridge.reds'}
+    if SCRIPTS + 'ItemRecords.reds' in result or ITEM_TWEAK in result:
+        required.update({ITEM_TWEAK, SCRIPTS + 'ItemRecords.reds'})
     if not required <= result.keys():
         raise ValueError('Incomplete AAJ runtime package')
     return result
@@ -103,7 +105,7 @@ def check_vortex(game):
         raise ValueError('Unrecognized Vortex deployment manifest; cannot verify AAJ ownership')
     for row in data['files']:
         name = str(row.get('relPath', '')).replace(chr(92), '/').lower()
-        if name.startswith((MOD.lower(), SCRIPTS.lower())) or name in {p.lower() for p in ASSETS}:
+        if name == ITEM_TWEAK.lower() or name.startswith((MOD.lower(), SCRIPTS.lower())) or name in {p.lower() for p in ASSETS}:
             raise ValueError('AAJ is still deployed by Vortex. Remove AAJ there and click Deploy Mods once; other mods may stay enabled.')
 
 
@@ -213,8 +215,11 @@ def hot_deploy(game, package, package_bytes, payload, backup_root, running, slee
         atomic_write(safe_target(game, STATE), json.dumps(report, indent=2).encode('utf-8'))
         report_path.write_text(json.dumps(report, indent=2), encoding='utf-8')
         print(f'HOT DEPLOYED: {package.name}; verified {len(payload)} files into the running game. Backup: {backup}', flush=True)
-        print('In game: RedHotTools reload scripts if .reds changed, CET "Reload all mods" if Lua changed; '
-              'reload the save for entity, animation or item changes.', flush=True)
+        if ITEM_TWEAK in changed:
+            print('Restart the game to apply the updated TweakXL item records and scripts together.', flush=True)
+        else:
+            print('In game: RedHotTools reload scripts if .reds changed, CET "Reload all mods" if Lua changed; '
+                  'reload the save for entity, animation or item changes.', flush=True)
         return report
     finally:
         for hot in staged:

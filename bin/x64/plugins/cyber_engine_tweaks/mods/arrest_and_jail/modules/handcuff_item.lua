@@ -4,112 +4,24 @@ local L = require('modules/localization')
 -- With EquipmentEx the cuffs also list under its right-wrist outfit slot; its
 -- equip/unequip calls are routed back into AAJ, never attached a second time.
 local Item={}
-Item.wristSlot='OutfitSlots.WristRight'
--- General stores and junk shops stock the key. Ripperdoc screens list cyberware only.
-Item.keyVendorTypes={'VendorType.Market','VendorType.Junk'}
-
-local function price(id,value)
-    if not TweakDB:GetRecord(id) then
-        assert(TweakDB:CreateRecord(id,'gamedataConstantStatModifier_Record'),'Cannot create '..id)
-    end
-    assert(TweakDB:SetFlat(id..'.statType',TweakDBID.new('BaseStats.Price')),'Cannot set price stat')
-    assert(TweakDB:SetFlat(id..'.modifierType',CName.new('Additive')),'Cannot set price modifier')
-    assert(TweakDB:SetFlat(id..'.value',value),'Cannot set price value')
-    return TweakDBID.new(id)
-end
-
-local function stockItem(ware,item)
-    if not TweakDB:GetRecord(ware) then
-        assert(TweakDB:CreateRecord(ware,'gamedataVendorItem_Record'),'Cannot create key stock')
-    end
-    assert(TweakDB:SetFlat(ware..'.item',TweakDBID.new(item)),'Cannot set stock item')
-    local wareID,types,count=TweakDBID.new(ware),{},0
-    for _,name in ipairs(Item.keyVendorTypes) do types[#types+1]=TweakDBID.new(name) end
-    for _,vendor in ipairs(TweakDB:GetRecords('gamedataVendor_Record') or {}) do
-        local id=vendor:GetID()
-        local kind=TweakDB:GetFlat(TweakDBID.new(id,'.vendorType'))
-        local matched=false
-        for _,wanted in ipairs(types) do if kind==wanted then matched=true end end
-        if matched then
-            local stock=TweakDB:GetFlat(TweakDBID.new(id,'.itemStock')) or {}
-            local present=false
-            for _,entry in ipairs(stock) do if entry==wareID then present=true end end
-            if not present then
-                stock[#stock+1]=wareID
-                assert(TweakDB:SetFlat(TweakDBID.new(id,'.itemStock'),stock),'Cannot stock key')
-            end
-            count=count+1
-        end
-    end
-    return count
-end
-
-function Item.registerRecords()
+-- TweakXL has finished applying database records by CET onInit.
+function Item.checkRecords()
+    Item.wardrobe=false
     local ok,err=pcall(function()
-        for _,icon in ipairs({{'AAJHandcuffs','handcuffs'},{'AAJHandcuffKey','handcuff_key'}}) do
-            local record='UIIcon.'..icon[1]
-            if not TweakDB:GetRecord(record) then
-                assert(TweakDB:CloneRecord(record,'UIIcon.Filter_QuestItems'),'Cannot create '..record)
-            end
-            assert(TweakDB:SetFlat(record..'.atlasPartName',CName.new(icon[2])),'Cannot set icon part')
-            assert(TweakDB:SetFlat(record..'.atlasResourcePath',ResRef.FromString('aaj\\restraints\\inventory_icons.inkatlas')),'Cannot set icon atlas')
+        for _,id in ipairs({'Items.AAJHandcuffs','Items.AAJHandcuffKey','Items.AAJBlindfold',
+            'AttachmentSlots.AAJHandcuffs','UIIcon.AAJHandcuffs','UIIcon.AAJHandcuffKey',
+            'AAJ.HandcuffKeyVendorItem','AAJ.HandcuffVendorItem'}) do
+            assert(TweakDB:GetRecord(id),'Missing '..id)
         end
-        local slot='AttachmentSlots.AAJHandcuffs'
-        if not TweakDB:GetRecord(slot) then
-            assert(TweakDB:CloneRecord(slot,'AttachmentSlots.Chest'))
-        end
-        assert(TweakDB:SetFlat(slot..'.entitySlotName','aaj_handcuffs'))
-        local id='Items.AAJHandcuffs'
-        if not TweakDB:GetRecord(id) then
-            assert(TweakDB:CloneRecord(id,'Items.Glasses_01_basic_01'))
-        end
-        -- These flats are gamedataLocKeyWrapper, not CString. IDs resolve via
-        -- the ArchiveXL onscreen resources built from resources/handcuffs/text.json.
-        -- The AAJ slot stays first; EquipmentEx reads the last slot as its outfit slot.
-        local placement={TweakDBID.new(slot)}
-        Item.wardrobe=TweakDB:GetRecord(Item.wristSlot) and true or false
-        if Item.wardrobe then placement[2]=TweakDBID.new(Item.wristSlot) end
-        local flats={entityName=CName.new('aaj_handcuffs'),appearanceName=CName.new('default'),
-            isGarment=false,useHeadgearGarmentAggregator=false,appearanceSuffixes={},
-            displayName=LocKey(812400900001),localizedDescription=LocKey(812400900002),
-            iconPath='AAJHandcuffs',
-            equipArea=TweakDBID.new('EquipmentArea.Quest'),
-            itemType=TweakDBID.new('ItemType.Gen_Misc'),
-            itemCategory=TweakDBID.new('ItemCategory.Clothing'),
-            placementSlots=placement,
-            tags={CName.new('AAJHandcuffs')},
-            OnEquip={},OnAttach={},OnLooted={},equipPrereqs={},visualTags={},statModifiers={},statModifierGroups={},
-            objectActions={TweakDBID.new('ItemAction.Drop')},
-            buyPrice={price('AAJ.HandcuffBuyPrice',500)},sellPrice={price('AAJ.HandcuffSellPrice',80)}}
-        for key,value in pairs(flats) do
-            assert(TweakDB:SetFlat(id..'.'..key,value),'Cannot set cuff item '..key)
-        end
-        local keyId='Items.AAJHandcuffKey'
-        if not TweakDB:GetRecord(keyId) then
-            assert(TweakDB:CloneRecord(keyId,id),'Cannot create handcuff key')
-        end
-        -- An ordinary droppable, sellable item: no Quest tag, so prison custody
-        -- and the vanilla drop action both treat it like any loose belonging.
-        for key,value in pairs({displayName=LocKey(812400900003),localizedDescription=LocKey(812400900004),
-            placementSlots={},iconPath='AAJHandcuffKey',tags={CName.new('AAJHandcuffKey')},
-            itemCategory=TweakDBID.new('ItemCategory.General'),
-            objectActions={TweakDBID.new('ItemAction.Drop')},
-            buyPrice={price('AAJ.HandcuffKeyBuyPrice',250)},sellPrice={price('AAJ.HandcuffKeySellPrice',40)}}) do
-            assert(TweakDB:SetFlat(keyId..'.'..key,value),'Cannot set cuff key '..key)
-        end
-        Item.keyVendors=stockItem('AAJ.HandcuffKeyVendorItem',keyId)
-        stockItem('AAJ.HandcuffVendorItem',id)
-
-        -- Inherit the visor's gendered garment appearances and native paperdoll support.
-        local mask='Items.AAJBlindfold'
-        if not TweakDB:GetRecord(mask) then assert(TweakDB:CloneRecord(mask,'Items.Visor_01_basic_01')) end
-        assert(TweakDB:SetFlat(mask..'.displayName',LocKey(812400900005)))
-        assert(TweakDB:SetFlat(mask..'.localizedDescription',LocKey(812400900006)))
-        if TweakDB:GetRecord('OutfitSlots.Eyes') then
-            assert(TweakDB:SetFlat(mask..'.placementSlots',{TweakDBID.new('AttachmentSlots.Eyes'),TweakDBID.new('OutfitSlots.Eyes')}))
+        local slots=TweakDB:GetFlat('Items.AAJHandcuffs.placementSlots')
+        assert(slots and slots[1]==TweakDBID.new('AttachmentSlots.AAJHandcuffs'),'Invalid private cuff slot')
+        if TweakDB:GetRecord('OutfitSlots.WristRight') then
+            assert(slots[#slots]==TweakDBID.new('OutfitSlots.WristRight'),'Missing cuff wardrobe slot')
+            Item.wardrobe=true
         end
     end)
-    Item.ready=ok;Item.error=not ok and tostring(err) or nil
+    Item.ready=ok
+    Item.error=not ok and tostring(err) or nil
     return ok,err
 end
 

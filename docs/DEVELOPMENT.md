@@ -8,6 +8,7 @@
 |---|---|
 | `bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail/` | CET entry point, Lua gameplay/configuration/diagnostics |
 | `r6/scripts/ArrestAndJail/` | Native interactions, settings, custody, police, navigation, restraints |
+| `r6/tweaks/ArrestAndJail/items.yaml` | TweakXL inventory items, private slot, icons, prices and vendor items |
 | `assets/` | Original model sources, exports, textures, manifests, previews |
 | `resources/` | World layout, sleep alignment, compatibility resources |
 | `archive/pc/mod/` | Runtime archive/ArchiveXL paths |

@@ -140,7 +140,7 @@ For bug reports, include game/AAJ/dependency versions, installation method, repr
 
 Abort sleep, finish or emergency-release the sentence, remove cuffs, and confirm all held property has been returned. Save outside the cell and exit the game. Remove AAJ using the method that installed it.
 
-For manual removal, remove only AAJ's CET folder `bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail`, REDscript folder `r6/scripts/ArrestAndJail`, and these files from `archive/pc/mod`:
+For manual removal, remove only AAJ's CET folder `bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail`, REDscript folder `r6/scripts/ArrestAndJail`, item definitions `r6/tweaks/ArrestAndJail/items.yaml`, and these files from `archive/pc/mod`:
 
 - `arrest_and_jail_cell.archive`
 - `arrest_and_jail_native_lab.archive`

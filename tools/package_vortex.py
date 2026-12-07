@@ -3,18 +3,19 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
-from release import SOURCE_PACKAGE, RUNTIME_PACKAGE
+from release import ITEM_TWEAK, SOURCE_PACKAGE, RUNTIME_PACKAGE
 source = SOURCE_PACKAGE
 target = RUNTIME_PACKAGE
 with ZipFile(source) as src, ZipFile(target,'w',compression=ZIP_DEFLATED) as out:
     for entry in src.infolist():
         name = entry.filename
-        if name.startswith(('bin/','archive/','r6/scripts/ArrestAndJail/')):
+        if name == ITEM_TWEAK or name.startswith(('bin/','archive/','r6/scripts/ArrestAndJail/')):
             out.writestr(entry,src.read(entry))
 with ZipFile(target) as out:
     assert out.testzip() is None
     expected = {p.relative_to(ROOT).as_posix() for p in
                 (ROOT/'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail').rglob('*.lua')}
+    expected.add(ITEM_TWEAK)
     expected.add('archive/pc/mod/arrest_and_jail_cell.archive')
     expected.add('archive/pc/mod/arrest_and_jail_native_lab.archive')
     expected.add('archive/pc/mod/arrest_and_jail_native_lab.archive.xl')
