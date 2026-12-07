@@ -20,7 +20,6 @@ def main():
     files = {f'Arrest-and-Jail-{VERSION}.zip': RUNTIME_PACKAGE,
              'INSTALL.md': ROOT/'docs/INSTALL.md',
              'CHANGELOG.md': ROOT/'docs/CHANGELOG.md',
-             'NEXUS-DESCRIPTION.txt': ROOT/'docs/NEXUS-DESCRIPTION.txt',
              'NEXUS-SUMMARY.txt': ROOT/'docs/NEXUS-SUMMARY.txt',
              'NEXUS-FILE-DESCRIPTION.txt': ROOT/'docs/NEXUS-FILE-DESCRIPTION.txt',
              'HEADER.png': ROOT/'assets/marketing/arrest-and-jail-header-1600x800.png'}

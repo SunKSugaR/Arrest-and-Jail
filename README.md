@@ -156,6 +156,6 @@ Back up personal JSON configuration before removing the CET folder if you want t
 - [Development, packaging, and deployment](docs/DEVELOPMENT.md)
 - [Regression checklist and test record](docs/TESTING.md)
 - [Roadmap](docs/ROADMAP.md)
-- [Nexus description in BBCode](docs/NEXUS-DESCRIPTION.txt) and [short summary](docs/NEXUS-SUMMARY.txt)
+- [Online Nexus description snapshot in BBCode](docs/nexus/description-baseline.bbcode) and [short summary](docs/NEXUS-SUMMARY.txt)
 
 To prepare public release files without installing, run `python tools/package_release.py`; upload artifacts appear under `dist/nexus/0.10.2/`. The local development/deployment workflow remains `python tools/build_and_deploy.py`. See the development guide for prerequisites.
