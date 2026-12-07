@@ -236,17 +236,6 @@ function Core:completeNativeRest(target)
     return true
 end
 
-function Core:payDebt()
-    local allowed, reason = self.api:canAct()
-    if not allowed then return self:message(reason) end
-    if self.pending then return self:message(L("AAJ-UI-066")) end
-    local debt = self.api:debt()
-    local paid = math.min(debt, self.api:money())
-    if paid > 0 and not self.api:takeMoney(paid) then return self:message(L("AAJ-UI-067")) end
-    self.api:setDebt(debt - paid)
-    self:message(L("AAJ-UI-068",paid, debt-paid))
-end
-
 function Core:finishBooking(p)
     local policy = p.policy or assert(Profiles.resolve(self.config,p.stars))
     local escapeCase=self.api:readState().escapeCase or 0

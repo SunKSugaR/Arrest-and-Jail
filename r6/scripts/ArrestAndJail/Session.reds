@@ -67,7 +67,63 @@ public class AAJSession extends ScriptableService {
     let ui = GameInstance.GetBlackboardSystem(game).Get(def);
     if !IsDefined(ui) || ui.GetBool(def.IsInMenu) || ui.GetBool(def.CircularBlurEnabled)
       || GameInstance.GetTimeSystem(game).IsPausedState() { return; }
-    this.OnCommand(command, session);
+    if command == 2 {
+      this.PayDebt(session, true);
+    } else {
+      this.OnCommand(command, session);
+    }
+  }
+
+  public func CheckPaymentContext(context: ref<AAJPaymentContext>, origin: Int32, keyPress: Bool) {}
+
+  public func OnPaymentNotice(key: String, paid: Int32, remaining: Int32) {}
+
+  private final func PaymentNotice(player: ref<PlayerPuppet>, key: CName, opt paid: Int32, opt remaining: Int32) {
+    let text = GetLocalizedTextByKey(key);
+    if Equals(key, n"AAJ-UI-068") {
+      text = StrBeforeFirst(text, "%d") + IntToString(paid) + StrReplace(StrAfterFirst(text, "%d"), "%d", IntToString(remaining));
+    }
+    let notices = GameInstance.GetScriptableServiceContainer().GetService(n"AAJArrestBridge") as AAJArrestBridge;
+    if IsDefined(notices) { notices.ShowNotice(player, text); }
+    this.OnPaymentNotice(NameToString(key), paid, remaining);
+  }
+
+  private final func PaymentUnavailable(player: ref<PlayerPuppet>) -> CName {
+    if player.IsDeadNoStatPool() { return n"AAJ-UI-103"; }
+    if player.IsReplacer() || player.IsJohnnyReplacer() { return n"AAJ-UI-104"; }
+    let game = player.GetGame();
+    let defs = GetAllBlackboardDefs();
+    let boards = GameInstance.GetBlackboardSystem(game);
+    let ui = boards.Get(defs.UI_System);
+    let photo = boards.Get(defs.PhotoMode);
+    let bd = boards.Get(defs.Braindance);
+    let psm = boards.GetLocalInstanced(player.GetEntityID(), defs.PlayerStateMachine);
+    if !IsDefined(ui) || !IsDefined(photo) || !IsDefined(bd) || !IsDefined(psm) || !IsDefined(boards.Get(defs.UI_ActiveVehicleData)) { return n"AAJ-UI-105"; }
+    if ui.GetBool(defs.UI_System.IsInMenu) || ui.GetBool(defs.UI_System.CircularBlurEnabled)
+      || photo.GetBool(defs.PhotoMode.IsActive) || bd.GetBool(defs.Braindance.IsActive)
+      || GameInstance.GetTimeSystem(game).IsTimeDilationActive(n"UI_TutorialPopup") { return n"AAJ-UI-106"; }
+    if psm.GetInt(defs.PlayerStateMachine.SceneTier) >= 3 || psm.GetInt(defs.PlayerStateMachine.HighLevel) > 1 { return n"AAJ-UI-107"; }
+    if VehicleComponent.IsMountedToVehicle(game, player) { return n"AAJ-UI-109"; }
+    if GameInstance.GetQuestsSystem(game).GetFactStr(GameInstance.GetPlayerSystem(game).GetPossessedByJohnnyFactName()) == 1 { return n"AAJ-UI-110"; }
+    if StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"CyberspacePresence") { return n"AAJ-UI-111"; }
+    return n"";
+  }
+
+  public final func PayDebt(origin: Int32, opt keyPress: Bool) {
+    if origin == 0 || this.CurrentSession() != origin { return; }
+    let context = new AAJPaymentContext();
+    this.CheckPaymentContext(context, origin, keyPress);
+    if context.blocked || this.CurrentSession() != origin { return; }
+    let player = GetPlayer(GetGameInstance());
+    let reason = this.PaymentUnavailable(player);
+    if IsNameValid(reason) {
+      if !keyPress { this.PaymentNotice(player, reason); }
+      return;
+    }
+    let paid: Int32;
+    let remaining: Int32;
+    let result = AAJDebtPayment.Settle(player, context, paid, remaining);
+    this.PaymentNotice(player, result, paid, remaining);
   }
 
   // Temporary synchronous handoff to the Lua sentence controller.

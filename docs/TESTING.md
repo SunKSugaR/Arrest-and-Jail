@@ -60,6 +60,7 @@ On 2026-12-07 the tester reported that the in-game retest passed on the 0.10.2 r
 - Test real knockdowns, vehicle impacts, late-arriving officers, and multiple officers. Wait for safe recovery; distinguish stagger, crouch, falling, and death.
 - Optional warning/melee behaviour works for tested unit types; acceptance stops participating officers attacking without changing unrelated NPCs.
 - Charge only after admission. Test full/insufficient balance, debt, partial repayment, and no automatic future collection.
+- With 1,500 outstanding and 700 on hand, use the payment key. Expect 700 paid, 800 outstanding and zero cash. With 1,000 on hand, pay the remainder from the CET panel. Expect 200 cash and zero debt. Press again and check that cash stays at 200. Reload the pre-payment save and check its original balances. Try payment during admission, then try the key with the panel open. Check for a single HUD notice per accepted request.
 - Menus/loading/scenes block or pause appropriate actions without replaying keys. Settings affect the next sentence.
 - Complete naturally and through sleep; approach both bed sides, repeat, test male/female V, wake-up landing, and walk-out release. No double time advancement.
 - Abort sleep without settling time; emergency-release after control returns, preserving paid fines/debt and completing property return.

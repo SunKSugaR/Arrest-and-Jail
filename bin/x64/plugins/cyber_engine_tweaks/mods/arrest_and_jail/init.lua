@@ -74,18 +74,30 @@ registerForEvent('onInit',function()
     sleep=Sleep.new(api,core); api.nativeSleep=sleep
     safe(function() api.prison=Prison.new(api) end)
     Observe('AAJSession','OnCommand',function(_,command,origin)
-        if command~=1 and command~=2 and command~=3 then return end
+        if command~=1 and command~=3 then return end
         if overlay then return end
         safe(function()
             if origin==0 or syncSession()~=origin or (fault and command~=3) then return end
             stage='key_binding'
             -- Only our own sleep may bypass the scene-tier gate for abort.
             if not api:canAct(command==3) then return end
-            print('[Arrest and Jail] Input: '..({'surrender','pay','emergency'})[command])
+            print('[Arrest and Jail] Input: '..(command==1 and 'surrender' or 'emergency'))
             if command==1 then core:surrender()
-            elseif command==2 then core:payDebt()
-            elseif command==3 then emergency() end
+            else emergency() end
         end)
+    end)
+    Observe('AAJSession','CheckPaymentContext',function(_,context,origin,keyPress)
+        context.blocked=true
+        safe(function()
+            if syncSession()~=origin or (keyPress and (overlay or fault)) then return end
+            context.transferPending=core.pending~=nil
+            context.releaseAttemptFinished=core.releaseAttempted and not core.pending or false
+            context.blocked=false
+        end)
+    end)
+    Observe('AAJSession','OnPaymentNotice',function(_,key,paid,remaining)
+        api.message=key=='AAJ-UI-068' and L(key,paid,remaining) or L(key)
+        print('[Arrest and Jail] '..api.message)
     end)
     -- Registration at initialization makes the title-screen settings page available.
     settings:registerNative()
@@ -179,7 +191,7 @@ registerForEvent('onDraw',function()
             elseif (state.escapeCase or 0)>0 then ImGui.TextWrapped(state.escapeCase>=3 and L("AAJ-UI-280") or L("AAJ-UI-278")) end
             ImGui.Text(L("AAJ-UI-002",api:debt()))
             if ImGui.Button(L("AAJ-UI-023")) then core:surrender() end
-            if ImGui.Button(L("AAJ-UI-022")) then core:payDebt() end
+            if ImGui.Button(L("AAJ-UI-022")) then session:PayDebt(lastSession,false) end
             if ImGui.Button(L("AAJ-UI-003")) then emergency() end
             if fault then ImGui.TextWrapped(L("AAJ-UI-265")) end
             if ImGui.CollapsingHeader(L("AAJ-UI-004")) then settings:draw() end
