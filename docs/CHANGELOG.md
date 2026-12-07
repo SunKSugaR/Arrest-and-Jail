@@ -1,6 +1,10 @@
 # Changelog
 
-Current package version: **0.10.1**. This file consolidates the former per-build release notes. Earlier investigations and deployment records remain in Git history. The developer reported on 2026-12-06 that implemented gameplay has passed in-game testing. Historical entries describe how that baseline developed.
+Current package version: **0.10.2**. This file consolidates the former per-build release notes. Earlier investigations and deployment records remain in Git history. The developer reported on 2026-12-06 that implemented gameplay has passed in-game testing. Historical entries describe how that baseline developed.
+
+## 0.10.2 — Blindfold controls in CET
+
+Open **Custody restraints** to wear or remove the blindfold during free play. The controls use the same face garment, vision and scanner behaviour as confinement. Removing the test blindfold restores the previous face equipment and EquipmentEx eye appearance. Recapture still enforces the sentence blindfold.
 
 ## 0.10.1 — Blindfold blackout while holding the scanner
 

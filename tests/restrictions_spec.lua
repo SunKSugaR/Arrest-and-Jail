@@ -36,7 +36,7 @@ local bridge={Pulse=function(_,p,combat,police,radius,handcuffs)
     eq(p,player);pulses=pulses+1;last={combat=combat,police=police,radius=radius,handcuffs=handcuffs};return not failed
 end,Reset=function(_,p)assert(p==nil or p==player);resets=resets+1;last=nil end,
 Diagnostic=function()return 'native diagnostic' end,
-WearingBlindfold=function()return false end,ManualRequested=function()return manual==true end,CustodyUnlocked=function()return unlocked==true end,
+WearingBlindfold=function()return player.mask==true end,ManualRequested=function()return manual==true end,CustodyUnlocked=function()return unlocked==true end,
 WardrobeSync=function(_,p)eq(p,player);local w=wardrobe;wardrobe=nil;return w or '' end,
 ConsumeKeyNotice=function()local k=keyNotice;keyNotice=false;return k==true end}
 Game={GetScriptableServiceContainer=function()return {GetService=function(_,name)
@@ -123,6 +123,9 @@ r:reset();assert(r:sync());assert(last)
 api.loading=true;assert(r:sync());eq(last,nil)
 api.loading=false;assert(r:sync());assert(last)
 manual=false;assert(r:sync());eq(last,nil)
+player.mask=true;assert(r:sync());assert(last and not last.handcuffs and not last.combat and not last.police)
+r:reset();assert(r:sync());assert(last)
+player.mask=false;assert(r:sync());eq(last,nil)
 -- A key unlock suppresses only forced cuffs, not the independent prison policy.
 state={phase=1,schema=2,restraintPolicy=1};unlocked=true
 assert(r:sync());eq(last,nil)

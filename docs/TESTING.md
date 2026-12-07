@@ -1,6 +1,6 @@
 # Testing and verification limits
 
-Current version: **0.10.1**. This is a regression guide for future changes and bug reproduction.
+Current version: **0.10.2**. This is a regression guide for future changes and bug reproduction.
 
 ## Gameplay test record
 
@@ -26,13 +26,14 @@ For changed scripts/resources, use [Development](DEVELOPMENT.md). Keep reports t
 
 ## Installation and facilities
 
-- One AAJ version installed; CET reports 0.10.1 and no AAJ script errors. Personal data and other mods preserved.
+- One AAJ version installed; CET reports 0.10.2 and no AAJ script errors. Personal data and other mods preserved.
 - Visit/test both cells from nearby and a distant district. Check floor, furniture, lighting, parking, and doorway clearance.
 - Both wall-query counts reach 5 before entry. Timeout returns to origin without fine or property loss.
 - Observe actual police paths along walls/doorways, distinguishing movement, animation displacement, and spawning inside. Record unit type and `fixedWorld`/`wallNPC`/`wallPlayer`.
 - Switching after leaving the current devices creates no competing beds or missing floor. Old-location sentences finish before safe migration.
 
 - Buy cuffs and keys at a refreshed general or junk vendor. Drop and retrieve loose cuffs, including a pair from a previous version. Check normal and emergency checkout with multiple pairs, a stored personal pair, and a save/load mid-return. Load a preview.5 save stopped at restraint collection. Confirm that the existing ledger returns the deposited belongings, loose and worn jail cuffs are collected, and a subsequent reload preserves the returned inventory.
+- In free play, open CET’s Custody restraints and wear the blindfold twice. Verify the face and wardrobe previews, scanner blackout and normal movement. Save/load, remove it twice, and check previous face and outfit gear, cuff state and the custody ledger. Verify that the panel cannot remove a required recapture blindfold.
 - Wear face gear and an EquipmentEx eye-slot appearance before recapture. Save/load in confinement and during release. Check both previews during confinement, and verify the original face gear and outfit appearance after release.
 
 ## Arrests and sentences

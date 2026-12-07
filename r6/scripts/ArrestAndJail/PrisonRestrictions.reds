@@ -273,6 +273,30 @@ public class AAJPrisonRestrictions extends ScriptableService {
 
   public final func WearingBlindfold(player: ref<PlayerPuppet>) -> Bool { return AAJBlindfoldWorn(player); }
 
+  public final func SetPanelBlindfold(player: ref<PlayerPuppet>, wear: Bool) -> String {
+    if !IsDefined(player) || !player.IsAttached() { return "player_unavailable"; }
+    let systems = GameInstance.GetScriptableSystemsContainer(player.GetGame());
+    let gear = systems.Get(n"AAJPrisonGear") as AAJPrisonGear;
+    if !IsDefined(gear) { return "gear_unavailable"; }
+    let quests = GameInstance.GetQuestsSystem(player.GetGame());
+    let phase = quests.GetFactStr("arrest_jail_v1_phase");
+    if (phase == 1 || phase == 2) && quests.GetFactStr("arrest_jail_v1_facilityId") == 2
+      && quests.GetFactStr("arrest_jail_v1_blindfolded") == 1
+      && quests.GetFactStr("arrest_jail_v1_emergency") == 0 && quests.GetFactStr("arrest_jail_v1_releaseArrived") == 0 {
+      return "sentence_blindfold";
+    }
+    if wear {
+      let custody = systems.Get(n"AAJCustodySystem") as AAJCustodySystem;
+      if phase == 3 || (phase == 2 && quests.GetFactStr("arrest_jail_v1_releaseArrived") == 1)
+        || (IsDefined(custody) && custody.GearPending()) { return "checkout_busy"; }
+      if !IsDefined(TweakDBInterface.GetItemRecord(t"Items.AAJBlindfold")) { return "gear_unavailable"; }
+      return gear.FitBlindfold(player) ? "mask_equipped" : "mask_pending";
+    }
+    if !ItemID.IsValid(gear.maskItem) && AAJBlindfoldWorn(player) { return "personal_mask"; }
+    if !gear.ReturnBlindfold(player) { return "mask_pending"; }
+    return AAJBlindfoldWorn(player) ? "personal_mask" : "mask_removed";
+  }
+
   public final func BlindfoldRequired() -> Bool {
     if !this.InScope() { return false; }
     let q = GameInstance.GetQuestsSystem(this.player.GetGame());

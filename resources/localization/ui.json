@@ -26,8 +26,8 @@
   },
   {
     "key": "AAJ-UI-005",
-    "en-us": "Handcuffs and keys",
-    "zh-cn": "手铐与钥匙"
+    "en-us": "Custody restraints",
+    "zh-cn": "收押约束"
   },
   {
     "key": "AAJ-UI-006",
@@ -1333,5 +1333,60 @@
     "key": "AAJ-UI-285",
     "en-us": "Blindfold blocks target identification",
     "zh-cn": "眼罩阻挡目标识别"
+  },
+  {
+    "key": "AAJ-UI-286",
+    "en-us": "Wear blindfold",
+    "zh-cn": "佩戴眼罩"
+  },
+  {
+    "key": "AAJ-UI-287",
+    "en-us": "Remove blindfold",
+    "zh-cn": "取下眼罩"
+  },
+  {
+    "key": "AAJ-UI-288",
+    "en-us": "Blindfold equipped",
+    "zh-cn": "眼罩：已佩戴"
+  },
+  {
+    "key": "AAJ-UI-289",
+    "en-us": "Blindfold off",
+    "zh-cn": "眼罩：未佩戴"
+  },
+  {
+    "key": "AAJ-UI-290",
+    "en-us": "Blindfold equipped. Close CET and hold the scanner control to test it.",
+    "zh-cn": "已戴上眼罩。关闭 CET 面板，长按扫描键即可测试。"
+  },
+  {
+    "key": "AAJ-UI-291",
+    "en-us": "Blindfold off.",
+    "zh-cn": "眼罩已取下。"
+  },
+  {
+    "key": "AAJ-UI-292",
+    "en-us": "This confinement sentence requires the blindfold until release.",
+    "zh-cn": "本次禁闭要求佩戴眼罩，出狱时会收回。"
+  },
+  {
+    "key": "AAJ-UI-293",
+    "en-us": "Blindfold equipment is unavailable. Check that the AAJ scripts and item records are loaded.",
+    "zh-cn": "眼罩装备尚未就绪，请检查 AAJ 脚本和物品记录是否已加载。"
+  },
+  {
+    "key": "AAJ-UI-294",
+    "en-us": "The equipment change could not finish. Close clothing menus and try again.",
+    "zh-cn": "装备切换尚未完成，请关闭服装菜单后重试。"
+  },
+  {
+    "key": "AAJ-UI-295",
+    "en-us": "Wait for admission or restraint collection to finish before fitting a blindfold.",
+    "zh-cn": "请等收押或用具回收完成后再佩戴眼罩。"
+  },
+  {
+    "key": "AAJ-UI-296",
+    "en-us": "A personal blindfold is equipped. Remove it in your inventory or wardrobe.",
+    "zh-cn": "当前佩戴的是个人眼罩，请在物品栏或衣柜中取下。"
   }
 ]

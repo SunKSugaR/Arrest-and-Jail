@@ -155,6 +155,22 @@ function Item.perform(api,action)
         or result=='equip_requested' or result=='unlocked' or result=='emergency_removed'
 end
 
+local blindfoldMessages={
+    mask_equipped="AAJ-UI-290", mask_removed="AAJ-UI-291", sentence_blindfold="AAJ-UI-292",
+    gear_unavailable="AAJ-UI-293", mask_pending="AAJ-UI-294", checkout_busy="AAJ-UI-295",
+    personal_mask="AAJ-UI-296", player_unavailable=messages.player_unavailable
+}
+
+local function setBlindfold(api,wear)
+    local allowed,reason=api:canAct(false)
+    if not allowed then api:notify(reason);return end
+    local bridge=api.restrictions:getBridge()
+    if not bridge then api:notify(L("AAJ-UI-142"));return end
+    local result=bridge:SetPanelBlindfold(api:player(),wear)
+    api.restrictions:sync()
+    api:notify(L(blindfoldMessages[result] or "AAJ-UI-293"))
+end
+
 function Item.draw(api)
     ImGui.TextWrapped(L("AAJ-UI-144"))
     ImGui.TextWrapped(L("AAJ-UI-145")..(Item.wardrobe and '' or L("AAJ-UI-146")))
@@ -167,5 +183,10 @@ function Item.draw(api)
         if ImGui.Button(entry[2]) then Item.perform(api,entry[1]) end
     end
     ImGui.TextWrapped(L("AAJ-UI-156"))
+    if bridge then
+        ImGui.TextWrapped(L(bridge:WearingBlindfold(api:player()) and "AAJ-UI-288" or "AAJ-UI-289"))
+    end
+    if ImGui.Button(L("AAJ-UI-286")) then setBlindfold(api,true) end
+    if ImGui.Button(L("AAJ-UI-287")) then setBlindfold(api,false) end
 end
 return Item

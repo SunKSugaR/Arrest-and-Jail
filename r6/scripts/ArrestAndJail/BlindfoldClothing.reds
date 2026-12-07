@@ -133,12 +133,14 @@ public func AAJBlindfoldWorn(player: ref<PlayerPuppet>) -> Bool {
 // paperdoll equipment. Include the issued face piece on both preview paths.
 public func AAJIssuedFaceForPreview(owner: ref<GameObject>) -> ItemID {
   let player = owner as PlayerPuppet;
-  let service = AAJPrisonRestrictions.Get();
-  if !IsDefined(player) || player != GetPlayer(player.GetGame()) || !IsDefined(service) || !service.BlindfoldRequired() {
-    return ItemID.None();
+  if !IsDefined(player) || player != GetPlayer(player.GetGame()) { return ItemID.None(); }
+  let gear = GameInstance.GetScriptableSystemsContainer(player.GetGame()).Get(n"AAJPrisonGear") as AAJPrisonGear;
+  if !IsDefined(gear) || !ItemID.IsValid(gear.maskItem) { return ItemID.None(); }
+  let equipment = EquipmentSystem.GetData(player);
+  if IsDefined(equipment) && equipment.GetItemInEquipSlot(gamedataEquipmentArea.Face, 0) == gear.maskItem {
+    return gear.maskItem;
   }
-  let face = EquipmentSystem.GetData(player).GetItemInEquipSlot(gamedataEquipmentArea.Face, 0);
-  return ItemID.GetTDBID(face) == t"Items.AAJBlindfold" ? face : ItemID.None();
+  return ItemID.None();
 }
 
 @wrapMethod(EquipmentSystem)

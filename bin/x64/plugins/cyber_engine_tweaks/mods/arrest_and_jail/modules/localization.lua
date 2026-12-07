@@ -7,7 +7,7 @@ local catalog = {
     ["AAJ-UI-002"]={"Outstanding fine: %d","欠款：%d"},
     ["AAJ-UI-003"]={"Emergency release / Abort sleep / Return from visit","紧急释放 / 中止睡眠 / 返回参观前"},
     ["AAJ-UI-004"]={"Gameplay settings","玩法配置"},
-    ["AAJ-UI-005"]={"Handcuffs and keys","手铐与钥匙"},
+    ["AAJ-UI-005"]={"Custody restraints","收押约束"},
     ["AAJ-UI-006"]={"Cell and maintenance","牢房与维护"},
     ["AAJ-UI-012"]={"Retry property return","重试归还暂管财物"},
     ["AAJ-UI-015"]={"Selected facility: ","当前设施："},
@@ -269,6 +269,17 @@ local catalog = {
     ["AAJ-UI-283"]={"Scanner active · Blindfold blocks target identification","扫描已开启 · 眼罩阻挡目标识别"},
     ["AAJ-UI-284"]={"Waiting for inventory to register prison restraints for collection.","正在等待背包就绪，以登记待收回的用具。"},
     ["AAJ-UI-285"]={"Blindfold blocks target identification","眼罩阻挡目标识别"},
+    ["AAJ-UI-286"]={"Wear blindfold","佩戴眼罩"},
+    ["AAJ-UI-287"]={"Remove blindfold","取下眼罩"},
+    ["AAJ-UI-288"]={"Blindfold equipped","眼罩：已佩戴"},
+    ["AAJ-UI-289"]={"Blindfold off","眼罩：未佩戴"},
+    ["AAJ-UI-290"]={"Blindfold equipped. Close CET and hold the scanner control to test it.","已戴上眼罩。关闭 CET 面板，长按扫描键即可测试。"},
+    ["AAJ-UI-291"]={"Blindfold off.","眼罩已取下。"},
+    ["AAJ-UI-292"]={"This confinement sentence requires the blindfold until release.","本次禁闭要求佩戴眼罩，出狱时会收回。"},
+    ["AAJ-UI-293"]={"Blindfold equipment is unavailable. Check that the AAJ scripts and item records are loaded.","眼罩装备尚未就绪，请检查 AAJ 脚本和物品记录是否已加载。"},
+    ["AAJ-UI-294"]={"The equipment change could not finish. Close clothing menus and try again.","装备切换尚未完成，请关闭服装菜单后重试。"},
+    ["AAJ-UI-295"]={"Wait for admission or restraint collection to finish before fitting a blindfold.","请等收押或用具回收完成后再佩戴眼罩。"},
+    ["AAJ-UI-296"]={"A personal blindfold is equipped. Remove it in your inventory or wardrobe.","当前佩戴的是个人眼罩，请在物品栏或衣柜中取下。"},
 }
 -- Remember recent rendered messages so the CET panel can refresh its last notice
 -- after a language change, including formatted values. History is bounded.
