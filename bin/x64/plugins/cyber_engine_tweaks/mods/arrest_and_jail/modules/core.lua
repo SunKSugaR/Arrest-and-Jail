@@ -150,7 +150,7 @@ function Core:directJail(stars)
     self:message(L("AAJ-UI-048",stars))
 end
 
-function Core:startRelease(emergency)
+function Core:startRelease(emergency, resuming)
     if self.pending and not emergency then return self:message(L("AAJ-UI-049")) end
     local allowed, reason = self.api:canAct()
     if not allowed then return self:message(reason) end
@@ -186,30 +186,26 @@ function Core:startRelease(emergency)
         return self:message(L("AAJ-UI-053"))
     end
     if self.api.nativeSleep and self.api.nativeSleep:active() then return self:message(L("AAJ-UI-029")) end
-    if state.prisonMode == 1 and not emergency and state.releaseArrived ~= 1 then
-        if not self.api:prisonReady() then return self:message(L("AAJ-UI-054")) end
-        if state.remaining > 0 then return self:message(L("AAJ-UI-055")) end
-        if state.phase ~= 2 and not (self.api.nativePrison and self.api.prison:isDoorOpen()) and (not Core.validPosition(state.gate)
-            or Core.distance(self.api:position(),state.gate) > self.config.interactionDistance) then
-            return self:message(L("AAJ-UI-056"))
+    local ready, gateAccessible = false, false
+    if state.prisonMode == 1 and not emergency and state.emergency ~= 1 and state.releaseArrived ~= 1 then
+        ready = self.api:prisonReady() == true
+        if ready and state.phase ~= 2 and state.remaining <= 0 then
+            gateAccessible = (self.api.nativePrison and self.api.prison:isDoorOpen())
+                or (Core.validPosition(state.gate) and Core.distance(self.api:position(), state.gate) <= self.config.interactionDistance)
         end
     end
-    if emergency and state.prisonMode == 1 and Core.validPosition(state.returnPoint) then
-        state.release = state.returnPoint
-    end
-    if not Core.validPosition(state.release) then return self:message(L("AAJ-UI-057")) end
-    -- Persist release intent BEFORE advancing time, making a reload idempotent.
-    state.phase = 2
-    state.emergency = emergency and 1 or state.emergency
-    self.api:writeState(state)
-    if emergency and self.api.custody then self.api.custody:abort() end
-    if state.releaseArrived == 1 then
-        -- Arrival already committed in this save; continue returning anywhere.
-    elseif state.prisonMode == 1 and not emergency then
+    local action = self.api:beginCheckout(emergency == true, ready, gateAccessible == true)
+    if action == 'facility' then return self:message(L("AAJ-UI-054")) end
+    if action == 'serving' then return self:message(L("AAJ-UI-055")) end
+    if action == 'gate' then return self:message(L("AAJ-UI-056")) end
+    if action == 'target' then return self:message(L("AAJ-UI-057")) end
+    if action == 'inactive' then return end
+    if emergency and not resuming and self.api.custody then self.api.custody:abort() end
+    if action == 'walk' then
         self.api:openPrisonDoor()
         self:message(self.api.nativePrison and L("AAJ-UI-058") or L("AAJ-UI-059"))
-    else
-        self.api:teleport(state.release)
+    elseif action == 'teleport' then
+        self.api:teleport(self.api:readState().release)
     end
     self.pending = {kind = 'release', elapsed = 0}
     self.releaseAttempted = true
@@ -351,38 +347,26 @@ function Core:update(dt)
             end
         elseif p.kind == 'release' then
             if state.phase == 0 then self:reset(); return end
-            local releaseRadius = state.prisonMode == 1 and state.emergency ~= 1 and .9 or 2
-            if state.releaseArrived == 1 or (Core.distance(self.api:position(), state.release) <= releaseRadius
-                and (not self.api.nativePrison or state.prisonMode~=1 or state.emergency==1 or self.api.prison:isDoorOpen())) then
-                if state.releaseArrived ~= 1 then
-                    state.releaseArrived = 1
-                    self.api:writeState(state) -- Persist before time or inventory changes.
+            local distance, doorOpen = -1, true
+            if state.releaseArrived ~= 1 and Core.validPosition(state.release) then
+                distance = Core.distance(self.api:position(), state.release)
+                if self.api.nativePrison and state.prisonMode == 1 and state.emergency ~= 1 then
+                    doorOpen = self.api.prison:isDoorOpen() == true
                 end
-                -- Release owned weapon restrictions BEFORE custody restores equipment.
-                -- This also runs when an unfinished return is resumed from a save.
+            end
+            if self.api:confirmCheckoutArrival(distance, doorOpen) then
+                state.releaseArrived = 1
                 if self.api.restrictions then self.api.restrictions:sync(state) end
-                if self.api.collectPrisonGear and state.gearCollected~=1 then
-                    if self.api:collectPrisonGear() then
-                        state.gearCollected=1
-                        self.api:writeState(state)
-                    end
+                local result = self.api:settleCheckout()
+                if result == 'unavailable' then return self:message(L("AAJ-UI-080")) end
+                if result == 'gear' then return self:message(L("AAJ-UI-284")) end
+                if result == 'returning' or result == 'failed' then
+                    return self.api.custody:checkoutNotice(result)
                 end
-                if not self.api:settleCheckoutTime() then return end
-                if state.custodyPolicy==1 or (self.api.custody and self.api.custody:pending()) then
-                    if not self.api.custody then return self:message(L("AAJ-UI-080")) end
-                    local done,message=self.api.custody:restore()
-                    if not done then self.api.custody:notice(message);return end
-                end
-                if self.api.collectPrisonGear and state.gearCollected~=1 then
-                    return self:message(L("AAJ-UI-284"))
-                end
-                if state.facilityId==2 and state.prisonMode==1 and state.emergency~=1 and self.api.setFact then
-                    self.api:setFact('confinementCompleted',1)
-                end
-                self.api:clearState()
+                if result ~= 'complete' and result ~= 'returned' then return end
                 self.pending = nil
                 self:message(L("AAJ-UI-081"))
-                if state.custodyPolicy==1 and self.api.custody.returnNotice then self:message(self.api.custody:returnNotice()) end
+                if result == 'returned' then self.api.custody:checkoutNotice(result, state.custodyPolicy == 1) end
             elseif p.elapsed >= self.config.transferTimeout then
                 self.pending = nil
                 self:message(L("AAJ-UI-082"))
@@ -394,7 +378,7 @@ function Core:update(dt)
         -- A load resumes release exactly once. A runtime timeout needs a manual retry.
         if not self.releaseAttempted or (self.api.nativePrison and state.prisonMode==1 and state.emergency~=1) then
             self.releaseAttempted = true
-            self:startRelease(state.emergency == 1)
+            self:startRelease(state.emergency == 1, true)
         end
         return
     end

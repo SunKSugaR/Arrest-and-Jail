@@ -314,8 +314,16 @@ end
 function Adapter:serveRest(target)
     return AAJSentenceClock.ServeRest(Game.GetQuestsSystem(), Game.GetTimeSystem(), target)
 end
-function Adapter:settleCheckoutTime()
-    return AAJSentenceClock.SettleCheckout(Game.GetQuestsSystem(), Game.GetTimeSystem())
+function Adapter:beginCheckout(emergency, ready, gateAccessible)
+    return AAJSentenceCheckout.Begin(Game.GetQuestsSystem(), emergency, ready, gateAccessible)
+end
+
+function Adapter:confirmCheckoutArrival(distance, doorOpen)
+    return AAJSentenceCheckout.ConfirmArrival(Game.GetQuestsSystem(), distance, doorOpen)
+end
+
+function Adapter:settleCheckout()
+    return AAJSentenceCheckout.Settle(Game.GetQuestsSystem(), Game.GetTimeSystem(), self:player(), self:custodyBridge())
 end
 
 return Adapter

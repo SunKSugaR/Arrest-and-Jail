@@ -68,8 +68,8 @@ local beforeRepeat=#writes
 eq(a:commitBooking(state,false),-2);eq(commits,1);a:clearState()
 eq(#writes,beforeRepeat+1)
 a:setFact('phase',2);a:setFact('releaseArrived',1)
-a:setFact('releaseTime',8000);eq(a:settleCheckoutTime(),true);eq(clock,9000)
-a:setFact('releaseTime',10000);eq(a:settleCheckoutTime(),true);eq(clock,10000);a:clearState()
+a:setFact('releaseTime',8000);eq(AAJSentenceClock.SettleCheckout(quests,time),true);eq(clock,9000)
+a:setFact('releaseTime',10000);eq(AAJSentenceClock.SettleCheckout(quests,time),true);eq(clock,10000);a:clearState()
 print('Adapter: fact round-trip, save isolation, money, request and time contracts passed')
 
 local policy=require('modules/profiles').resolve(require('config'),2)
@@ -169,7 +169,10 @@ for _=1,2 do
     local checkout=a:readState()
     eq(checkout.phase,2);eq(checkout.releaseArrived,1);eq(checkout.jail,nil);eq(checkout.origin,nil)
     eq(checkout.release.x,-987654.321);eq(checkout.release.yaw,-155.555)
-    a:writeState(checkout)
+    local beforeResume=#writes
+    eq(a:beginCheckout(false,false,false),'arrived')
+    eq(a:confirmCheckoutArrival(-1,false),true)
+    eq(#writes,beforeResume)
     eq(facts.arrest_jail_v1_exit_x,-987654321);eq(a:fact('releaseTime'),50001)
     eq(a:fact('paid'),1200);eq(a:debt(),800);eq(a:fact('gearRecovery'),1)
     facts=transfer
@@ -186,6 +189,38 @@ local beforeInvalid=#writes
 eq(pcall(function() a:writeState({phase=2}) end),false)
 eq(#writes,beforeInvalid);eq(a:fact('phase'),3)
 facts=original
+
+-- A legacy checkout with a held item and no policy flag still uses the ledger.
+-- The missing bridge and an unfinished return both preserve the checkout.
+local function checkoutRecovery()
+    facts={arrest_jail_v1_phase=1, arrest_jail_v1_prisonMode=1,
+        arrest_jail_v1_returnPoint_valid=1, arrest_jail_v1_returnPoint_x=-987654321,
+        arrest_jail_v1_returnPoint_yaw=-155555}
+    eq(a:beginCheckout(true,false,false),'teleport')
+    eq(a:fact('exit_x'),-987654321);eq(a:fact('exit_yaw'),-155555)
+    local beforeResume=#writes
+    eq(a:beginCheckout(false,false,false),'teleport');eq(#writes,beforeResume)
+    local ledger=nil
+    a.custodyBridge=function() return ledger end
+    eq(a:settleCheckout(),'inactive');eq(a:confirmCheckoutArrival(2.1,false),false)
+    eq(a:confirmCheckoutArrival(2,false),true);eq(a:settleCheckout(),'unavailable')
+    eq(a:fact('phase'),2)
+    local collections,bursts,started=0,0,false
+    ledger={
+        StartGearReturn=function() collections=collections+1;return true end,
+        GearPending=function() return false end,
+        Phase=function() return started and 3 or 2 end,
+        Pending=function() return true end,
+        BeginReturn=function() assert(not started);started=true end,
+        Return=function() bursts=bursts+1;return ({2,-1,1})[bursts] end
+    }
+    eq(a:settleCheckout(),'returning');eq(a:fact('phase'),2)
+    eq(a:settleCheckout(),'failed');eq(a:fact('phase'),2)
+    eq(a:settleCheckout(),'returned');eq(a:fact('phase'),0)
+    eq(a:settleCheckout(),'inactive');eq(collections,1);eq(bursts,3)
+    a.custodyBridge=nil;facts=original
+end
+checkoutRecovery()
 
 local flags={attached=true,highLevel=1,sceneTier=1}
 local defs={}

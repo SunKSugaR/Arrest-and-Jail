@@ -60,7 +60,8 @@ do
     c:update({phase=1,custodyPolicy=0});assert(b.requests==1) -- failed booking/old sentence
     a.state={phase=1};c:retry();assert(b.requests==1)
     a.state={phase=2};c:retry();assert(b.requests==1)
-    a.state.releaseArrived=1;c:retry();assert(b.requests==2)
+    a.state.releaseArrived=1;c:retry();assert(b.requests==2 and b.returns==1)
+    c:update(a.state);assert(b.returns==1) -- checkout owns the next burst
 end
 do
     local c,a,b=fixture();b.phase=2;assert(c:pending())
@@ -121,7 +122,7 @@ do
     c:update({phase=1,custodyPolicy=1});c:update({phase=0,escapeCase=1});c:update({phase=2})
     assert(not b.gearRetries)
     c:update({phase=2,releaseArrived=1});c:update({phase=0})
-    assert(b.gearRetries==2 and b.returns==0)
+    assert(b.gearRetries==1 and b.returns==0)
     a.state.gearRecovery=1
     function a:collectPrisonGear()return self.ready end
     function a:setFact(k,v)self.state[k]=v end

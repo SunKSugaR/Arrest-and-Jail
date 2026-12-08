@@ -41,7 +41,7 @@ lua.execute((ROOT / 'tests/handcuff_item_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/handcuff_actions_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/restrictions_spec.lua').read_text(encoding='utf-8'))
 from snapshot_contract import load_snapshot_methods
-for script in ('SentenceSnapshot', 'ArrestTransfer', 'OwnedSleep', 'SentenceClock'):
+for script in ('SentenceSnapshot', 'ArrestTransfer', 'OwnedSleep', 'SentenceClock', 'SentenceCheckout'):
     load_snapshot_methods(lua, (ROOT / f'r6/scripts/ArrestAndJail/{script}.reds').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/core_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/custody_spec.lua').read_text(encoding='utf-8'))

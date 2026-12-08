@@ -1,10 +1,12 @@
 local Core = require('modules/core')
 local config = require('config')
 local count = 0
+IsDefined = function(value) return value ~= nil end
 MaxF = math.max
 Max, FloorF = math.max, math.floor
 GameTime = {GetSeconds=function(n)return n end}
 NewObject = function(name)
+    if name=='AAJSavedPosition' then return {} end
     if name=='AAJSentenceClock' then return setmetatable({fraction=0},{__index=AAJSentenceClock}) end
     assert(name=='AAJArrestTransfer')
     return setmetatable({facilityWait=0, arrivalWait=0, entrySeen=false, clearRequests=0, clearRetry=0}, {__index=AAJArrestTransfer})
@@ -78,7 +80,27 @@ local function fixture(stars, money)
     end
     function a:tickSentence(clock, dt) return clock:Tick(quests,time,dt) end
     function a:serveRest(target) return AAJSentenceClock.ServeRest(quests,time,target) end
-    function a:settleCheckoutTime() return AAJSentenceClock.SettleCheckout(quests,time) end
+    function quests:GetFactStr(key)
+        local name,axis=key:match('^arrest_jail_v1_(%w+)_(%w+)$')
+        local point=a.state[name=='exit' and 'release' or name]
+        if axis=='valid' then return point and 1 or 0 end
+        return point[axis]*1000
+    end
+    function quests:SetFactStr(key,value)
+        local axis=assert(key:match('^arrest_jail_v1_exit_(%w+)$'))
+        if axis=='valid' and value==0 then a.state.release={} end
+        if axis~='valid' then a.state.release[axis]=value/1000 end
+    end
+    local ledger={}
+    function ledger:StartGearReturn() return not a.collectPrisonGear or a:collectPrisonGear() end
+    function ledger:GearPending() return false end
+    function ledger:Pending() return a.custody and a.custody:pending() or false end
+    function ledger:Phase() return self.returnPhase or 2 end
+    function ledger:BeginReturn() self.returnPhase=3 end
+    function ledger:Return() return a.custody:restore() and 1 or 0 end
+    function a:beginCheckout(...) return AAJSentenceCheckout.Begin(quests,...) end
+    function a:confirmCheckoutArrival(...) return AAJSentenceCheckout.ConfirmArrival(quests,...) end
+    function a:settleCheckout() return AAJSentenceCheckout.Settle(quests,time,self,ledger) end
     return Core.new(a,config), a
 end
 local function book(c) c:surrender(); c:update(.25); c:update(.25) end
@@ -451,7 +473,8 @@ local function custodyFixture()
     function v:store()self.stores=self.stores+1;self.held=true;return self.storeResult,'custody pending' end
     function v:abort()self.aborted=self.aborted+1 end
     function v:restore()self.returns=self.returns+1;if self.returnReady then self.held=false end;return self.returnReady,'return pending' end
-    function v:notice(t)self.noticeText=t end
+    function v:checkoutNotice(t)self.noticeText=t end
+    v.notice=v.checkoutNotice
     a.custody=v
     return c,a,v
 end
@@ -529,7 +552,7 @@ test('normal prison arrival is required once, including an open native door',fun
     function v:pending()return false end
     function v:store()return 1 end
     function v:restore()self.returns=self.returns+1;return self.ready end
-    function v:notice()end
+    function v:checkoutNotice()end
     a.custody=v;book(c);a:serveRest(a.state.releaseTime)
     a.open=true;c:update(.25);eq(a.state.phase,2)
     c:update(.25);eq(v.returns,0) -- still at bed
@@ -555,7 +578,7 @@ test('normal release removes combat restrictions before returning and equipping 
     a.restrictions={sync=function(_,state)
         eq(state.releaseArrived,1);eq(a.state.releaseArrived,1);cleaned=true
     end}
-    a.custody={pending=function()return false end,store=function()return 1 end,notice=function()end,
+    a.custody={pending=function()return false end,store=function()return 1 end,checkoutNotice=function()end,
         restore=function()assert(cleaned,'equipment restored while restricted');returns=returns+1;return returns>2 end}
     book(c);a:serveRest(a.state.releaseTime);a.open=true;c:update(.25)
     c:update(.25);eq(cleaned,false);eq(returns,0) -- still inside, not yet authorized to restore
@@ -584,6 +607,7 @@ local function severeFixture(stars)
     function v:store()self.stores=self.stores+1;self.held=true;return 1 end
     function v:restore()self.returns=self.returns+1;self.held=false;return true end
     function v:abort()self.aborted=true end
+    function v:checkoutNotice()end
     a.custody=v
     return c,a,v
 end

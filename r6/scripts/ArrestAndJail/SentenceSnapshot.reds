@@ -5,6 +5,16 @@ public class AAJSavedPosition extends IScriptable {
   public let z: Int32;
   public let yaw: Int32;
 
+  // Same world-coordinate and yaw limits as Core.validPosition, in thousandths.
+  private static func InBounds(value: Int32) -> Bool {
+    return value >= -1000000000 && value <= 1000000000;
+  }
+
+  public static func Valid(point: ref<AAJSavedPosition>) -> Bool {
+    return IsDefined(point) && AAJSavedPosition.InBounds(point.x) && AAJSavedPosition.InBounds(point.y)
+      && AAJSavedPosition.InBounds(point.z) && AAJSavedPosition.InBounds(point.yaw);
+  }
+
   public static func Read(quests: ref<QuestsSystem>, prefix: String) -> ref<AAJSavedPosition> {
     if quests.GetFactStr(prefix + "_valid") != 1 { return null; }
     let point = new AAJSavedPosition();

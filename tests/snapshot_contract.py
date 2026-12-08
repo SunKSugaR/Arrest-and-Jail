@@ -24,7 +24,7 @@ def load_snapshot_methods(lua, source):
             code = code.replace('new Vector4(', 'Vector4.new(').replace('Cast<Float>(', '(')
             code = code.replace(').Teleport(', '):Teleport(').replace(').QueueRequest(', '):QueueRequest(')
             code = code.replace(').GetHeatStageAsInt(', '):GetHeatStageAsInt(')
-            code = re.sub(r'\b(quests|player|this|time|bridge)\.(\w+)\(', r'\1:\2(', code)
+            code = re.sub(r'\b(quests|player|this|time|bridge|custody)\.(\w+)\(', r'\1:\2(', code)
             code = code.replace('} else {', 'else')
             code = code.replace('{', 'then').replace('}', 'end')
             code = code.replace('let rotation: EulerAngles;', 'local rotation = {};')

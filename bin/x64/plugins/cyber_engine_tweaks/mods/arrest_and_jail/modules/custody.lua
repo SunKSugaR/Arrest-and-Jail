@@ -52,6 +52,18 @@ function Custody:restore()
     self:capture('return_complete')
     return true
 end
+function Custody:checkoutNotice(result, showReturn)
+    if result=='returned' then
+        self:capture('return_complete')
+        if showReturn then self:notice(self:returnNotice()) end
+    elseif result=='failed' then
+        self:capture('return_failed',true)
+        local bridge=self:bridge()
+        self:notice(bridge and L("AAJ-UI-090")..bridge:Problem()..L("AAJ-UI-091") or L("AAJ-UI-089"))
+    else
+        self:notice(L("AAJ-UI-092"))
+    end
+end
 function Custody:update(state)
     if (state.escapeCase or 0)>0 then return end
     local b=self:bridge()
@@ -60,7 +72,7 @@ function Custody:update(state)
         -- Snapshot retries belong to the emergency checkout that requested them.
         if state.phase~=0 or self.api:collectPrisonGear() then self.api:setFact('gearRecovery',0) end
     end
-    if (state.phase==0 or (state.phase==2 and state.releaseArrived==1)) and b:GearPending() then
+    if state.phase==0 and b:GearPending() then
         b:RetryGearReturn(self.api:player())
     end
     if not b:Pending() then return end
@@ -69,7 +81,7 @@ function Custody:update(state)
         if b:RecoverLegacyReturn() then self:capture('legacy_return_resumed') end
     end
     -- Recover interrupted cancellation/booking rollback even after a save reload.
-    if state.phase==0 or (state.custodyPolicy or 0)==0 then
+    if state.phase==0 or (state.phase~=2 and (state.custodyPolicy or 0)==0) then
         local done,message=self:restore()
         if done then self:notice(self:returnNotice())
         else self:notice(message) end
@@ -87,6 +99,7 @@ function Custody:retry()
     end
     self.lastNotice=nil
     self:abort()
+    if state.phase==2 then return self:notice(L("AAJ-UI-092")) end
     local done,message=self:restore()
     self:notice(done and self:returnNotice() or message)
 end
