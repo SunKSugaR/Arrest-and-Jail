@@ -26,11 +26,8 @@ function Sleep:migrate()
         return false
     end
     if not self.api:canAct() then return false end
-    local system=Game.GetDynamicEntitySystem()
-    if not system or not system:IsReady() or not system:IsRestored() then return false end
-    for _,tag in ipairs({'aaj_native_door_probe_v1','aaj_lab_bed_anchor_v1'}) do
-        for _,id in ipairs(system:GetTaggedIDs(CName.new(tag))) do system:DeleteEntity(id) end
-    end
+    local owner=Game.GetScriptableSystemsContainer():Get(CName.new('AAJFacilityDevices'))
+    if not owner or not owner:RetireLegacyLab() then return false end
     for _,k in ipairs({'enabled','done','phaseAck','entered','tier4Seen','exitRequested','exitDone','retry','sentenceTarget'}) do set(k,0) end
     set('settled',1);self.api:setFact('lab_enabled',0)
     self.api:notify(L("AAJ-UI-158"))

@@ -77,10 +77,17 @@ assert(time.now==50000 and settlements==2 and api.state.remaining==0 and f('sett
 quests.failReceipt=false;sleep=Sleep.new(api,core);sleep:update(.25);sleep:update(.25)
 assert(settlements==2 and f('settled')==1 and not sleep:active())
 local removed={}
-Game.GetDynamicEntitySystem=function()return{
+local labEntities={aaj_native_door_probe_v1=true,aaj_lab_bed_anchor_v1=true}
+GameInstance.GetDynamicEntitySystem=function()return{
     IsReady=function()return true end,IsRestored=function()return true end,
-    GetTaggedIDs=function(_,tag)return{tag}end,DeleteEntity=function(_,id)removed[#removed+1]=id end}end
+    IsManaged=function(_,id)return labEntities[id] end,GetEntity=function()return nil end,
+    GetTaggedIDs=function(_,tag)return labEntities[tag] and {tag} or {} end,
+    DeleteEntity=function(_,id)removed[#removed+1]=id;return true end}end
+local deviceOwner=setmetatable({retiring={}}, {__index=AAJFacilityDevices})
+Game.GetScriptableSystemsContainer=function()return {Get=function()return deviceOwner end} end
 facts.lab_enabled=1;press();assert(not sleep:migrate() and #removed==0)
-set('busy',0);set('request',0);set('abort',0);assert(sleep:migrate())
+set('busy',0);set('request',0);set('abort',0);assert(not sleep:migrate())
+assert(not sleep:migrate() and facts.lab_enabled==1 and #removed==2)
+labEntities={};assert(sleep:migrate())
 assert(#removed==2 and facts.lab_enabled==0)
 print('Native sleep: native completion/landing, load resume, no repeat settlement, abort, timeout, stale sentence and legacy lab migration passed')

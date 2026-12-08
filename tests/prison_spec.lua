@@ -6,11 +6,18 @@ for i,key in ipairs({'x','y','z','yaw'}) do
     near(Layout.severeAnchors.nativeBed[key],SEVERE_BED_ANCHOR[i])
     near(Layout.severeAnchors.nativeDoor[key],SEVERE_DOOR_ANCHOR[i])
 end
-local entities,tags,created,deleted={},{},0,0
+local entities,created,deleted={},0,0
 local system={}
 function system:IsReady()return true end
 function system:IsRestored()return true end
-function system:GetTaggedIDs(tag)return tags[tag] and {tags[tag]} or {} end
+function system:GetTaggedIDs(tag)
+    local ids={}
+    for id,entity in pairs(entities) do if entity.tag==tag then ids[#ids+1]=id end end
+    table.sort(ids)
+    return ids
+end
+function system:IsManaged(id)return entities[id]~=nil end
+function system:IsSpawning(id)return self.spawning==id end
 function system:CreateEntity(spec)
     created=created+1
     local e={point=spec.position,rotation=spec.orientation,attached=true,path=spec.templatePath,tag=spec.tags[1]}
@@ -18,13 +25,13 @@ function system:CreateEntity(spec)
     function e:GetWorldYaw()return self.rotation.yaw end
     function e:IsAttached()return self.attached end
     function e:SetWorldTransform()error('Native door must not be moved to open')end
-    entities[created]=e;tags[e.tag]=created;return created
+    entities[created]=e;return created
 end
-function system:GetEntity(id)return entities[id]end
+function system:GetEntity(id)if self.spawning~=id then return entities[id] end end
 function system:IsSpawned(id)return entities[id] and entities[id].attached end
 function system:DeleteEntity(id)
-    if entities[id] then tags[entities[id].tag]=nil end
-    entities[id]=nil;deleted=deleted+1
+    if entities[id] then entities[id].attached=false end
+    entities[id]=nil;deleted=deleted+1;return true
 end
 local bridge={locked=false,open=false,requests=0}
 function bridge:IsReady(id)return entities[id]~=nil and not self.missing and not self.dormant end
@@ -56,8 +63,24 @@ CName={new=function(v)return v end}
 Vector4={new=function(x,y,z,w)return{x=x,y=y,z=z,w=w}end}
 EulerAngles={new=function(_,_,yaw)return{yaw=yaw}end,ToQuat=function(v)return v end}
 ResRef={FromString=function(p)return p end}
-NewObject=function()return{}end
+GameInstance.GetDynamicEntitySystem=Game.GetDynamicEntitySystem
+EntityID={IsDefined=function(id)return id~=nil and id~=0 end}
+Vector4.Distance=require('modules/core').distance
+EulerAngles.ToQuat=function(v)return {yaw=v.Yaw or v.yaw} end
+ArrayPush=table.insert
+ArraySize=function(items)return #items end
+ArrayClear=function(items)for i=#items,1,-1 do items[i]=nil end end
+NewObject=function(name)
+    if name=='AAJFacilityScan' then return setmetatable({stale={}}, {__index=AAJFacilityScan}) end
+    if name=='DynamicEntitySpec' then return {tags={}} end
+    return {}
+end
+local owner=setmetatable({retiring={}}, {__index=AAJFacilityDevices})
+Game.GetScriptableSystemsContainer=function()return {Get=function(_,name)
+    assert(name=='AAJFacilityDevices');return owner
+end}end
 local api={}
+function api:position()return self.point or point(-999)end
 function api:setFact(key,value)assert(key=='escapeHack');bridge.escapeHack=value end
 function api:notify(t)self.message=t end
 local p=setmetatable({api=api,layout={origin=point(100)},timer=0,ready=false},Prison)
@@ -76,7 +99,7 @@ local n=bridge.requests;p:update(1,{phase=1,remaining=60});assert(bridge.request
 p:update(1,{phase=1,remaining=0});assert(not bridge.request and not p:isDoorOpen())
 bridge.locked=false;bridge.open=true;assert(p:isDoorOpen())
 p:reset();assert(navigation.count==0);p:update(1,{phase=0});assert(created==3)
-p.layout.origin=point(200,50,12,90);p:update(1,{phase=0});assert(created==6 and deleted==3)
+p.layout.origin=point(200,50,12,90);assert(not p:update(1,{phase=0}));p:update(1,{phase=0});assert(created==6 and deleted==3)
 local bed=Layout.world(p.origin,Layout.anchors.nativeBed)
 near(entities[p.bedID].point.x,bed.x);near(entities[p.bedID].point.y,bed.y)
 local landing=Layout.world(bed,point(-1.15,.10,0,-90))
@@ -85,6 +108,7 @@ near(landing.x,expected.x);near(landing.y,expected.y)
 bridge.tagMissing=true;p:reset();assert(p:update(1,{phase=0}) and not bridge.tagMissing)
 api.booking=true;p:update(1,{phase=0});assert(bridge.request)
 api.booking=false
+assert(not p:update(1,{phase=1,prisonMode=1,remaining=60,roomOrigin=point(300)}))
 p:update(1,{phase=1,prisonMode=1,remaining=60,roomOrigin=point(300)})
 near(p.origin.x,300)
 entities[p.bedID].attached=false;assert(not p:update(16,{phase=1,prisonMode=1,roomOrigin=point(300)}))
@@ -106,7 +130,7 @@ assert(p:update(1,{phase=3,prisonMode=1,roomOrigin=point(300)}))
 assert(created==previousCreated and p:diagnostic().reason=='ready')
 -- Only missing entities are rebuilt, at the same origin; healthy entities stay.
 p.layout.activeFacility=nil
-p:update(1,{phase=0})
+assert(not p:update(1,{phase=0}));assert(p:update(1,{phase=0}))
 local oldBody,oldDoor=p.staticID,p.doorID
 system:DeleteEntity(p.bedID)
 p:update(25,{phase=0});local beforeRebuild=created
@@ -126,6 +150,7 @@ api.nativeSleep=nil
 local beforeRotation=created
 p.layout.activeFacility=nil
 p.layout.origin.yaw=p.layout.origin.yaw+90
+assert(not p:update(1,{phase=0}))
 p:update(1,{phase=0})
 assert(created==beforeRotation+3)
 near(entities[p.staticID]:GetWorldYaw(),p.layout.origin.yaw)
@@ -152,7 +177,6 @@ local initRequests=bridge.initRequests[p.bedID]+bridge.initRequests[p.doorID]
 p:update(3,{phase=0})
 assert(bridge.initRequests[p.bedID]+bridge.initRequests[p.doorID]==initRequests,'Do not reinitialize ready devices')
 -- Keep independent placements while only one native scene anchor is live.
-function api:position()return self.point or point(-999)end
 function api:player()return {GetVelocity=function()return {z=api.verticalSpeed or 0} end} end
 function api:readState()return self.state or {phase=0}end
 function api:canAct()return true end
@@ -178,6 +202,7 @@ for _,entity in pairs(entities) do if entity.tag=='aaj_lab_bed_anchor_v1' then c
 assert(countBeds==1)
 -- A serving snapshot overrides subsequent configuration, even when feature is off.
 local snapshot=point(800,60,20,180)
+assert(not p:update(1,{phase=1,prisonMode=1,facilityId=2,roomOrigin=snapshot,remaining=100}))
 p:update(1,{phase=1,prisonMode=1,facilityId=2,roomOrigin=snapshot,remaining=100})
 near(p.origin.x,800);assert(p.facilityId==2)
 api.state={phase=1};p:select(1);assert(p:selectedFacility()==2)
@@ -194,13 +219,28 @@ assert(p.facilityId==1 and p.layout.origin==ordinaryOrigin and p.layout.severeOr
 -- bed is created, even if the body is already removed from the tag index.
 local realDelete=system.DeleteEntity
 local queued={}
-function system:DeleteEntity(id)queued[#queued+1]=id end
+function system:DeleteEntity(id)queued[#queued+1]=id;return true end
 p:select(2);local beforeAsync=created
 assert(not p:update(1,{phase=0}));assert(not p:update(1,{phase=0}))
 assert(created==beforeAsync and p.reason=='waiting_facility_detach')
+local oldBed=entities[p.bedID or owner.bedID]
 for _,id in ipairs(queued) do realDelete(system,id) end
+-- Removing the ID from Codeware precedes scene detach. A reset must still wait.
+oldBed.attached=true;p:reset()
+assert(not p:update(1,{phase=0}) and created==beforeAsync and p.reason=='waiting_facility_detach')
+oldBed.attached=false
 system.DeleteEntity=realDelete
 assert(p:update(1,{phase=0}) and created==beforeAsync+3)
+-- Recover a duplicated tag, then restore during a pending spawn without churning devices.
+local originalBed=p.bedID
+local copy=entities[originalBed]
+local duplicate=system:CreateEntity({position=copy.point,orientation=copy.rotation,templatePath=copy.path,tags={copy.tag}})
+local beforeRepair=created
+p:reset();assert(not p:update(1,{phase=0}));assert(p:update(1,{phase=0}))
+assert(p.bedID==originalBed and not entities[duplicate] and created==beforeRepair)
+system.spawning=originalBed;p:reset()
+assert(not p:update(1,{phase=0}) and p.reason=='waiting_facility_spawn' and created==beforeRepair)
+system.spawning=nil;assert(p:update(1,{phase=0}) and p.bedID==originalBed and created==beforeRepair)
 -- Resetting Lua does not permit switching a live building under the player.
 api.point=p.origin;p:reset();p.layout.selectedFacility=1;p.layout.activeFacility=nil
 local beforeNear=created

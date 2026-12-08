@@ -15,7 +15,7 @@ Resume on `codex/pure-redscript-refactor`. Phase 3 is in progress on the local 1
 
 **Verification to carry forward.** The player confirmed the checkout build at `c8fa9ab` passed in game. The player also tested the confinement, escape and recapture build at `1d7585d` in game and reported no issues. The player reported successful in-game retests of the custody/restriction fixes and session/key dispatch. On the affected legacy save, selecting **Remove blindfold** once after loading cleared the stale preview and third-person appearance. The previous build at `dcbd7dc` passed the automated suite, offline script compilation and deployment verification for 48 files. The rare free-admission fall has an automated rollback case. An in-game retest of that case, the latest panel layout and an end-to-end run without CET remain open.
 
-### Resume phase 3 at facility device ownership
+### Resume phase 3 at sentence-driven facility updates
 
 `AAJSentenceSnapshot` reads and writes the 0.10.2 quest facts. The CET adapter passes signed integer thousandths for coordinates and yaw, preserving the original rounding across the RTTI boundary. Phase 0 reads only phase, escape case and gear recovery. Phases 3, 1 and 2 restore the accepted arrest, serving sentence and checkout respectively. The Lua controller interprets the restored state and validates accepted arrests. Booking stages the snapshot and calls the native wallet commit synchronously. Other snapshot saves publish the phase last.
 
@@ -33,7 +33,9 @@ The adapter suite loads synthetic 0.10.2 facts for a staged free transfer and an
 
 `AAJConfinement` checks the live outward crossing before enforcing the cell radius. A load, gameplay pause, unavailable cell or corrective teleport discards the previous sample. The native observer writes pending case 2 for an ordinary escape or 4 for a severe escape, then closes the serving phase. It requests three or five stars respectively and acknowledges the case once the game reports the target. Losing heat after acknowledgement leaves the case open. Ordinary recapture selects the severe profile at a minimum rank of three. A severe escape awaits special admission. Booking closes the case only after successful payment or free admission. Lua still supplies door observations, facility layout and configured profile values.
 
-Next, migrate ownership of the tagged facility doors and beds, including recovery on load and cleanup when changing facilities.
+`AAJFacilityDevices` restores tagged doors and beds at the saved placement, including rotated legacy cells. It creates the legacy dynamic shell when the sentence uses one. Fixed-world shells stay under world streaming. The system checks all tagged IDs before changing facilities, keeps one matching entity per tag and waits for retired entities to detach before spawning replacements. Legacy sleep-lab cleanup uses the same removal queue. Attached devices receive initialization requests until their native controllers report ready and the sleep scene resolves the correct bed.
+
+Next, migrate the sentence-driven door lock, unlock and escape-hack updates. Lua currently supplies the selected facility, saved placement, configured gameplay options, polling schedule and bounded rebuild policy.
 
 ## Migration phases
 
@@ -105,7 +107,7 @@ Keep the existing Lua tests as a behavioral reference and check the new implemen
 |---|---|---|
 | Session and input (phase 2) | The pause menu, CET panel and configured bindings dispatch through the native session. Accepted arrest, return from a visit and release checkout reach the existing controller. | Replace controller operations at the saved transition, keeping one writer per admission, transfer and checkout. Run the full loop without CET once those owners move. |
 | Save format and sentence settlement (phase 3) | The native snapshot owns quest-fact persistence and native fine settlement commits the admission phase. CET converts between Lua world coordinates and integer thousandths. The native custody system owns the original-item ledger. | Verify interrupted checkout and a save switch during transfer in game. Preserve the snapshot and original ItemIDs as the transition owners move. |
-| Facilities and sleep (phase 3) | Lua selects facility placements and manages tagged devices. Redscript checks arrival, doors and sleep completion. | Give the native facility owner responsibility for beds, doors and cleanup. Exercise an unstreamed cell, a failed door lock and a reload between wake-up and settlement. |
+| Facilities and sleep (phase 3) | Lua supplies placement and schedules facility checks. Redscript owns tagged devices and checks arrival, doors and sleep completion. | Move sentence-driven lock and hack decisions to the native facility owner. Exercise an unstreamed cell, a failed door lock and a reload between wake-up and settlement. |
 | Settings and recovery UI (phases 2–4) | `settings.lua`, `prison.lua` and `game.lua` read three personal JSON files. The native pause menu exposes recovery and export commands. Lua still reads the personal files and writes diagnostic exports. | Keep the existing menu command names when replacing each controller operation. Define the native settings source before retiring the Lua reader. Prototype importing all three files against copies, including malformed data. Keep the current sentence snapshot authoritative. Test facility visits, cuff removal and pending property return in a CET-free profile, in both supported languages. |
 
 ## Testing in a mod collection

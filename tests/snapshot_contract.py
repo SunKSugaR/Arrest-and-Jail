@@ -7,7 +7,7 @@ import re
 
 
 def load_snapshot_methods(lua, source):
-    for name, body in re.findall(r'public (?:abstract )?class (\w+)(?: extends IScriptable)? \{(.*?)\n\}', source, re.S):
+    for name, body in re.findall(r'public (?:abstract )?class (\w+)(?: extends (?:IScriptable|ScriptableSystem))? \{(.*?)\n\}', source, re.S):
         lua.execute(f'{name} = {{}}')
         methods = re.findall(r'  (?:public|private) (static )?func (\w+)\(([^)]*)\)[^{]*\{(.*?)\n  \}', body, re.S)
         for static, method, params, code in methods:
@@ -17,7 +17,7 @@ def load_snapshot_methods(lua, source):
             code = re.sub(r'(?m)^\s*//[^\n]*', '', code)
             code = re.sub(r'\blet (\w+) = ', r'local \1 = ', code)
             code = re.sub(r'new (\w+)\(\)', r'NewObject("\1")', code)
-            code = re.sub(r'\bn"', '"', code)
+            code = re.sub(r'\b[nr]"', '"', code)
             code = code.replace('!=', '~=').replace('!', 'not ').replace('||', ' or ').replace('&&', ' and ')
             code = code.replace('null', 'nil').replace('prefix + ', 'prefix .. ')
             code = re.sub(r'(this\.\w+) ([+-])= ([^;]+);', r'\1 = \1 \2 \3;', code)
@@ -25,8 +25,10 @@ def load_snapshot_methods(lua, source):
             code = code.replace('new Vector4(', 'Vector4.new(').replace('Cast<Float>(', '(').replace('Cast<Int32>(', '(')
             code = code.replace(').Teleport(', '):Teleport(').replace(').QueueRequest(', '):QueueRequest(')
             code = code.replace(').GetHeatStageAsInt(', '):GetHeatStageAsInt(')
-            code = re.sub(r'\b(quests|player|this|time|bridge|custody|prevention)\.(\w+)\(', r'\1:\2(', code)
-            code = code.replace('} else {', 'else')
+            code = re.sub(r'\b(quests|player|this|time|bridge|custody|prevention|system|entity|scan|probe)\.(\w+)\(', r'\1:\2(', code)
+            code = re.sub(r'for (\w+) in ([^\n{]+?) \{', r'for _, \1 in ipairs(\2) do', code)
+            code = re.sub(r'let (\w+): EntityID;', r'local \1 = 0;', code)
+            code = re.sub(r'}\s*else\s*{', 'else', code)
             code = code.replace('{', 'then').replace('}', 'end')
             code = code.replace('let rotation: EulerAngles;', 'local rotation = {};')
             lua.execute(f'function {name}.{method}({", ".join(args)})\n{code}\nend')
