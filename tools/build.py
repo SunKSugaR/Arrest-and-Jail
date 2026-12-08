@@ -4,7 +4,9 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 MOD = ROOT / 'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail'
-from release import ITEM_TWEAK, SOURCE_PACKAGE
+from release import ITEM_TWEAK, SOURCE_PACKAGE, VERSION
+if (MOD/'modules/version.lua').read_text(encoding='utf-8').strip() != f"return '{VERSION}'":
+    raise SystemExit(f'Update AAJ modules/version.lua to match release version {VERSION}.')
 target = SOURCE_PACKAGE
 target.parent.mkdir(exist_ok=True)
 scripts = sorted((ROOT/'r6/scripts/ArrestAndJail').rglob('*.reds'))

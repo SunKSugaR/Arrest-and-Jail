@@ -343,7 +343,11 @@ end
 GetDisplayResolution=function()return screenW,screenH end
 ImGuiCond={FirstUseEver=4}
 ImGuiCol=setmetatable({},{__index=function(_,name)return name end})
-ImGui={Begin=function(title)assert(title:find('###AAJControlPanel',1,true));begins=begins+1;return expanded end,
+ImGui={Begin=function(title)
+        eq(title,require('modules/localization')('AAJ-UI-253')..'  /  '..require('modules/version')..'###AAJControlPanel')
+        begins=begins+1
+        return expanded
+    end,
     End=function()ends=ends+1 end,
     SetNextWindowSize=function(w,h,cond)eq(cond,4);width,height=w,h end,
     SetNextWindowSizeConstraints=function(w,h,mw,mh)assert(w<=mw and h<=mh);maxWidth,maxHeight=mw,mh end,

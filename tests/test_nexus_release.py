@@ -98,6 +98,24 @@ class ContentTests(unittest.TestCase):
         with self.assertRaisesRegex(nx.NexusError, 'differs'):
             nx.merge_documentation(merged, chapter + ' revised')
 
+    def test_bbcode_documentation_preserves_history(self):
+        source = '[size=5][b]History[/b][/size]\r\n\r\n[size=4][b]0.1.0 — Original[/b][/size]\r\n\r\nOld notes\r\n'
+        chapter = f'[size=4][b]{nx.VERSION} — Current[/b][/size]\n\n[list]\n[*]New gameplay[/*]\n[/list]'
+        merged = nx.merge_documentation(source, chapter)
+        self.assertTrue(merged.endswith(source[source.index('[size=4]'):]))
+        self.assertEqual(nx.merge_documentation(merged, chapter), merged)
+        with self.assertRaisesRegex(nx.NexusError, 'differs'):
+            nx.merge_documentation(merged, chapter + ' revised')
+
+    def test_plain_text_documentation_preserves_history(self):
+        source = 'History\r\n\r\nVersion 0.1.0 — Original\r\n\r\nOld notes\r\n\r\nEarlier development\r\n\r\nOriginal notes\r\n'
+        chapter = f'Version {nx.VERSION} — Current\n\nChanges\n• New gameplay'
+        merged = nx.merge_documentation(source, chapter)
+        self.assertEqual(merged, source.replace('Version 0.1.0', chapter.replace('\n', '\r\n') + '\r\n\r\nVersion 0.1.0', 1))
+        self.assertEqual(nx.merge_documentation(merged, chapter), merged)
+        with self.assertRaisesRegex(nx.NexusError, 'differs'):
+            nx.merge_documentation(merged, chapter + ' revised')
+
     def test_storage_request_has_no_api_credentials(self):
         with patch.object(nx, 'transfer') as send:
             nx.signed_transfer('https://storage.example/a', 'PUT', b'data', 'application/octet-stream')
@@ -152,6 +170,7 @@ class PublishTests(unittest.TestCase):
             self.create_calls += 1
             self.assertEqual(body['description'], 'AAJ\n\nInstall')
             self.assertTrue(body['update_mod_version'])
+            self.archive_previous = body['archive_existing_file']
             self.primary = 'new'
             self.versions.append(dict(version=nx.VERSION, id='new', game_scoped_id='321'))
             if self.lost_response:
@@ -173,6 +192,16 @@ class PublishTests(unittest.TestCase):
         receipt = json.loads((self.root / f'{nx.VERSION}.json').read_bytes())
         self.assertEqual(receipt['version_id'], 'new')
         self.assertNotIn('fixture', str(receipt))
+        self.assertIs(self.archive_previous, True)
+
+    def test_keep_previous_version(self):
+        with self.assertRaisesRegex(nx.NexusError, 'requested for retention'):
+            nx.publish(self.release, None, 'fixture', '0.2.0')
+        self.upload.assert_not_called()
+        nx.publish(self.release, None, 'fixture', '0.1.0')
+        self.assertIs(self.archive_previous, False)
+        with self.assertRaisesRegex(nx.NexusError, 'retention differs'):
+            self.publish()
 
     def test_lost_create_response_checks_archive_before_resuming(self):
         self.lost_response = True

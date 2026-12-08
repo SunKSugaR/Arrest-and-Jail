@@ -1,4 +1,5 @@
 local L=require('modules/localization')
+local version=require('modules/version')
 local Item=require('modules/handcuff_item')
 local Panel={}
 
@@ -123,7 +124,7 @@ function Panel.draw(api,settings,execute,fault)
     end
     -- The stable ID gives old 281 x 1396 layouts a fresh default and keeps
     -- subsequent player resizes across releases and language changes.
-    local visible=ImGui.Begin(L("AAJ-UI-253").."  /  0.10.2###AAJControlPanel")
+    local visible=ImGui.Begin(L("AAJ-UI-253").."  /  "..version.."###AAJControlPanel")
     local ok,err=true,nil
     if visible then ok,err=pcall(body,api,settings,execute,fault) end
     ImGui.End()

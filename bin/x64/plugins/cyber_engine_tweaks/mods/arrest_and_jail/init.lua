@@ -1,4 +1,5 @@
 local L = require('modules/localization')
+local version = require('modules/version')
 local Core = require('modules/core')
 local Adapter = require('modules/game')
 local Prison = require('modules/prison')
@@ -130,7 +131,7 @@ registerForEvent('onInit',function()
     Observe('AAJSession','CheckPanel',function(_,panel)
         panel.available=core~=nil and ImGui~=nil
     end)
-    print('[Arrest and Jail] v0.10.2 loaded. Handcuff inventory, manual wear and reusable key controls.')
+    print('[Arrest and Jail] v'..version..' loaded. Handcuff inventory, manual wear and reusable key controls.')
 end)
 
 registerForEvent('onOverlayOpen',function() overlay=true end)
