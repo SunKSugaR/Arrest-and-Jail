@@ -149,6 +149,12 @@ For manual removal, remove only AAJ's CET folder `bin/x64/plugins/cyber_engine_t
 
 Back up personal JSON configuration before removing the CET folder if you want to retain it. Keep saves and shared dependencies used by other mods. The `native_lab` archive name is intentional and retained for save compatibility. A small site patch disables seven nearby parking-spawn nodes to keep the annex clear; it does not alter the vanilla prison building or interior.
 
+## Code license and asset credits
+
+AAJ's own scripts and tools are licensed under MIT. This license does not cover models, textures, animations, icons, or other game assets. See the [MIT license](LICENSE).
+
+The handcuff meshes and inventory icon derive from Cyberpunk 2077's handcuff prop. The behind-the-back cuff pose adapts a game animation. CD PROJEKT RED retains its rights in the original game assets.
+
 ## Project documentation
 
 - [Installation](docs/INSTALL.md)
