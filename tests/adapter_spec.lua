@@ -50,7 +50,8 @@ state.blindfolded=1;a:writeState(state);eq(a:readState().blindfolded,1)
 facts.arrest_jail_v1_blindfolded=nil;eq(a:readState().blindfolded,0)
 state.releaseArrived=1;a:writeState(state);eq(a:readState().releaseArrived,1)
 state.releaseArrived=nil;a:writeState(state);eq(a:readState().releaseArrived,0)
-a:writeRemaining(27); eq(a:readState().remaining,27)
+local timer=NewObject('AAJSentenceClock');timer.fraction=0
+eq(a:tickSentence(timer,93),27);eq(a:readState().remaining,27)
 a:setFact('debt',700); a:clearState(); eq(a:readState().phase,0); eq(a:debt(),700)
 local saved=facts; facts={}; eq(a:readState().phase,0); eq(a:debt(),0); facts=saved
 eq(a:stars(),2); a:clearWanted(); eq(#requests,0)
@@ -66,7 +67,9 @@ a:setFact('phase',3);eq(a:commitBooking(state,false),2000)
 local beforeRepeat=#writes
 eq(a:commitBooking(state,false),-2);eq(commits,1);a:clearState()
 eq(#writes,beforeRepeat+1)
-a:advanceTimeTo(8000); eq(clock,9000); a:advanceTimeTo(10000); eq(clock,10000)
+a:setFact('phase',2);a:setFact('releaseArrived',1)
+a:setFact('releaseTime',8000);eq(a:settleCheckoutTime(),true);eq(clock,9000)
+a:setFact('releaseTime',10000);eq(a:settleCheckoutTime(),true);eq(clock,10000);a:clearState()
 print('Adapter: fact round-trip, save isolation, money, request and time contracts passed')
 
 local policy=require('modules/profiles').resolve(require('config'),2)
@@ -263,16 +266,6 @@ end} end
 a:teleport({x=-10,y=20,z=5,yaw=-95})
 print('Adapter: gameplay gates and officer line-of-sight/distance contracts passed')
 
-AAJOwnedSleep={Active=function(q)
-    local function f(k)return q:GetFactStr('aaj_lab_sleep_'..k)end
-    return f('request')==1 or f('busy')==1 or f('abort')==1 or
-        (f('done')==1 and f('settled')~=1 and f('sentenceTarget')>0)
-end,Abort=function(q)
-    for _,k in ipairs({'enabled','done','request','sentenceTarget','tier4Seen','exitRequested','exitDone'}) do
-        q:SetFactStr('aaj_lab_sleep_'..k,0)
-    end
-    q:SetFactStr('aaj_lab_sleep_settled',1);q:SetFactStr('aaj_lab_sleep_abort',1)
-end}
 local callbacks, hotkeys, observers={},{},{}
 local sessionID=0
 local session={CurrentSession=function()return sessionID end}

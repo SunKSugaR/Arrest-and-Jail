@@ -1,13 +1,13 @@
-"""Run the shipped snapshot and transfer method bodies with fake game services.
+"""Run the shipped sentence and sleep method bodies with fake game services.
 
-Only the small expression subset used by these two scripts is mapped here.
+Only the small expression subset used by the tested scripts is mapped here.
 The normal offline compiler checks the engine signatures and field types.
 """
 import re
 
 
 def load_snapshot_methods(lua, source):
-    for name, body in re.findall(r'public class (\w+) extends IScriptable \{(.*?)\n\}', source, re.S):
+    for name, body in re.findall(r'public (?:abstract )?class (\w+)(?: extends IScriptable)? \{(.*?)\n\}', source, re.S):
         lua.execute(f'{name} = {{}}')
         methods = re.findall(r'  (?:public|private) (static )?func (\w+)\(([^)]*)\)[^{]*\{(.*?)\n  \}', body, re.S)
         for static, method, params, code in methods:
@@ -19,10 +19,13 @@ def load_snapshot_methods(lua, source):
             code = re.sub(r'\bn"', '"', code)
             code = code.replace('!=', '~=').replace('!', 'not ').replace('||', ' or ').replace('&&', ' and ')
             code = code.replace('null', 'nil').replace('prefix + ', 'prefix .. ')
-            code = re.sub(r'(this\.\w+) \+= (\w+);', r'\1 = \1 + \2;', code)
+            code = re.sub(r'(this\.\w+) ([+-])= ([^;]+);', r'\1 = \1 \2 \3;', code)
+            code = re.sub(r'\b(\d+)u\b', r'\1', code)
             code = code.replace('new Vector4(', 'Vector4.new(').replace('Cast<Float>(', '(')
             code = code.replace(').Teleport(', '):Teleport(').replace(').QueueRequest(', '):QueueRequest(')
-            code = re.sub(r'\b(quests|player|this)\.(\w+)\(', r'\1:\2(', code)
+            code = code.replace(').GetHeatStageAsInt(', '):GetHeatStageAsInt(')
+            code = re.sub(r'\b(quests|player|this|time|bridge)\.(\w+)\(', r'\1:\2(', code)
+            code = code.replace('} else {', 'else')
             code = code.replace('{', 'then').replace('}', 'end')
             code = code.replace('let rotation: EulerAngles;', 'local rotation = {};')
             lua.execute(f'function {name}.{method}({", ".join(args)})\n{code}\nend')

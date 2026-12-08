@@ -152,7 +152,6 @@ function Adapter:arrestOfficerNearby(radius)
     return bridge and bridge:OfficerNearby(Game.GetPlayer(),radius) or false
 end
 
-function Adapter:writeRemaining(n) AAJSentenceSnapshot.SetRemaining(Game.GetQuestsSystem(), round(n)) end
 function Adapter:clearState() AAJSentenceSnapshot.Clear(Game.GetQuestsSystem()) end
 function Adapter:debt() return math.max(0, self:fact('debt')) end
 
@@ -309,8 +308,14 @@ function Adapter:teleport(p)
 end
 
 function Adapter:gameTime() return GameTime.GetSeconds(Game.GetTimeSystem():GetGameTime()) end
-function Adapter:advanceTimeTo(seconds)
-    if seconds > self:gameTime() then Game.GetTimeSystem():SetGameTimeBySeconds(seconds) end
+function Adapter:tickSentence(clock, dt)
+    return clock:Tick(Game.GetQuestsSystem(), Game.GetTimeSystem(), dt)
+end
+function Adapter:serveRest(target)
+    return AAJSentenceClock.ServeRest(Game.GetQuestsSystem(), Game.GetTimeSystem(), target)
+end
+function Adapter:settleCheckoutTime()
+    return AAJSentenceClock.SettleCheckout(Game.GetQuestsSystem(), Game.GetTimeSystem())
 end
 
 return Adapter

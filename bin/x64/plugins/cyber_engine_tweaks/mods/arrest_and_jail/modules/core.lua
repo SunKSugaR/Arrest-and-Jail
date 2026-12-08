@@ -19,12 +19,12 @@ function Core.distance(a, b)
 end
 
 function Core.new(api, config)
-    return setmetatable({api = api, config = config, pending = nil, fraction = 0}, Core)
+    return setmetatable({api = api, config = config}, Core)
 end
 
 function Core:reset()
     -- Called on every load/detach; facts, money and positions come from THAT save.
-    self.pending, self.fraction, self.releaseAttempted, self.readyNotified = nil, 0, false, false
+    self.pending, self.clock, self.releaseAttempted, self.readyNotified = nil, nil, false, false
     self.knockdownAccepted = false
     self.escapePosition,self.heatRetry=nil,0
 end
@@ -229,21 +229,7 @@ function Core:interact()
         return self:message(L("AAJ-UI-063"))
     end
     -- World-time target and remaining=0 survive reload without adding hours again.
-    self.api:advanceTimeTo(state.releaseTime)
-    self.api:writeRemaining(0)
-    self.fraction = 0
-    self:message(L("AAJ-UI-064"))
-end
-
-function Core:completeNativeRest(target)
-    local state=self.api:readState()
-    if self.pending or state.phase~=1 or state.prisonMode~=1 or state.releaseTime~=target then return false end
-    if not self.api:canAct() then return false end
-    self.api:advanceTimeTo(target)
-    self.api:writeRemaining(0)
-    self.fraction=0
-    self:message(L("AAJ-UI-065"))
-    return true
+    if self.api:serveRest(state.releaseTime) then self:message(L("AAJ-UI-064")) end
 end
 
 function Core:finishBooking(p)
@@ -290,7 +276,7 @@ function Core:finishBooking(p)
         if not ok then error(paid) end
         return self:message(L("AAJ-UI-070"))
     end
-    self.pending, self.fraction, self.readyNotified = nil, 0, false
+    self.pending, self.clock, self.readyNotified = nil, nil, false
     if p.testFree then return self:message(L("AAJ-UI-071")) end
     local notice=L("AAJ-UI-072",p.stars,fine,paid,fine-paid)
     if state.blindfolded==1 then notice=notice..' '..L("AAJ-UI-281") end
@@ -381,10 +367,7 @@ function Core:update(dt)
                         self.api:writeState(state)
                     end
                 end
-                if state.emergency ~= 1 then
-                    -- Absolute target prevents adding the sentence again after reload/failure.
-                    self.api:advanceTimeTo(state.releaseTime)
-                end
+                if not self.api:settleCheckoutTime() then return end
                 if state.custodyPolicy==1 or (self.api.custody and self.api.custody:pending()) then
                     if not self.api.custody then return self:message(L("AAJ-UI-080")) end
                     local done,message=self.api.custody:restore()
@@ -430,13 +413,9 @@ function Core:update(dt)
     if not Core.validPosition(state.jail) then
         return self:message(L("AAJ-UI-083"))
     end
-    self.fraction = self.fraction + dt
-    if self.fraction >= 1 then
-        local elapsed = math.floor(self.fraction)
-        self.fraction = self.fraction - elapsed
-        state.remaining = math.max(0, state.remaining-elapsed)
-        self.api:writeRemaining(state.remaining)
-    end
+    self.clock = self.clock or NewObject('AAJSentenceClock')
+    state.remaining = self.api:tickSentence(self.clock, dt)
+    if state.remaining < 0 then return end
     local escapable=state.profileId==state.facilityId and (state.facilityId==1 or state.facilityId==2)
     if escapable and state.prisonMode==1 and state.blindfolded~=1 and state.remaining>0 and self.api.prison then
         local position=self.api:position()
@@ -456,7 +435,6 @@ function Core:update(dt)
     end
     if state.remaining <= 0 then
         if state.prisonMode == 1 then
-            self.api:advanceTimeTo(state.releaseTime)
             if not self.readyNotified then
                 self.readyNotified = true
                 self:message(L("AAJ-UI-084"))

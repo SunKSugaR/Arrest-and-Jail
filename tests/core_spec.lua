@@ -2,7 +2,10 @@ local Core = require('modules/core')
 local config = require('config')
 local count = 0
 MaxF = math.max
+Max, FloorF = math.max, math.floor
+GameTime = {GetSeconds=function(n)return n end}
 NewObject = function(name)
+    if name=='AAJSentenceClock' then return setmetatable({fraction=0},{__index=AAJSentenceClock}) end
     assert(name=='AAJArrestTransfer')
     return setmetatable({facilityWait=0, arrivalWait=0, entrySeen=false, clearRequests=0, clearRetry=0}, {__index=AAJArrestTransfer})
 end
@@ -20,7 +23,6 @@ local function fixture(stars, money)
     function a:canAct() return self.active, 'blocked' end
     function a:readState() return copy(self.state) end
     function a:writeState(s) if self.failSave then error('save failed') end; self.state=copy(s) end
-    function a:writeRemaining(n) self.state.remaining=n end
     function a:clearState() self.state={phase=0} end
     function a:stars() return self.wanted end
     function a:locations(id)
@@ -65,10 +67,18 @@ local function fixture(stars, money)
         return paid
     end
     function a:gameTime() return self.clock end
-    function a:advanceTimeTo(n)
-        if self.failTime then error('time failed') end
-        if n>self.clock then self.clock=n; self.timeChanges=self.timeChanges+1 end
+    local quests = {}
+    function quests:GetFact(key) return a.state[key:match('^arrest_jail_v1_(.+)')] or 0 end
+    function quests:SetFact(key,n) a.state[assert(key:match('^arrest_jail_v1_(.+)'))]=n end
+    local time = {}
+    function time:GetGameTime() return a.clock end
+    function time:SetGameTimeBySeconds(n)
+        if a.failTime then error('time failed') end
+        a.clock=n; a.timeChanges=a.timeChanges+1
     end
+    function a:tickSentence(clock, dt) return clock:Tick(quests,time,dt) end
+    function a:serveRest(target) return AAJSentenceClock.ServeRest(quests,time,target) end
+    function a:settleCheckoutTime() return AAJSentenceClock.SettleCheckout(quests,time) end
     return Core.new(a,config), a
 end
 local function book(c) c:surrender(); c:update(.25); c:update(.25) end
@@ -165,6 +175,15 @@ test('load during jail preserves timer and does not deduct again', function()
     local c,a=fixture(); book(c); c:update(20)
     c=Core.new(a,config); c:update(1)
     eq(a.state.remaining,39); eq(a.charges,1)
+end)
+test('fractional serving time pauses in menus and resets on save load',function()
+    local c,a=fixture();book(c)
+    c:update(.75);eq(a.state.remaining,60)
+    a.active=false;c:update(10);a.active=true
+    c:update(.25);eq(a.state.remaining,59)
+    c:update(.75);c:reset()
+    c:update(.25);eq(a.state.remaining,59)
+    c:update(.75);eq(a.state.remaining,58);eq(a.charges,1)
 end)
 test('load during release resumes once without adding time twice', function()
     local c,a=fixture(); book(c); c:startRelease(false)
@@ -315,8 +334,8 @@ end)
 test('native rest requires correct sentence and skips once, then native opening and walk-out',function()
     local c,a=nativeFixture();a.secure=true;book(c)
     a.location=pos(102.5);c:interact();eq(a.state.remaining,60)
-    eq(c:completeNativeRest(a.state.releaseTime+1),false);eq(a.state.remaining,60)
-    eq(c:completeNativeRest(a.state.releaseTime),true);eq(a.state.remaining,0);eq(a.timeChanges,1)
+    eq(a:serveRest(a.state.releaseTime+1),false);eq(a.state.remaining,60)
+    eq(a:serveRest(a.state.releaseTime),true);eq(a.state.remaining,0);eq(a.timeChanges,1)
     c:update(.25);eq(a.state.phase,1)
     a.open=true;c:update(.25);eq(a.state.phase,2)
     a.location=pos(96);a.open=false;c:update(.25);eq(a.state.phase,2)
@@ -511,7 +530,7 @@ test('normal prison arrival is required once, including an open native door',fun
     function v:store()return 1 end
     function v:restore()self.returns=self.returns+1;return self.ready end
     function v:notice()end
-    a.custody=v;book(c);c:completeNativeRest(a.state.releaseTime)
+    a.custody=v;book(c);a:serveRest(a.state.releaseTime)
     a.open=true;c:update(.25);eq(a.state.phase,2)
     c:update(.25);eq(v.returns,0) -- still at bed
     a.location=pos(96);a.open=false;c:update(.25);eq(v.returns,0)
@@ -538,7 +557,7 @@ test('normal release removes combat restrictions before returning and equipping 
     end}
     a.custody={pending=function()return false end,store=function()return 1 end,notice=function()end,
         restore=function()assert(cleaned,'equipment restored while restricted');returns=returns+1;return returns>2 end}
-    book(c);c:completeNativeRest(a.state.releaseTime);a.open=true;c:update(.25)
+    book(c);a:serveRest(a.state.releaseTime);a.open=true;c:update(.25)
     c:update(.25);eq(cleaned,false);eq(returns,0) -- still inside, not yet authorized to restore
     a.location=pos(96);c:update(.25);eq(cleaned,true);eq(returns,1)
     eq(collections,1);c:update(.25);eq(returns,2);eq(a.state.gearCollected,1)
@@ -599,7 +618,7 @@ test('severe sentence retains snapshot after config changes and completes native
     local releaseTime=a.state.releaseTime
     c.config.severeArrestEnabled=false;a.severeCell=pos(999);a.severeExit=pos(995)
     c:reset();a.location=pos(700);c:update(.25);eq(a.location.x,500)
-    assert(c:completeNativeRest(releaseTime));a.open=true;c:update(.25)
+    assert(a:serveRest(releaseTime));a.open=true;c:update(.25)
     eq(a.state.phase,2);eq(v.returns,0)
     a.location=pos(496);c:update(.25);eq(a.state.phase,0);eq(v.returns,1);eq(v.held,false)
 end)
@@ -749,7 +768,7 @@ test('ordinary escape requires a live outward crossing; heat loss preserves conf
     c:update(.25);c:update(.25);eq(a.state.phase,1);eq(a.state.escapeCase,0);eq(a.state.facilityId,2)
     eq(a.state.blindfolded,1)
     c:reset();a.state.breached=1;walk(-3);walk(-3.4);eq(a.state.phase,1)
-    assert(c:completeNativeRest(a.state.releaseTime));eq(a.state.remaining,0)
+    assert(a:serveRest(a.state.releaseTime));eq(a.state.remaining,0)
 end)
 
 test('direct confinement escape promotes to five stars and keeps the case across lost heat',function()

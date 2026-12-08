@@ -40,7 +40,7 @@ local function reset()
     if api and api.custody then api.custody.lastNotice=nil;api.custody.lastAudit=nil;api.custody.auditWarned=nil end
     if api and api.police then api.police:reset(true) end
     if api and api.prison then api.prison:reset() end
-    if sleep then sleep.wait=0 end
+    if sleep then sleep.monitor=nil end
 end
 
 local function emergency()
@@ -116,7 +116,7 @@ registerForEvent('onInit',function()
         safe(function() api.restrictions:sync() end)
     end)
     Observe('AAJSession','OnActionNotice',function(_,key,paid,remaining)
-        if key=='AAJ-UI-157' then sleep.wait=0 end
+        if key=='AAJ-UI-157' then sleep.monitor=nil end
         api.message=key=='AAJ-UI-068' and L(key,paid,remaining) or L(key)
         print('[Arrest and Jail] '..api.message)
     end)

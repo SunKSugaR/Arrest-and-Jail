@@ -5,14 +5,33 @@ local function set(k,v)values['aaj_lab_sleep_'..k]=v end
 local api={state={phase=1,prisonMode=1,remaining=60,releaseTime=31600},allowed=true}
 function api:fact(k)return facts[k]or 0 end
 function api:setFact(k,v)facts[k]=v end
-function api:readState()return self.state end
 function api:canAct()return self.allowed end
-function api:stars()return 0 end
 function api:notify(v)self.message=v end
-Game.GetQuestsSystem=function()return{
-    GetFactStr=function(_,k)return values[k]or 0 end,
-    SetFactStr=function(_,k,v)values[k]=v end}end
+local quests={}
+function quests:GetFact(k)
+    local key=k:match('^arrest_jail_v1_(.+)')
+    return key and api.state[key] or values[k] or 0
+end
+function quests:SetFact(k,v)
+    if self.failReceipt and k=='aaj_lab_sleep_settled' then error('interrupted wake receipt') end
+    local key=k:match('^arrest_jail_v1_(.+)')
+    if key then api.state[key]=v else values[k]=v end
+end
+quests.GetFactStr,quests.SetFactStr=quests.GetFact,quests.SetFact
+Game.GetQuestsSystem=function()return quests end
 local tier,landed,finishCalls,settlements=1,false,0,0
+local player={attached=true,GetGame=function()return Game end}
+function player:IsAttached()return self.attached end
+function player:GetPreventionSystem()return {GetHeatStageAsInt=function()return 0 end} end
+function api:player()return player end
+local controlled=player
+GetPlayer=function()return controlled end
+local time={now=10000}
+function time:GetGameTime()return self.now end
+function time:SetGameTimeBySeconds(n)self.now=n;settlements=settlements+1 end
+GameInstance.GetTimeSystem=function()return time end
+ClampF=function(v,min,max)return math.min(max,math.max(v,min))end
+NewObject=function(name)return setmetatable({wait=0},{__index=assert(_G[name])})end
 local bridge={}
 function bridge:SleepTier()return tier end
 function bridge:RefreshBed()end
@@ -22,10 +41,6 @@ function bridge:FinishSleepPose()
     return landed
 end
 local core={}
-function core:completeNativeRest(target)
-    assert(target==api.state.releaseTime)
-    settlements=settlements+1;api.state.remaining=0;return true
-end
 api.prison={ready=true,bedID=42,bridge=bridge}
 local sleep=Sleep.new(api,core)
 sleep:update(.25);assert(f('enabled')==1 and f('sentenceTarget')==31600)
@@ -53,6 +68,14 @@ assert(f('abort')==1 and settlements==1 and api.state.remaining==60)
 set('abort',0);sleep:update(.25);press();set('request',0);set('done',1);set('tier4Seen',1)
 api.state.releaseTime=50000;sleep:update(.25)
 assert(settlements==1 and f('done')==0) -- stale scene cannot serve a different sentence
+press();set('request',0);set('done',1);set('tier4Seen',1)
+controlled={};sleep:update(.25);assert(settlements==1 and api.state.remaining==60)
+controlled=player;player.attached=false;sleep:update(.25);assert(settlements==1)
+player.attached=true;quests.failReceipt=true
+assert(not pcall(function()sleep:update(.25)end))
+assert(time.now==50000 and settlements==2 and api.state.remaining==0 and f('settled')==0)
+quests.failReceipt=false;sleep=Sleep.new(api,core);sleep:update(.25);sleep:update(.25)
+assert(settlements==2 and f('settled')==1 and not sleep:active())
 local removed={}
 Game.GetDynamicEntitySystem=function()return{
     IsReady=function()return true end,IsRestored=function()return true end,
