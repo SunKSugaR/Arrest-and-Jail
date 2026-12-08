@@ -4,7 +4,7 @@ Use the Nexus 0.10.2 release as the compatibility baseline. Move gameplay into r
 
 ## Handoff for the next session (2026-12-08)
 
-Resume on `codex/pure-redscript-refactor`. The local 1.0.0-preview.1 development package has a native gameplay loop. Phase 3 awaits an integrated in-game playthrough.
+Phase 3 is complete on `codex/pure-redscript-refactor`. The player accepted the native gameplay loop in the local 1.0.0-preview.1 build at `fd6ec32`. Resume at phase 4 with personal JSON upgrade compatibility and an end-to-end run in a clean profile without CET.
 
 | Area | Current ownership |
 |---|---|
@@ -43,7 +43,7 @@ The player confirmed the restriction, police and property-recovery handoff on bu
 
 **Integrated handoff.** A Codeware session-ready event starts one delay callback. Session end and script reload cancel it. Each player attachment gets fresh transfer, checkout, escape and sleep observers. Menu transitions reset the elapsed-time sample and discard the previous doorway observation. The CET panel and the fallback pause menu submit commands to the same session. CET reload alone does not restart a sentence.
 
-**Acceptance run.** Surrender with one or two stars, check that the fine changes the balance once after the door locks, then rest and walk out. With severe arrest enabled and the ordinary escape quickhack available, escape and accept recapture. Load a copy of the severe serving save, complete checkout and check the original stored item and its attachments. Switch to a free save and confirm its balance and equipment. Phase 4 retains the personal-file upgrade and clean-profile test without CET.
+**In-game acceptance, 2026-12-08.** The player reported that both requested playthroughs passed on `fd6ec32`. The ordinary sentence covered surrender, a single fine after the cell door locked, and walking out after serving the sentence. The escape playthrough covered recapture into severe confinement, saving and loading during the sentence, and checkout with the balance and stored equipment checked.
 
 ## Migration phases
 
