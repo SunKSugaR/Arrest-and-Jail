@@ -61,6 +61,10 @@ Load the same save twice and confirm that one keypress invokes one action. Press
 
 **Native and controller-backed actions.** Redscript handles the wallet, restraint requests and owned-sleep abort. The Lua controller still drives the restriction lease, accepted arrest, facility transfer, release checkout, property recovery and diagnostic files. The menu reports a missing controller before attempting those operations. Full CET-free play depends on moving these owners in phase 3 and the configuration and support paths in phase 4. The menu does not require Mod Settings.
 
+**Planned restraint query.** Expose a read-only redscript query for whether the current player's hands are cuffed. Reuse the equipped-cuff check shared by manual and sentence cuffs. A pending equip request, a prison combat restriction and a temporarily suspended pose each have a distinct meaning. Keep the query tied to the cuffs actually worn.
+
+The owner of an action that needs free hands checks the query before starting the action, including spawning props or consuming items. Apply this rule to AAJ's own actions where appropriate. Other mods can opt in directly or through a separate optional compatibility patch. Keep the player's loaded animation graph available to other mods. Test an integrated action before cuffing, while cuffed, and after unlocking. A request made while cuffed should have no side effects and should require a fresh input after unlocking.
+
 ### 3. Move the full sentence lifecycle
 
 Move decisions and game operations from `core.lua`, `profiles.lua` and `game.lua` into redscript, reusing the existing police, custody and interaction scripts. Include prison device management from `prison.lua`, sleep acknowledgements, escape and recapture, and the updates that drive police, restrictions and custody. Read-only decisions can move incrementally. Disable the corresponding Lua updates and retries in the same change that hands over each operation.

@@ -77,6 +77,10 @@ On 2026-12-07 the tester reported that the in-game retest passed on the 0.10.2 r
 
 ## Handcuffs and release interface
 
+On 2026-12-08, the player confirmed that the deployed 0.10.2 refactor build started successfully and that the phone and smoking animations played normally with cuffs off. With cuffs on, the player reported that both actions could still start and that the first-person smoking motion visibly conflicted with the cuff pose. Cuffed action handling remains open for the refactor.
+
+- Cold-start with the regular mod collection and reach the main menu. Load an uncuffed, on-foot, out-of-combat save and check other first-person animations (for example, a phone call or lighting a cigarette). Equip cuffs and verify the live behind-the-back pose, wrist rings and hinge. Unlock, repeat the other animations, then load a serving save and a free save. Check the inventory preview separately. Record the game and mod versions with the results.
+
 - Acquire/equip through inventory, CET, and EquipmentEx; one visible set, synchronized wardrobe state.
 - No-key unlock rejected; test success, failed unlock/key drop, pickup, retry, and failed wardrobe-removal restoration.
 - Confirm general/junk vendor types, existing-save restocks, and €$250 price.
@@ -86,6 +90,8 @@ On 2026-12-07 the tester reported that the in-game retest passed on the 0.10.2 r
 - Lock vanilla torso/outfits, EquipmentEx upper-body layers/custom slots, including equipment from stash/wardrobe storage. Permitted lower-body/head/accessory slots work.
 - Load a differently clothed save after EquipmentEx restores it; no old torso snapshot or lost clothing.
 - Check live/preview poses, icons, hidden preview weapons, walking/running/turning/crouching, male/female V, bodies, thick clothing, and clipping.
+- With female V standing still in the same jacket, compare rear views before cuffing, while cuffed, and after unlocking. Keep the camera position and zoom fixed. Check the shoulder seams in the world and wardrobe, then turn and walk to check that each ring follows its wrist.
+- Watch the hinge from behind and from the side through a full cuffed idle loop, walking, and turns. The steel bridge should keep its shape and the right ring should fold at the pin without a gap. Repeat in the inventory preview and check that suspending and resuming the pose hides and restores the bridge.
 - Sleep suspends/restores pose; manual wear saves correctly; release clears sentence restraints. Emergency cuff removal recovers without ending the sentence.
 
 ## Session commands and fine settlement

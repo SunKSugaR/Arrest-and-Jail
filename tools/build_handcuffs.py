@@ -140,59 +140,11 @@ def triangle_sides(vertices, indices):
     return [(triangle, sides[root(vertices[triangle[0]])]) for triangle in triangles]
 
 
-def skin_hinge(root, header, data):
-    # Reuse the prop's central steel hinge. Its two end barrels follow the
-    # hand bones directly, with interpolated skin weights on the bridge.
-    rotation = [-.5, .5, -.5, .5]  # Same mesh-to-hand rotation as Ring().
-    def vec(xyz, w):
-        return {'$type': 'Vector4', 'X': xyz[0], 'Y': xyz[1], 'Z': xyz[2], 'W': w}
-
-    for side, sign in [('Left', 1), ('Right', -1)]:
-        root['boneNames'].append({'$type':'CName', '$storage':'string', '$value':side+'Hand'})
-        origin = handcuff_pose.add([sign * handcuff_pose.WRIST_OFFSET, 0, 0],
-                                   handcuff_pose.rotate(rotation, [sign * handcuff_pose.RING_CENTER * handcuff_pose.RING_SCALE, 0, 0]))
-        matrix = {'$type':'Matrix', 'W':vec(origin, 1)}
-        for i, axis in enumerate('XYZ'):
-            basis = [float(k == i) for k in range(3)]
-            matrix[axis] = vec(handcuff_pose.rotate(rotation, basis), 0)
-        root['boneRigMatrices'].append(matrix)
-        root['boneVertexEpsilons'].append(.13)
-        root['lodBoneMask'].append(7)
-        bind_pos = handcuff_pose.rotate(handcuff_pose.inverse(rotation), [-x for x in origin])
-        header['bonePositions'].append(vec(bind_pos, 1))
-
-    index_start = header['indexBufferOffset']
-    vertices = bytearray(data[:index_start])
-    for chunk in header['renderChunkInfos']:
-        desc = chunk['chunkVertices']
-        offsets = desc['byteOffsets']['Elements']
-        old_start = offsets[0]
-        coords = positions(header, data, chunk)
-        offsets[0] = len(vertices)
-        for i, (x, _, _) in enumerate(coords):
-            right = round(255 * max(0, min(1, .5 + x / .020)))
-            vertices.extend(data[old_start+i*8:old_start+i*8+8])
-            vertices.extend((0, 1, 0, 0, 255-right, right, 0, 0))
-        vertices.extend(bytes(-len(vertices) % 16))
-        layout = desc['vertexLayout']
-        elements = layout['elements']['Elements']
-        elements[1:1] = [dict(elements[0], usage=usage, type=kind) for usage, kind in
-                          [('PS_SkinIndices', 'PT_UByte4'), ('PS_SkinWeights', 'PT_UByte4N')]]
-        elements.insert(-1, dict(elements[-2], usage='PS_InstanceSkinningData', type='PT_UInt4', usageIndex=0))
-        layout['hash'] = 0
-        layout['slotStrides']['Elements'][0] = 16
-        layout['slotStrides']['Elements'][7] = 64
-        chunk['vertexFactory'] = 3
-    header['vertexBufferSize'] = len(vertices)
-    vertices.extend(bytes(-len(vertices) % 1024))
-    header['indexBufferOffset'] = len(vertices)
-    return vertices + data[index_start:]
-
-
 def split(document, sign):
     result = copy.deepcopy(document)
     blob, header, data = decode(result)
-    center = sign * handcuff_pose.RING_CENTER
+    # The separate rigid bridge shares the left ring's origin and wrist slot.
+    center = (sign if sign else -1) * handcuff_pose.RING_CENTER
     scale = handcuff_pose.RING_SCALE
     selected = []
     counts = []
@@ -218,8 +170,6 @@ def split(document, sign):
     for k, axis in enumerate('XYZ'):
         mesh['boundingBox']['Min'][axis] = min(p[k] for p in selected)
         mesh['boundingBox']['Max'][axis] = max(p[k] for p in selected)
-    if sign == 0:
-        data = skin_hinge(mesh, header, data)
     blob['renderBuffer']['Bytes'] = base64.b64encode(data).decode()
     return result, counts
 
