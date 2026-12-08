@@ -313,7 +313,10 @@ print('Adapter: gameplay gates and officer line-of-sight/distance contracts pass
 
 local callbacks, hotkeys, observers={},{},{}
 local sessionID=0
-local session={CurrentSession=function()return sessionID end}
+local prefs={selected=1}
+local session={CurrentSession=function()return sessionID end,Preferences=function()return prefs end}
+local nativeValues={}
+local settingsService={GetSettings=function()return nativeValues end,IsAvailable=function()return false end}
 -- Fixed facilities are configured immediately. Before world restoration the
 -- real adapter must safely wait, rather than relying on an unplaced cell.
 Game.GetDynamicEntitySystem=function()return{IsReady=function()return false end}end
@@ -323,6 +326,7 @@ end}end
 Game.GetScriptableServiceContainer=function() return {GetService=function(_,name)
     assert(name~='AAJHudService','Retired custom HUD must not be accessed')
     if name=='AAJSession' then return session end
+    if name=='AAJSettingsBridge' then return settingsService end
     if name=='AAJArrestBridge' then return arrestBridge end
     return nil
 end} end
@@ -349,37 +353,26 @@ local function check(command,origin,fromOverlay)
     contextHandler(session,context,command,origin,fromOverlay)
     return context
 end
+-- The CET observer must never start an arrest, checkout or property transfer.
 local Core=require('modules/core')
 local oldSurrender,oldRelease=Core.surrender,Core.startRelease
-local liveCore,surrenders,releases=nil,0,0
-Core.surrender=function(self)liveCore=self;surrenders=surrenders+1 end
-Core.startRelease=function(_,emergency)assert(emergency);releases=releases+1 end
-a:setFact('phase',1)
-dispatch(session,'surrender',sessionID);dispatch(session,'emergency',sessionID)
-eq(surrenders,1);eq(releases,1)
-eq(check('pay',sessionID,false).transferPending,false)
-liveCore.pending={kind='release'}
-liveCore.releaseAttempted=true
-eq(check('pay',sessionID,false).transferPending,true)
-eq(check('pay',sessionID,true).releaseAttemptFinished,false)
-liveCore.pending=nil
-eq(check('pay',sessionID,true).releaseAttemptFinished,true)
-liveCore.releaseAttempted=false
+Core.surrender=function()error('duplicate Lua admission')end
+Core.startRelease=function()error('duplicate Lua checkout')end
+for _,command in ipairs({'surrender','emergency','property','visit','admitFree'}) do
+    dispatch(session,command,sessionID)
+end
+eq(check('pay',sessionID,false).transferPending,nil)
+eq(check('pay',sessionID,true).releaseAttemptFinished,nil)
 callbacks.onOverlayOpen()
 eq(check('pay',sessionID,false).blocked,true)
 eq(check('pay',sessionID,true).blocked,false)
 callbacks.onOverlayClose()
-local oldReset,resets=Core.reset,0
-Core.reset=function(self)resets=resets+1;oldReset(self)end
-sessionID=0;callbacks.onUpdate(0);callbacks.onUpdate(0);eq(resets,1)
-eq(check('pay',0,true).blocked,true)
-sessionID=2;dispatch(session,'surrender',1);callbacks.onUpdate(0);eq(resets,1)
-sessionID=3;eq(check('pay',2,false).blocked,true);callbacks.onUpdate(0);eq(resets,2)
-Core.reset=oldReset
-eq(surrenders,1);eq(releases,1)
-a:setFact('phase',0)
+sessionID=0;callbacks.onUpdate(0);eq(check('pay',0,true).blocked,true)
+sessionID=3;eq(check('pay',2,false).blocked,true);callbacks.onUpdate(0)
+eq(nativeValues.customProfiles,true);eq(nativeValues.profiles[2].facility,2)
 Core.surrender,Core.startRelease=oldSurrender,oldRelease
-print('Session handoff: transient transfer state, overlay capture, stale generation, and controller routing passed')
+a:setFact('phase',0)
+print('Session handoff: configuration import, overlay capture and native command ownership passed')
 assert(package.loaded['modules/hud']==nil, 'Retired HUD must not be loaded')
 print('UI regression: normal gameplay never loads the retired HUD or calls ImGui')
 -- Drive one page per frame, including collapsed windows and short screens.
@@ -449,26 +442,13 @@ callbacks.onOverlayClose();callbacks.onDraw();assert(begins==8)
 ImGui=nil
 print('CET panel: five pages, saved-size policy, small displays, collapsed window and balanced ImGui scopes')
 
--- Reproduce the previous gate exception: log once, pause gameplay, keep tracing,
--- then allow a normal session reset to retry. Stub tracing to avoid disk writes.
-local Trace=require('modules/arrest_trace')
-local savedSample,savedFault,savedGate,savedPrint=Trace.sample,Trace.recordFault,Adapter.canAct,print
-local gateCalls,samples,errors,faults=0,0,0,0
-Trace.sample=function(_,_,currentStage,currentFault)
-    samples=samples+1
-    if samples<=3 then assert(currentStage=='gameplay_gate' and currentFault:find('injected gate failure',1,true)) end
-end
-Trace.recordFault=function(_,currentStage,message)
-    faults=faults+1;assert(currentStage=='gameplay_gate' and message:find('injected gate failure',1,true))
-end
-print=function(message) if tostring(message):find('ERROR',1,true) then errors=errors+1 end end
-Adapter.canAct=function()gateCalls=gateCalls+1;error('injected gate failure')end
-callbacks.onUpdate(0);callbacks.onUpdate(0);callbacks.onUpdate(0)
-assert(gateCalls==1 and errors==1 and faults==1 and samples==3)
-eq(check('pay',sessionID,false).blocked,true)
-Adapter.canAct=savedGate
+-- An unavailable configuration frontend cannot acquire or stop the native loop.
+local oldGet=settingsService.GetSettings
+settingsService.GetSettings=function()error('injected settings failure')end
+callbacks.onUpdate(1)
+eq(check('surrender',sessionID,false).blocked,false)
+settingsService.GetSettings=oldGet
 sessionID=sessionID+1
-callbacks.onUpdate(0)
-assert(samples==4 and faults==1)
-Trace.sample,Trace.recordFault,print=savedSample,savedFault,savedPrint
-print('CET faults: gameplay pauses after one error, diagnostics continue, session reset retries')
+callbacks.onUpdate(1)
+eq(check('surrender',sessionID,false).blocked,false)
+print('Configuration failure leaves native command handling available')

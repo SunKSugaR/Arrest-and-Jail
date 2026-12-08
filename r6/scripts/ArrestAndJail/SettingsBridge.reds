@@ -1,5 +1,19 @@
 // Optional Mod Settings integration. No hard dependency when the module is absent.
 public class AAJGameplaySettings extends IScriptable {
+  public let recordsReady: Bool = true;
+  public let itemsReady: Bool = true;
+  public let profiles: array<ref<AAJOffenderProfile>>;
+  public let customProfiles: Bool;
+  public let knockdownDistance: Float = 5.0;
+  public let policeApproachDistance: Float = 20.0;
+  public let policeWarningSeconds: Float = 8.0;
+  public let policeCommandSeconds: Float = 4.0;
+  public let policeRetrySeconds: Float = 6.0;
+  public let cellRadius: Float = 8.0;
+  public let transferTimeout: Float = 12.0;
+  public let policeTimeout: Float = 12.0;
+  public let pollInterval: Float = 0.25;
+  public let interactionDistance: Float = 1.25;
   @runtimeProperty("ModSettings.mod", "AAJ-UI-253")
   @runtimeProperty("ModSettings.category", "AAJ-UI-254")
   @runtimeProperty("ModSettings.displayName", "AAJ-UI-193")

@@ -1,215 +1,140 @@
 local L = require('modules/localization')
-local version = require('modules/version')
-local Core = require('modules/core')
 local Adapter = require('modules/game')
-local Prison = require('modules/prison')
-local Sleep = require('modules/native_sleep')
 local Settings = require('modules/settings')
-local Police = require('modules/police')
 local Trace = require('modules/arrest_trace')
 local Custody = require('modules/custody')
 local Restrictions = require('modules/restrictions')
 local HandcuffItem = require('modules/handcuff_item')
+local View = require('modules/runtime_view')
 local Panel = require('modules/panel')
 local config = require('config')
-local api, core, sleep, settings
-local session, lastSession = nil, 0
-local overlay, accumulator, fault = false, 0, nil
-local settingsWait = 0
-local stage='initializing'
+local api,settings,session,service
+local status={}
+local lastSession,settingsWait,registrationWait=0,0,0
+local overlay,fault=false,nil
 
-local function safe(action)
-    local ok,err=pcall(action)
-    if not ok then
-        if api and api.restrictions then pcall(function() api.restrictions:reset() end) end
-        if api and api.police then pcall(function() api.police:reset() end) end
-        local previous=fault
+local function safe(stage,fn)
+    local ok,err=pcall(fn)
+    if not ok and fault~=tostring(err) then
         fault=tostring(err)
-        if fault~=previous then
-            print('[Arrest and Jail] ERROR ['..stage..']: '..fault)
-            if api and api.trace then api.trace:recordFault(stage,fault) end
-        end
-        if api then api.message=L("AAJ-UI-265") end
+        print('[Arrest and Jail] ERROR ['..stage..']: '..fault)
+        if api and api.trace then api.trace:recordFault(stage,fault) end
     end
-end
-
-local function reset()
-    accumulator,fault=0,nil
-    if core then core:reset() end
-    if api and api.restrictions then api.restrictions:reset() end
-    if api and api.custody then api.custody.lastNotice=nil;api.custody.lastAudit=nil;api.custody.auditWarned=nil end
-    if api and api.police then api.police:reset(true) end
-    if api and api.prison then api.prison:reset() end
-    if sleep then sleep.monitor=nil end
-end
-
-local function emergency()
-    if (api:readState().escapeCase or 0)>0 then core:startRelease(true)
-    elseif api.custody and api:readState().phase==0 and api.custody:pending() then api.custody:retry()
-    elseif api:readState().phase==0 and not core.pending and api.prison then api.prison:returnFromPreview()
-    else core:startRelease(true) end
+    return ok
 end
 
 local function syncSession()
-    session=session or Game.GetScriptableServiceContainer():GetService(CName.new('AAJSession'))
-    local current=session and session:CurrentSession() or 0
+    local current=session:CurrentSession()
     api.loading=current==0
     if current~=lastSession then
-        if lastSession~=0 or fault then reset() end
+        fault=nil
+        status.pending,status.arrestStatus=nil,nil
+        api.custody.lastAudit=nil
         lastSession=current
     end
     return current
 end
 
+local function connect()
+    local services=Game.GetScriptableServiceContainer()
+    session=services:GetService(CName.new('AAJSession'))
+    service=services:GetService(CName.new('AAJSettingsBridge'))
+    if not session or not service then return false end
+    if not api.prison then
+        api.prison=View.new(api,session)
+        api.prison:import()
+    end
+    View.configure(service,config,Restrictions.recordsReady==true,HandcuffItem.ready==true)
+    return true
+end
+
 registerForEvent('onInit',function()
     Restrictions.checkRecords()
-    local itemsReady,itemError=HandcuffItem.checkRecords()
-    if not itemsReady then print('[Arrest and Jail] Item records: '..tostring(itemError)) end
+    HandcuffItem.checkRecords()
     settings=Settings.new(config)
-    api=Adapter.new(); api.nativePrison=true; api.config=config; api.loading=true
+    api=Adapter.new()
+    api.config,api.loading,api.nativePrison=config,true,true
     api.restrictions=Restrictions.new(api,config)
     api.custody=Custody.new(api)
-    api.police=Police.new(api,config)
-    core=Core.new(api,config)
-    api.trace=Trace.new(api,core,config)
-    sleep=Sleep.new(api,core); api.nativeSleep=sleep
-    safe(function() api.prison=Prison.new(api) end)
-    Observe('AAJSession','CheckCommand',function(_,context,command,origin,fromOverlay)
-        context.blocked=true
-        safe(function()
-            if origin==0 or syncSession()~=origin or (overlay and not fromOverlay) then return end
-            if fault and not fromOverlay and command~='emergency' and command~='reset' and command~='export'
-                and command~='property' and command~='removeCuffs' then return end
-            context.transferPending=core.pending~=nil
-            context.releaseAttemptFinished=core.releaseAttempted and not core.pending or false
-            context.itemsUnavailable=not HandcuffItem.ready
-            context.controllerReady=true
-            context.blocked=false
-        end)
+    api.trace=Trace.new(api,status,config)
+    settings:registerNative()
+    safe('configuration',connect)
+    Observe('AAJSession','CheckCommand',function(owner,context,command,origin,fromOverlay)
+        context.blocked=origin==0 or owner:CurrentSession()~=origin or (overlay and not fromOverlay)
+        context.controllerReady=true
+        context.itemsUnavailable=not HandcuffItem.ready
     end)
     Observe('AAJSession','OnControllerCommand',function(_,command,origin)
-        safe(function()
-            if origin==0 or syncSession()~=origin then return end
-            stage='player_command'
-            if command=='surrender' then core:surrender()
-            elseif command=='emergency' then emergency()
-            elseif command=='property' then api.custody:retry()
-            elseif command=='legacyRelease' then
-                local state=api:readState()
-                if state.phase~=0 and state.prisonMode~=1 then core:interact() end
-            elseif command=='export' then
+        if session:CurrentSession()~=origin then return end
+        safe(command,function()
+            if command=='export' then
                 api.custody:export()
                 require('modules/diagnostics').export(api)
-                api:notify(L("AAJ-UI-270"))
+                api:notify(L('AAJ-UI-270'))
             elseif command=='reset' then
-                if sleep:active() then api:notify(L("AAJ-UI-027"))
-                else reset();if not api.prison then api.prison=Prison.new(api) end end
-            elseif not api.prison then api:notify(L("AAJ-UI-032"))
-            elseif command=='admitFree' then core:directJail(api.prison:selectedFacility()==2 and 3 or 1)
-            elseif core.pending then api:notify(L("AAJ-UI-030"))
-            elseif command=='ordinary' then api.prison:select(1)
-            elseif command=='severe' then api.prison:select(2)
-            elseif command=='visit' then api.prison:visit() end
+                fault=nil
+                connect()
+            end
         end)
     end)
-    Observe('AAJSession','OnRestraintChange',function()
-        safe(function() api.restrictions:sync() end)
+    Observe('AAJSession','OnFacilityPreferences',function(_,pref)
+        safe('save_facility',function() api.prison:persist(pref) end)
+    end)
+    Observe('AAJSession','OnCustodyAudit',function(_,reason,isError)
+        safe('custody_audit',function() api.custody:capture(reason,isError) end)
     end)
     Observe('AAJSession','OnActionNotice',function(_,key,paid,remaining)
-        if key=='AAJ-UI-157' then sleep.monitor=nil end
         api.message=key=='AAJ-UI-068' and L(key,paid,remaining) or L(key)
         print('[Arrest and Jail] '..api.message)
     end)
-    -- Registration at initialization makes the title-screen settings page available.
-    settings:registerNative()
-    local localized,nativeTitle=pcall(function() return Game.GetLocalizedTextByKey(CName.new('AAJ-UI-253')) end)
-    if localized and nativeTitle and nativeTitle~='' and nativeTitle~='AAJ-UI-253' then
-        print('[Arrest and Jail] Native localization: '..nativeTitle)
-    else
-        print('[Arrest and Jail] Native localization not loaded; restart the game to load the text archive. Game-language fallback active.')
-    end
-    Observe('AAJSession','CheckPanel',function(_,panel)
-        panel.available=core~=nil and ImGui~=nil
+    Observe('AAJSession','OnGameplayText',function(_,message)
+        api.message=message
+        print('[Arrest and Jail] '..message)
     end)
-    print('[Arrest and Jail] v'..version..' loaded. Handcuff inventory, manual wear and reusable key controls.')
+    Observe('AAJSession','CheckPanel',function(_,panel) panel.available=api~=nil and ImGui~=nil end)
+    print('[Arrest and Jail] v'..require('modules/version')..' CET panel loaded.')
 end)
 
 registerForEvent('onOverlayOpen',function() overlay=true end)
 registerForEvent('onOverlayClose',function() overlay=false end)
-registerForEvent('onShutdown',function()
-    if api and api.prison then pcall(function() api.prison:reset() end) end
-    if api and api.restrictions then pcall(function() api.restrictions:reset() end) end
-    if api and api.police then safe(function() api.police:reset() end) end
-end)
-
 registerForEvent('onUpdate',function(dt)
-    if not core then return end
-    safe(syncSession)
-    -- A latched fault pauses gameplay until reset, but never suppresses diagnostics.
-    if fault then api.trace:sample(dt,stage,fault);return end
-    -- Menu registration is independent of player attachment and gameplay gates.
-    if not settings.native then
-        settingsWait=settingsWait+math.max(0,dt)
-        if settingsWait>=5 then settingsWait=0;settings:registerNative() end
-    end
-    safe(function()
-        stage='settings_sync'
-        settings:sync()
-        stage='player_session'
-        if api.loading then return end
-        stage='prison_restrictions'
-        api.restrictions:update(dt)
-        stage='sleep_migration'
-        if not sleep:migrate() then api.police:reset();return end
-        stage='sleep_update'
-        sleep:update(dt) -- observes our Tier4 even while ordinary gameplay is gated
-        stage='gameplay_gate'
-        if not api:canAct() or fault then
-            api.police:reset()
-            core:pauseConfinement()
-            accumulator=0
-            -- Recreate our scene anchor after load even while our sleep owns Tier4.
-            if not fault and sleep:active() and api.prison and not api.prison.ready then
-                local state=api:readState()
-                if state.phase==1 and state.prisonMode==1 then api.prison:update(math.min(dt,1),state) end
+    if not api then return end
+    settingsWait=settingsWait+math.max(0,dt)
+    registrationWait=registrationWait+math.max(0,dt)
+    if settingsWait>=.5 then
+        settingsWait=0
+        safe('settings_sync',function()
+            if not settings.native and registrationWait>=5 then
+                registrationWait=0
+                settings:registerNative()
             end
-            return
-        end
-        accumulator=accumulator+math.max(0,dt)
-        if accumulator>=config.pollInterval then
-            local elapsed=accumulator;accumulator=0
-            stage='state_read'
-            local state=api:readState()
-            stage='custody_recovery'
-            api.custody:update()
-            -- The facility update precedes restoration of the transient transfer.
-            api.booking=state.phase==3 and state.prisonMode==1
-            stage='prison_update'
-            if api.prison and (api.prison:configured() or state.prisonMode==1) then api.prison:update(elapsed,state) end
-            if api.prison then api.prison:updateVisit(elapsed) end
-            stage='arrest_poll'
-            core:pollArrest()
-            stage='police_update'
-            api.police:update()
-            stage='core_update'
-            core:update(elapsed)
-            api.restrictions:sync()
-            stage='update_complete'
-        end
-    end)
-    if Game.GetPlayer() and not api.loading then api.trace:sample(dt,stage,fault) end
+            settings:sync()
+            if not service or not api.prison then connect()
+            elseif not service:IsAvailable() then
+                local values=service:GetSettings()
+                for _,opt in ipairs(Settings.options) do
+                    if values[opt.key]~=config[opt.key] then values[opt.key]=config[opt.key] end
+                end
+            end
+        end)
+    end
+    if not session or syncSession()==0 then return end
+    local r=session.runtime
+    if r then
+        status.arrestStatus=r.arrestStatus and L(r.arrestStatus.value) or nil
+        local kind=r.releasing and 'release' or r.transfer and (api:fact('transferEntered')==1 and 'booking' or 'police')
+        status.pending=kind and {kind=kind,elapsed=r.elapsed,transfer=r.transfer} or nil
+    end
+    api.trace:sample(dt,'native_session',fault)
 end)
-
-local function panelCommand(command)
-    session:Execute(command,lastSession,true)
-end
 
 registerForEvent('onDraw',function()
-    if not overlay or not api or not core then return end
-    safe(function()
+    if not overlay or not api or not session then return end
+    safe('panel',function()
         if syncSession()==0 then return end
         local player=Game.GetPlayer()
-        if not player or not player:IsAttached() then return end
-        Panel.draw(api,settings,panelCommand,fault)
+        if player and player:IsAttached() then
+            Panel.draw(api,settings,function(command) session:Execute(command,lastSession,true) end,fault)
+        end
     end)
 end)
