@@ -328,8 +328,7 @@ function Prison:update(dt, state)
             and self.worldBridge:Registered(2) and self:configured(2))) or false
         local locked = serving and state.breached~=1
             or self.api.booking == true
-        local confirmed = self.bridge:IsLocked(self.doorID) == locked
-            and (not locked or not self.bridge:IsOpen(self.doorID))
+        local confirmed = self.bridge:LockConfirmed(self.doorID, locked)
         if self.lockRequested ~= locked or self.hackOffered~=hack or (not confirmed and self.lockTimer >= 1) then
             if not self:requestLock(locked,hack) then self.ready=false;self.reason='door_request_rejected' end
         end
@@ -350,12 +349,8 @@ function Prison:setDoor(open)
     return self:requestLock(not open,false)
 end
 
-function Prison:secured()
-    return self.ready and self.bridge:IsLocked(self.doorID) and not self.bridge:IsOpen(self.doorID)
-end
-
 function Prison:isDoorOpen()
-    return self.ready and self.bridge:IsOpen(self.doorID) and not self.bridge:IsLocked(self.doorID)
+    return self.ready and self.bridge:CanWalkOut(self.doorID)
 end
 
 function Prison:place()
@@ -384,12 +379,7 @@ function Prison:entryReady(jail)
     if not self.fixedWorld then return true end
     -- Distant positives can outlive the physical streaming region. Stage at
     -- the exterior first, then sample the actual saved destination on entry.
-    return Core.distance(self.api:position(),jail)<=32 and math.abs(self.api:player():GetVelocity().z)<0.5 and self:hasFloor(jail)
-end
-
-function Prison:landed(jail)
-    if not self.fixedWorld then return true end
-    return self.worldBridge and self.worldBridge:StandingAtLanding(self.api:player(),Vector4.new(jail.x,jail.y,jail.z,1))
+    return self.worldBridge and self.worldBridge:CanEnter(self.api:player(), self.facilityId, Vector4.new(jail.x,jail.y,jail.z,1))
 end
 
 -- A teleport may still be pending. Only classify a fall in the destination's

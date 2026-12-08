@@ -239,6 +239,18 @@ function Adapter:prisonReady(facilityId,expectedOrigin,jail)
     end
     return not jail or self.prison:entryReady(jail)
 end
+
+function Adapter:bookingArrived(p)
+    local target = Vector4.new(p.jail.x, p.jail.y, p.jail.z, 1)
+    if not p.prison then return AAJBookingArrival.AtDestination(self:player(), target) end
+    if not self:prisonReady(p.policy.facilityId, p.prison.roomOrigin) then
+        p.arrival = nil
+        return false
+    end
+    local prison = self.prison
+    p.arrival = p.arrival or NewObject('AAJBookingArrival')
+    return p.arrival:Observe(self:player(), target, prison.bridge, prison.doorID, p.policy.facilityId, prison.fixedWorld == true)
+end
 function Adapter:openPrisonDoor()
     if not self.prison or not self.prison:setDoor(true) then error('Prison door entity is not ready') end
 end

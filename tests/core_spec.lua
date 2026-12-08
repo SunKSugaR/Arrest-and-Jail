@@ -23,6 +23,17 @@ local function fixture(stars, money)
         return copy(self.cell), copy(self.exit), copy(self.prisonMeta)
     end
     function a:prisonReady() return self.prisonLoaded end
+    function a:bookingArrived(p)
+        local near = Core.distance(self:position(), p.jail) <= 2
+        if not p.prison then return near end
+        local ready = near and self:prisonReady(p.policy.facilityId, p.prison.roomOrigin)
+            and (not self.nativePrison or self.prison:secured())
+        if not (self.prison and self.prison.fixedWorld) then return ready end
+        local landed = ready and self.stationary
+        local confirmed = landed and p.landingSeen
+        p.landingSeen = landed
+        return confirmed
+    end
     function a:openPrisonDoor() self.doorRequests=(self.doorRequests or 0)+1 end
     function a:officerNearby() return self.officer end
     function a:position() return copy(self.location) end
@@ -640,7 +651,6 @@ test('fixed free admission samples the landing twice and rolls back a fall',func
         a.prison.fixedWorld=true
         a.prison.world={approach=pos(90)}
         a.prison.belowLanding=require('modules/prison').belowLanding
-        function a.prison:landed()return a.stationary end
         c:directJail();c:update(.25);eq(a.location.x,90)
         if fallAt=='approach' then a.location.z=-3;c:update(.25)
         else

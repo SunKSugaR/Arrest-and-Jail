@@ -277,6 +277,17 @@ public class AAJNativeDoorProbe extends ScriptableService {
     return ps.AAJProbeSetSentenceLocked(locked);
   }
 
+  public final func LockConfirmed(id: EntityID, locked: Bool) -> Bool {
+    let ps = this.Resolve(id);
+    return IsDefined(ps) && ps.IsLogicReady() && Equals(ps.IsLocked(), locked)
+      && (!locked || !ps.IsOpen());
+  }
+
+  public final func CanWalkOut(id: EntityID) -> Bool {
+    let ps = this.Resolve(id);
+    return IsDefined(ps) && ps.IsLogicReady() && !ps.IsLocked() && ps.IsOpen();
+  }
+
   public final func IsLocked(id: EntityID) -> Bool {
     let ps = this.Resolve(id);
     // Fail closed if this is not our own live device.

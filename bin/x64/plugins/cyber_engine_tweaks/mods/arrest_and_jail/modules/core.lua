@@ -349,15 +349,7 @@ function Core:update(dt)
                 end
             end
         elseif p.kind == 'booking' then
-            local arrived=Core.distance(self.api:position(),p.jail)<=2
-                and (not p.prison or self.api:prisonReady(p.policy.facilityId,p.prison.roomOrigin,p.jail))
-                and (not p.prison or not self.api.nativePrison or prison:secured())
-            if p.prison and prison and prison.fixedWorld then
-                local landed=arrived and prison:landed(p.jail)
-                arrived=landed and p.landingSeen
-                p.landingSeen=landed
-            end
-            if arrived then return self:finishBooking(p) end
+            if self.api:bookingArrived(p) then return self:finishBooking(p) end
             if p.elapsed >= self.config.transferTimeout then
                 self.api:teleport(p.origin)
                 self:cancelArrest()

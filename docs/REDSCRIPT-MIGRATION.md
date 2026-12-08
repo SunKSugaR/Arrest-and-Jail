@@ -2,9 +2,9 @@
 
 Use the Nexus 0.10.2 release as the compatibility baseline. Move gameplay into redscript and keep Codeware, TweakXL, ArchiveXL and RED4ext as dependencies. Players can keep CET installed for other mods. Make each phase independently testable and choose the release version and date at packaging time.
 
-## Handoff for the next session (2026-12-07)
+## Handoff for the next session (2026-12-08)
 
-Resume on `codex/pure-redscript-refactor`. Phase 3 is in progress on the local 0.10.2 development package. A complete arrest-to-release playthrough still needs the Lua controller.
+Resume on `codex/pure-redscript-refactor`. Phase 3 is in progress on the local 1.0.0-preview.1 development package. A complete arrest-to-release playthrough still needs the Lua controller.
 
 | Area | Current ownership |
 |---|---|
@@ -15,15 +15,15 @@ Resume on `codex/pure-redscript-refactor`. Phase 3 is in progress on the local 0
 
 **Verification to carry forward.** The player reported successful in-game retests of the custody/restriction fixes and session/key dispatch. On the affected legacy save, selecting **Remove blindfold** once after loading cleared the stale preview and third-person appearance. The previous build at `dcbd7dc` passed the automated suite, offline script compilation and deployment verification for 48 files. The rare free-admission fall has an automated rollback case. An in-game retest of that case, the latest panel layout and an end-to-end run without CET remain open.
 
-### Resume phase 3 at facility arrival and door checks
+### Resume phase 3 at the accepted-arrest transfer
 
 `AAJSentenceSnapshot` reads and writes the 0.10.2 quest facts. The CET adapter passes signed integer thousandths for coordinates and yaw, preserving the original rounding across the RTTI boundary. Phase 0 reads only phase, escape case and gear recovery. Phases 3, 1 and 2 restore the accepted arrest, serving sentence and checkout respectively. The Lua controller interprets the restored state and validates accepted arrests. Booking stages the snapshot and calls the native wallet commit synchronously. Other snapshot saves publish the phase last.
 
 The adapter suite loads synthetic 0.10.2 facts for a staged free transfer and an interrupted checkout, switches saves and reloads each twice. It exercises the shipped snapshot method bodies with fake quest services. Live save compatibility and CET marshalling still need a game session.
 
 1. On save copies, record the balance, debt, clock and one stored item's attachments. Load a staged free transfer twice and check the arrest origin and eventual landing. Reload a checkout twice and verify the same release target, clock, balance, debt and original item.
-2. Move the facility arrival and door checks that feed booking. Keep fixed-world floor and wall checks, the two consecutive landing observations and the confirmed closed, locked door before settlement. Cover an unstreamed cell and a rejected lock.
-3. Hand over the sentence transitions that consume the facility results. The ownership table below covers the remaining design decisions for facilities, sleep and personal settings.
+2. Test ordinary and severe fixed-world bookings from a distant district. An unstreamed floor, missing wall, or missing, open or unlocked door must keep phase 3 active until arrival succeeds or the transfer rolls back. Verify that a free admission leaves balance and debt intact.
+3. Move the accepted-arrest transfer from the Lua controller, including exterior staging, entry observations, timeout and return to origin. Reuse the native arrival and lock checks. Keep custody and fine settlement behind confirmed arrival.
 
 ## Migration phases
 
@@ -61,7 +61,7 @@ Load the same save twice and confirm that one keypress invokes one action. Press
 
 **Native and controller-backed actions.** Redscript handles the wallet, restraint requests and owned-sleep abort. The Lua controller still drives the restriction lease, accepted arrest, facility transfer, release checkout, property recovery and diagnostic files. The menu reports a missing controller before attempting those operations. Full CET-free play depends on moving these owners in phase 3 and the configuration and support paths in phase 4. The menu does not require Mod Settings.
 
-**Planned restraint query.** Expose a read-only redscript query for whether the current player's hands are cuffed. Reuse the equipped-cuff check shared by manual and sentence cuffs. A pending equip request, a prison combat restriction and a temporarily suspended pose each have a distinct meaning. Keep the query tied to the cuffs actually worn.
+**Restraint query for integrations.** Call `AAJHandcuffEquipment.IsEquipped(player)` on the attached player before starting an action that requires free hands. This public read-only redscript method checks for AAJ's cuff item in its attachment slot. It covers manual and sentence cuffs, including while the pose is suspended. An equip request or a prison combat restriction alone leaves the result false.
 
 The owner of an action that needs free hands checks the query before starting the action, including spawning props or consuming items. Apply this rule to AAJ's own actions where appropriate. Other mods can opt in directly or through a separate optional compatibility patch. Keep the player's loaded animation graph available to other mods. Test an integrated action before cuffing, while cuffed, and after unlocking. A request made while cuffed should have no side effects and should require a fresh input after unlocking.
 
@@ -72,6 +72,8 @@ Move decisions and game operations from `core.lua`, `profiles.lua` and `game.lua
 Complete a one- or two-star ordinary sentence, then test three- or four-star confinement and recapture after escape. Verify that the fine is charged only after arrival and door locking. Load a serving save, wake from sleep, use emergency release and retry a property return. Check for duplicate charges, repeated time advances and duplicate items.
 
 **Booking fines.** After the existing custody, arrival and door-lock checks, the native snapshot stages the sentence fields while phase 3 still marks the accepted arrest. Redscript deducts the affordable amount, adds the unpaid balance to existing debt, records the payment and commits phase 1 synchronously. Failure to stage the fields precedes all wallet changes. A rejected debit leaves the wallet and debt intact. A repeated commit sees phase 1 and exits. Free admission skips both the wallet and debt. The remaining sentence transitions still belong to the Lua controller.
+
+**Arrival and door confirmation.** Lua selects and prepares the saved facility. Redscript samples the floor and both sets of five walls at fixed-world entry and booking. Booking requires the player within two metres and the tagged door's live controller to report closed and locked. A fixed-world landing needs two consecutive successful observations on the same door. A lost facility, failed observation or restored arrest starts the count again. Legacy dynamic cells use one arrival observation with the door check. Point-only bookings use the destination distance. Walk-out requires an open, unlocked door with ready logic.
 
 ### 4. Remove the gameplay dependency on Lua
 

@@ -36,8 +36,8 @@ end
 function bridge:DeviceDiagnostic(id)return self.dormant and 'logic=false visible=false' or 'logic=true' end
 function bridge:IsBedTagResolved()return not self.tagMissing end
 function bridge:RepairBedTag()self.tagMissing=false;return true end
-function bridge:IsLocked()return self.locked end
-function bridge:IsOpen()return self.open end
+function bridge:LockConfirmed(id,locked)return self:IsReady(id) and self.locked==locked and (not locked or not self.open) end
+function bridge:CanWalkOut(id)return self:IsReady(id) and self.open and not self.locked end
 function bridge:SetSentenceLocked(id,value,...)
     assert(select('#',...)==0,"Function 'SetSentenceLocked' requires 2 parameter(s).")
     assert(entities[id].path:find('single_door_1.ent',1,true))
@@ -69,9 +69,9 @@ assert(entities[p.bedID].path=='arrest_jail\\native_lab\\bed.ent')
 near(entities[p.bedID].point.x,97.85)
 near(entities[p.bedID].rotation.yaw,180)
 near(entities[p.doorID].point.x,100.75)
-p:update(.25,{phase=1,remaining=60});assert(bridge.request and not p:secured())
-bridge.locked=true;bridge.open=true;assert(not p:secured())
-bridge.open=false;assert(p:secured())
+p:update(.25,{phase=1,remaining=60});assert(bridge.request and not bridge:LockConfirmed(p.doorID,true))
+bridge.locked=true;bridge.open=true;assert(not bridge:LockConfirmed(p.doorID,true))
+bridge.open=false;assert(bridge:LockConfirmed(p.doorID,true))
 local n=bridge.requests;p:update(1,{phase=1,remaining=60});assert(bridge.requests==n)
 p:update(1,{phase=1,remaining=0});assert(not bridge.request and not p:isDoorOpen())
 bridge.locked=false;bridge.open=true;assert(p:isDoorOpen())
@@ -222,6 +222,10 @@ for id,origin in pairs(p.world.origins) do
 end
 local worldBridge={npc=5,player=5,floor=true}
 function worldBridge:SupportsLanding(point)self.lastLanding=point;return self.floor end
+function worldBridge:CanEnter(player,id,target)
+    return self:Registered(id) and require('modules/core').distance(api:position(),target)<=32
+        and math.abs(player:GetVelocity().z)<0.5 and self:SupportsLanding(target) and self.npc==5 and self.player==5
+end
 function worldBridge:Registered(id)return worldBodies[id].attached end
 function worldBridge:Body()error("World scene must not require an entity lookup")end
 function worldBridge:WallHits(_,group)return group=='NPCBlocker' and self.npc or self.player end
@@ -327,3 +331,23 @@ p:visit();p:returnFromPreview();local before=api.teleports
 worldBridge.npc,worldBridge.player=5,5;p:update(2,{phase=0});p:updateVisit(1)
 assert(api.teleports==before,'Cancelled visit must not teleport later')
 print('Fixed world: registered-node readiness, remote device initialization, staged visits, timeout and cancellation passed')
+
+-- The adapter gives each restored booking its own native observation sequence.
+local adapter=setmetatable({prison=p},require('modules/game'))
+local owner={}
+function adapter:player()return owner end
+local attempt={jail=cell,policy={facilityId=p.facilityId},prison={roomOrigin=p.origin}}
+local previousNewObject=NewObject
+NewObject=function(name)
+    assert(name=='AAJBookingArrival')
+    return {Observe=function(self,player,target,probe,id,facility,fixed)
+        assert(player==owner and target.x==cell.x and probe==bridge and id==p.doorID)
+        assert(facility==p.facilityId and fixed)
+        local seen=self.seen;self.seen=true;return seen==true
+    end}
+end
+assert(not adapter:bookingArrived(attempt))
+p.ready=false;assert(not adapter:bookingArrived(attempt) and attempt.arrival==nil)
+p.ready=true;assert(not adapter:bookingArrived(attempt));assert(adapter:bookingArrived(attempt))
+attempt.policy.facilityId=0;assert(not adapter:bookingArrived(attempt) and attempt.arrival==nil)
+NewObject=previousNewObject

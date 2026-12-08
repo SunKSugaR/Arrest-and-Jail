@@ -35,6 +35,14 @@ public class AAJPrisonWorld extends ScriptableService {
     return AbsF(feet.Z - point.Z) <= 0.30 && AbsF(velocity.Z) < 0.5;
   }
 
+  public final func CanEnter(player: ref<PlayerPuppet>, facilityId: Int32, point: Vector4) -> Bool {
+    if !IsDefined(player) { return false; }
+    let velocity = player.GetVelocity();
+    return Vector4.Distance(player.GetWorldPosition(), point) <= 32.0
+      && AbsF(velocity.Z) < 0.5 && this.SupportsLanding(point)
+      && this.WallHits(facilityId, n"PlayerBlocker") == 5 && this.WallHits(facilityId, n"NPCBlocker") == 5;
+  }
+
   // Read-only status for the fallback UI, including when the Lua facility
   // controller is absent. It describes the streamed geometry only.
   public final func CollisionStatus(facilityId: Int32) -> CName {
@@ -75,5 +83,27 @@ public class AAJPrisonWorld extends ScriptableService {
     if this.WallHit(frame, -frontX, -halfY, 0.0, 1.0, group) { count += 1; }
     if this.WallHit(frame, frontX, -halfY, 0.0, 1.0, group) { count += 1; }
     return count;
+  }
+}
+
+// One observation sequence per accepted transfer. Restoring an arrest starts a new sequence.
+public class AAJBookingArrival extends IScriptable {
+  private let landed: Bool;
+  private let lastDoor: EntityID;
+
+  public static func AtDestination(player: ref<PlayerPuppet>, point: Vector4) -> Bool {
+    return IsDefined(player) && Vector4.Distance(player.GetWorldPosition(), point) <= 2.0;
+  }
+
+  public final func Observe(player: ref<PlayerPuppet>, point: Vector4, door: ref<AAJNativeDoorProbe>,
+    id: EntityID, facilityId: Int32, fixedWorld: Bool) -> Bool {
+    let arrived = AAJBookingArrival.AtDestination(player, point) && IsDefined(door) && door.LockConfirmed(id, true);
+    if !fixedWorld { return arrived; }
+    let world = GameInstance.GetScriptableServiceContainer().GetService(n"AAJPrisonWorld") as AAJPrisonWorld;
+    let landed = arrived && IsDefined(world) && world.StandingAtLanding(player, point) && world.CanEnter(player, facilityId, point);
+    let confirmed = landed && this.landed && this.lastDoor == id;
+    this.landed = landed;
+    this.lastDoor = id;
+    return confirmed;
   }
 }

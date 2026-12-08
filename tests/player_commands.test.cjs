@@ -17,12 +17,57 @@ function method(file, name, args, globals) {
   assert.ok(close > open)
   const body = source.slice(open + 1, close)
     .replace(/\bn"/g, '"')
+    .replace(/ as AAJPrisonWorld\b/g, '')
     .replace(/let (\w+): Int32;/g, 'let $1 = 0;')
     .replace(/let (\w+): (?:String|CName);/g, 'let $1 = "";')
     .replace(/switch (\w+) \{/g, 'switch ($1) {')
     .replace(/\bif ([^{\n]+(?:\n\s+\|\| [^{\n]+)*) \{/g, 'if ($1) {')
   return vm.runInNewContext('(function(' + args.join(',') + '){' + body + '})', globals)
 }
+
+test('facility admission observes live walls, a ready locked door, and consecutive landings', () => {
+  const player = {GetWorldPosition: () => feet, GetVelocity: () => ({Z: speed})}
+  const target = {X: 100, Y: 0, Z: 0}
+  let feet = {...target}, speed = 0, floor = true, walls = 5, locked = true, open = false, ready = true
+  const ps = {IsLogicReady: () => ready, IsLocked: () => locked, IsOpen: () => open}
+  const door = {Resolve: id => id === 1 || id === 2 ? ps : null}
+  const world = {SupportsLanding: () => floor, WallHits: () => walls}
+  const env = {IsDefined: Boolean, AbsF: Math.abs, Equals: (a,b) => a === b,
+    Vector4: {Distance: (a,b) => Math.hypot(a.X-b.X, a.Y-b.Y, a.Z-b.Z)},
+    GameInstance: {GetScriptableServiceContainer: () => ({GetService: () => world})},
+    AAJBookingArrival: {}}
+  door.LockConfirmed = method('DoorBridge', 'LockConfirmed', ['id','locked'], env)
+  door.CanWalkOut = method('DoorBridge', 'CanWalkOut', ['id'], env)
+  world.CanEnter = method('PrisonWorld', 'CanEnter', ['player','facilityId','point'], env)
+  world.StandingAtLanding = method('PrisonWorld', 'StandingAtLanding', ['player','point'], env)
+  env.AAJBookingArrival.AtDestination = method('PrisonWorld', 'AtDestination', ['player','point'], env)
+  const arrival = {landed: false, Observe: method('PrisonWorld', 'Observe', ['player','point','door','id','facilityId','fixedWorld'], env)}
+  const poll = (id = 1, fixed = true) => arrival.Observe(player, target, door, id, 1, fixed)
+  assert.equal(poll(), false)
+  assert.equal(poll(2), false)
+  assert.equal(poll(2), true)
+  for (const interrupt of [
+    value => { floor = !value }, value => { walls = value ? 4 : 5 },
+    value => { open = value }, value => { locked = !value }, value => { ready = !value },
+    value => { speed = value ? -1 : 0 }, value => { feet = {...target, Z: value ? 0.4 : 0} },
+  ]) {
+    interrupt(true); assert.equal(poll(2), false)
+    interrupt(false); assert.equal(poll(2), false); assert.equal(poll(2), true)
+  }
+  assert.equal(poll(99), false)
+  assert.equal(poll(), false)
+  assert.equal(poll(1, false), true)
+  feet = {...target, X: 103}
+  assert.equal(poll(1, false), false)
+  feet = {...target, X: 133}
+  assert.equal(world.CanEnter(player, 1, target), false)
+  locked = false
+  assert.equal(door.LockConfirmed(1, false), true)
+  assert.equal(door.CanWalkOut(1), false)
+  open = true
+  assert.equal(door.CanWalkOut(1), true)
+  assert.equal(door.CanWalkOut(99), false)
+})
 
 function fixture(balance = 80000, debt = 0, phase = 0) {
   const facts = new Map()
