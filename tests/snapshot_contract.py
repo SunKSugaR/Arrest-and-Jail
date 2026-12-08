@@ -25,7 +25,7 @@ def load_snapshot_methods(lua, source):
             code = code.replace('new Vector4(', 'Vector4.new(').replace('Cast<Float>(', '(').replace('Cast<Int32>(', '(')
             code = code.replace(').Teleport(', '):Teleport(').replace(').QueueRequest(', '):QueueRequest(')
             code = code.replace(').GetHeatStageAsInt(', '):GetHeatStageAsInt(')
-            code = re.sub(r'\b(quests|player|this|time|bridge|custody|prevention|system|entity|scan|probe)\.(\w+)\(', r'\1:\2(', code)
+            code = re.sub(r'\b(quests|player|this|time|bridge|custody|prevention|system|entity|scan|probe|world)\.(\w+)\(', r'\1:\2(', code)
             code = re.sub(r'for (\w+) in ([^\n{]+?) \{', r'for _, \1 in ipairs(\2) do', code)
             code = re.sub(r'let (\w+): EntityID;', r'local \1 = 0;', code)
             code = re.sub(r'}\s*else\s*{', 'else', code)

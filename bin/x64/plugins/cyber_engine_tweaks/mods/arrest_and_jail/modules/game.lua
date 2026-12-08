@@ -261,7 +261,7 @@ function Adapter:bookingArrived(p)
     return p.arrival:Observe(self:player(), target, prison.bridge, prison.doorID, p.policy.facilityId, prison.fixedWorld == true)
 end
 function Adapter:openPrisonDoor()
-    if not self.prison or not self.prison:setDoor(true) then error('Prison door entity is not ready') end
+    if not self.prison or not self.prison:unlockForCheckout() then error('Prison door entity is not ready') end
 end
 
 function Adapter:markPoint(name)

@@ -25,7 +25,6 @@ function Prison:reset()
     self.navigation, self.navigationReady, self.navigationCount = nil, false, 0
     self.timer, self.ready, self.failed, self.requested, self.doorOpen = 0,false,false,false,nil
     self.origin, self.staticID, self.doorID, self.bedID, self.bridge = nil,nil,nil,nil,nil
-    self.lockRequested, self.lockTimer, self.hackOffered = nil, 0, nil
     self.deviceOwner=nil
     self.reason='reset'
     self.parts=nil
@@ -240,35 +239,18 @@ function Prison:update(dt, state)
     end
     if self.ready then
         self.reason='ready'
-        self.lockTimer = (self.lockTimer or 0) + dt
-        local serving=state.phase==1 and (state.remaining or 0)>0
-        local eligible=serving and fixedWorld and state.breached~=1 and state.blindfolded~=1
-        local hack=eligible and ((state.profileId==2 and facilityId==2) or (state.profileId==1 and facilityId==1
-            and self.api.config and self.api.config.severeArrestEnabled
-            and self.api:fact('confinementCompleted')==1
-            and Profiles.forPursuit(self.api.config,3,1)
-            and self.worldBridge:Registered(2) and self:configured(2))) or false
-        local locked = serving and state.breached~=1
-            or self.api.booking == true
-        local confirmed = self.bridge:LockConfirmed(self.doorID, locked)
-        if self.lockRequested ~= locked or self.hackOffered~=hack or (not confirmed and self.lockTimer >= 1) then
-            if not self:requestLock(locked,hack) then self.ready=false;self.reason='door_request_rejected' end
+        local config=self.api.config
+        local recaptureConfigured=fixedWorld and facilityId==1 and state.phase==1 and config and config.severeArrestEnabled
+            and self:configured(2) and Profiles.forPursuit(config,3,1)~=nil
+        if not self.deviceOwner:UpdateDoor(Game.GetQuestsSystem(),self.bridge,self.worldBridge,recaptureConfigured==true,dt) then
+            self.ready=false;self.reason='door_request_rejected'
         end
     end
     return self.ready
 end
 
-function Prison:requestLock(locked,hack)
-    if not self.ready or not self.bridge then return false end
-    self.api:setFact('escapeHack',hack and 1 or 0)
-    if not self.bridge:SetSentenceLocked(self.doorID,locked) then return false end
-    self.lockRequested=locked; self.lockTimer=0; self.hackOffered=hack
-    return true
-end
-
-function Prison:setDoor(open)
-    -- The native device owns animation and collision. Releasing only unlocks it.
-    return self:requestLock(not open,false)
+function Prison:unlockForCheckout()
+    return self.ready and self.deviceOwner:UnlockForCheckout(Game.GetQuestsSystem(),self.bridge)
 end
 
 function Prison:isDoorOpen()

@@ -67,6 +67,7 @@ GameInstance.GetDynamicEntitySystem=Game.GetDynamicEntitySystem
 EntityID={IsDefined=function(id)return id~=nil and id~=0 end}
 Vector4.Distance=require('modules/core').distance
 EulerAngles.ToQuat=function(v)return {yaw=v.Yaw or v.yaw} end
+NotEquals=function(a,b)return a~=b end
 ArrayPush=table.insert
 ArraySize=function(items)return #items end
 ArrayClear=function(items)for i=#items,1,-1 do items[i]=nil end end
@@ -81,10 +82,24 @@ Game.GetScriptableSystemsContainer=function()return {Get=function(_,name)
 end}end
 local api={}
 function api:position()return self.point or point(-999)end
-function api:setFact(key,value)assert(key=='escapeHack');bridge.escapeHack=value end
+local liveState,quests={},{}
+function quests:GetFact(key)
+    local name=assert(key:match('^arrest_jail_v1_(.+)$'))
+    if name=='confinementCompleted' then return api.completed or 0 end
+    return liveState[name] or 0
+end
+function quests:SetFact(key,value)
+    assert(key=='arrest_jail_v1_escapeHack')
+    bridge.escapeHack=value
+end
+Game.GetQuestsSystem=function()return quests end
 function api:notify(t)self.message=t end
 local p=setmetatable({api=api,layout={origin=point(100)},timer=0,ready=false},Prison)
 function p:save()self.saved=(self.saved or 0)+1 end
+function p:update(dt,state)
+    liveState=state
+    return Prison.update(self,dt,state)
+end
 assert(not p:update(.25,{phase=0}) and created==3)
 assert(p:update(.75,{phase=0}) and bridge.request==false)
 assert(p:diagnostic().navigationReady and navigation.owner==entities[p.staticID])
@@ -106,8 +121,14 @@ local landing=Layout.world(bed,point(-1.15,.10,0,-90))
 local expected=Layout.world(p.origin,point(-1,.9,.04,90))
 near(landing.x,expected.x);near(landing.y,expected.y)
 bridge.tagMissing=true;p:reset();assert(p:update(1,{phase=0}) and not bridge.tagMissing)
-api.booking=true;p:update(1,{phase=0});assert(bridge.request)
-api.booking=false
+p:update(1,{phase=3,prisonMode=1,roomOrigin=p.origin});assert(bridge.request and not bridge.hack)
+-- A queued close is not confirmation. Retry after one second and recover a rejected request.
+local attempts=bridge.requests
+p:update(.5,liveState);assert(bridge.requests==attempts)
+bridge.reject=true;assert(not p:update(.5,liveState) and p.reason=='door_request_rejected')
+bridge.reject=false;assert(p:update(.25,liveState) and bridge.requests==attempts+2)
+assert(not p:unlockForCheckout() and bridge.requests==attempts+2)
+liveState={phase=2};assert(p:unlockForCheckout() and not bridge.request and not bridge.hack)
 assert(not p:update(1,{phase=1,prisonMode=1,remaining=60,roomOrigin=point(300)}))
 p:update(1,{phase=1,prisonMode=1,remaining=60,roomOrigin=point(300)})
 near(p.origin.x,300)
@@ -302,7 +323,6 @@ worldBodies[1].attached=true;assert(p:update(2,{phase=0}))
 local beforeDevices=created
 local serving={phase=1,remaining=40,profileId=1,facilityId=1,prisonMode=1,roomOrigin=p.world.origins[1]}
 api.config={severeArrestEnabled=true,finePerStar=1000,secondsPerStar=60,gameHoursPerStar=6}
-function api:fact(key)assert(key=='confinementCompleted');return self.completed or 0 end
 assert(p:update(1,serving) and bridge.request and not bridge.hack)
 api.completed=1
 assert(p:update(1,serving) and bridge.request and bridge.hack)
@@ -312,6 +332,11 @@ worldBodies[2].attached=true
 api.config.severeArrestEnabled=false
 assert(p:update(1,serving) and not bridge.hack)
 api.config.severeArrestEnabled=true
+api.config.offenderProfiles={}
+assert(p:update(1,serving) and not bridge.hack)
+api.config.offenderProfiles=nil
+assert(p:update(1,serving) and bridge.hack)
+assert(not owner:CanOfferBreach(quests,p.bedID),'Only the active door can offer a breach')
 serving.breached=1
 assert(p:update(1,serving) and not bridge.request and not bridge.hack)
 p:reset();assert(p:update(2,serving) and not bridge.request)

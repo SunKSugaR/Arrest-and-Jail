@@ -43,7 +43,58 @@ public class AAJFacilityDevices extends ScriptableSystem {
   public let bedID: EntityID;
   public let doorLogic: Bool;
   public let bedInteraction: Bool;
+  private let facility: Int32;
+  private let fixedWorld: Bool;
+  private let lockRequested: Bool;
+  private let requestedLocked: Bool;
+  private let requestedHack: Bool;
+  private let lockElapsed: Float;
   private let retiring: array<ref<AAJRetiringDevice>>;
+
+  public func CanOfferBreach(quests: ref<QuestsSystem>, id: EntityID) -> Bool {
+    if !this.fixedWorld || this.doorID != id || !EntityID.IsDefined(id) { return false; }
+    if quests.GetFact(n"arrest_jail_v1_phase") != 1 || quests.GetFact(n"arrest_jail_v1_remaining") <= 0
+      || quests.GetFact(n"arrest_jail_v1_breached") != 0 || quests.GetFact(n"arrest_jail_v1_blindfolded") != 0
+      || quests.GetFact(n"arrest_jail_v1_facilityId") != this.facility
+      || quests.GetFact(n"arrest_jail_v1_profileId") != this.facility { return false; }
+    return this.facility == 2 || (this.facility == 1 && quests.GetFact(n"arrest_jail_v1_confinementCompleted") == 1);
+  }
+
+  private func RequestLock(quests: ref<QuestsSystem>, probe: ref<AAJNativeDoorProbe>, locked: Bool, hack: Bool) -> Bool {
+    let offer = 0;
+    if hack { offer = 1; }
+    quests.SetFact(n"arrest_jail_v1_escapeHack", offer);
+    if !probe.SetSentenceLocked(this.doorID, locked) {
+      quests.SetFact(n"arrest_jail_v1_escapeHack", 0);
+      this.lockRequested = false;
+      return false;
+    }
+    this.lockRequested = true;
+    this.requestedLocked = locked;
+    this.requestedHack = hack;
+    this.lockElapsed = 0.0;
+    return true;
+  }
+
+  public func UpdateDoor(quests: ref<QuestsSystem>, probe: ref<AAJNativeDoorProbe>, world: ref<AAJPrisonWorld>,
+                         recaptureConfigured: Bool, dt: Float) -> Bool {
+    let phase = quests.GetFact(n"arrest_jail_v1_phase");
+    let locked = (phase == 3 && quests.GetFact(n"arrest_jail_v1_prisonMode") == 1)
+      || (phase == 1 && quests.GetFact(n"arrest_jail_v1_remaining") > 0 && quests.GetFact(n"arrest_jail_v1_breached") != 1);
+    let hack = this.CanOfferBreach(quests, this.doorID)
+      && (this.facility == 2 || (recaptureConfigured && IsDefined(world) && world.Registered(2)));
+    this.lockElapsed += MaxF(0.0, dt);
+    if !this.lockRequested || NotEquals(this.requestedLocked, locked) || NotEquals(this.requestedHack, hack)
+      || (this.lockElapsed >= 1.0 && !probe.LockConfirmed(this.doorID, locked)) {
+      return this.RequestLock(quests, probe, locked, hack);
+    }
+    return true;
+  }
+
+  public func UnlockForCheckout(quests: ref<QuestsSystem>, probe: ref<AAJNativeDoorProbe>) -> Bool {
+    if quests.GetFact(n"arrest_jail_v1_phase") != 2 { return false; }
+    return this.RequestLock(quests, probe, false, false);
+  }
 
   public func CheckDevices(probe: ref<AAJNativeDoorProbe>) -> String {
     this.doorLogic = IsDefined(probe) && probe.IsReady(this.doorID);
@@ -143,6 +194,10 @@ public class AAJFacilityDevices extends ScriptableSystem {
     if (!fixedWorld && !EntityID.IsDefined(this.bodyID)) || !EntityID.IsDefined(this.doorID) || !EntityID.IsDefined(this.bedID) {
       return "waiting_facility_spawn";
     }
+    this.facility = facility;
+    this.fixedWorld = fixedWorld;
+    this.lockRequested = false;
+    this.lockElapsed = 0.0;
     return "requested";
   }
 }
