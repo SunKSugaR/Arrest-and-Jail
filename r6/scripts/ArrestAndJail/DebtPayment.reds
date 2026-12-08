@@ -29,6 +29,7 @@ public abstract class AAJDebtPayment {
       if recorded != debt + unpaid { quests.SetFact(n"arrest_jail_v1_debt", debt + unpaid); }
     }
     quests.SetFact(n"arrest_jail_v1_paid", paid);
+    quests.SetFact(n"arrest_jail_v1_escapeCase", 0);
     quests.SetFact(n"arrest_jail_v1_phase", 1);
     return paid;
   }

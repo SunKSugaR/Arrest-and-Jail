@@ -93,7 +93,7 @@ public class AAJArrestTransfer extends IScriptable {
     return true;
   }
 
-  private static func TeleportSaved(player: ref<PlayerPuppet>, saved: ref<AAJSavedPosition>) {
+  public static func TeleportSaved(player: ref<PlayerPuppet>, saved: ref<AAJSavedPosition>) {
     let point = new Vector4(Cast<Float>(saved.x) / 1000.0, Cast<Float>(saved.y) / 1000.0, Cast<Float>(saved.z) / 1000.0, 1.0);
     AAJArrestTransfer.Teleport(player, point, Cast<Float>(saved.yaw) / 1000.0);
   }

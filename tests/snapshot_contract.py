@@ -14,6 +14,7 @@ def load_snapshot_methods(lua, source):
             args = [param.split(':')[0].strip() for param in params.split(',') if param.strip()]
             if not static:
                 args.insert(0, 'this')
+            code = re.sub(r'(?m)^\s*//[^\n]*', '', code)
             code = re.sub(r'\blet (\w+) = ', r'local \1 = ', code)
             code = re.sub(r'new (\w+)\(\)', r'NewObject("\1")', code)
             code = re.sub(r'\bn"', '"', code)
@@ -21,10 +22,10 @@ def load_snapshot_methods(lua, source):
             code = code.replace('null', 'nil').replace('prefix + ', 'prefix .. ')
             code = re.sub(r'(this\.\w+) ([+-])= ([^;]+);', r'\1 = \1 \2 \3;', code)
             code = re.sub(r'\b(\d+)u\b', r'\1', code)
-            code = code.replace('new Vector4(', 'Vector4.new(').replace('Cast<Float>(', '(')
+            code = code.replace('new Vector4(', 'Vector4.new(').replace('Cast<Float>(', '(').replace('Cast<Int32>(', '(')
             code = code.replace(').Teleport(', '):Teleport(').replace(').QueueRequest(', '):QueueRequest(')
             code = code.replace(').GetHeatStageAsInt(', '):GetHeatStageAsInt(')
-            code = re.sub(r'\b(quests|player|this|time|bridge|custody)\.(\w+)\(', r'\1:\2(', code)
+            code = re.sub(r'\b(quests|player|this|time|bridge|custody|prevention)\.(\w+)\(', r'\1:\2(', code)
             code = code.replace('} else {', 'else')
             code = code.replace('{', 'then').replace('}', 'end')
             code = code.replace('let rotation: EulerAngles;', 'local rotation = {};')

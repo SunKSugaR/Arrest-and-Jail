@@ -165,6 +165,11 @@ public class AAJSentenceSnapshot extends IScriptable {
     let quests = GameInstance.GetQuestsSystem(player.GetGame());
     if quests.GetFact(n"arrest_jail_v1_phase") != 3 { return -2; }
     if this.phase != 1 || !IsDefined(this.release) { return -1; }
+    // Keep the fugitive case until the wallet and admission commit together.
+    this.hasEscapeCase = false;
+    let escapeCase = quests.GetFact(n"arrest_jail_v1_escapeCase");
+    this.blindfolded = 0;
+    if (escapeCase == 1 || escapeCase == 2) && this.facilityId == 2 { this.blindfolded = 1; }
     this.Stage(quests);
     return AAJDebtPayment.CommitBooking(player, free);
   }

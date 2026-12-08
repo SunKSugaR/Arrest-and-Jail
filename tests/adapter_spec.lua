@@ -58,15 +58,26 @@ eq(a:stars(),2); a:clearWanted(); eq(#requests,0)
 a:setFact('phase',3); a:clearWanted(); eq(#requests,1); eq(requests[1].instruction,0)
 -- The native entry must see all staged fields while phase 3 still protects them.
 local commits=0
+local rejectRecapture=false
 AAJDebtPayment={CommitBooking=function(who,free)
     eq(who,player);eq(free,false);eq(a:fact('phase'),3);eq(a:fact('fine'),2000)
     eq(a:readState().jail.x,state.jail.x)
-    commits=commits+1;a:setFact('paid',2000);a:setFact('phase',1);return 2000
+    if rejectRecapture then
+        eq(a:fact('escapeCase'),2);eq(a:fact('blindfolded'),1);return -1
+    end
+    commits=commits+1;a:setFact('paid',2000);a:setFact('escapeCase',0);a:setFact('phase',1);return 2000
 end}
 a:setFact('phase',3);eq(a:commitBooking(state,false),2000)
 local beforeRepeat=#writes
 eq(a:commitBooking(state,false),-2);eq(commits,1);a:clearState()
 eq(#writes,beforeRepeat+1)
+-- A failed recapture must keep the case available to the existing property ledger.
+rejectRecapture=true;state.facilityId=2;state.escapeCase=0
+a:setFact('phase',3);a:setFact('escapeCase',2)
+eq(a:commitBooking(state,false),-1);eq(a:fact('phase'),3);eq(a:fact('escapeCase'),2)
+rejectRecapture=false
+eq(a:commitBooking(state,false),2000);eq(a:fact('phase'),1);eq(a:fact('blindfolded'),1)
+eq(a:fact('escapeCase'),0);state.escapeCase=nil;state.facilityId=nil
 a:setFact('phase',2);a:setFact('releaseArrived',1)
 a:setFact('releaseTime',8000);eq(AAJSentenceClock.SettleCheckout(quests,time),true);eq(clock,9000)
 a:setFact('releaseTime',10000);eq(AAJSentenceClock.SettleCheckout(quests,time),true);eq(clock,10000);a:clearState()

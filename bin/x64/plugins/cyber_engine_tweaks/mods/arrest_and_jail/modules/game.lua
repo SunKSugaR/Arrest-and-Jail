@@ -280,14 +280,13 @@ end
 
 function Adapter:stars() return tonumber(Game.GetPlayer():GetPreventionSystem():GetHeatStageAsInt()) end
 
-function Adapter:startEscapePursuit(stars)
-    local system = Game.GetPlayer():GetPreventionSystem()
-    if not system:IsSystemEnabled() then return false end
-    local request = NewObject('PreventionConsoleInstructionRequest')
-    request.instruction = EPreventionSystemInstruction.Active
-    request.heatStage = stars==5 and EPreventionHeatStage.Heat_5 or EPreventionHeatStage.Heat_3
-    system:QueueRequest(request)
-    return true
+function Adapter:releaseEscapeCase()
+    return AAJConfinement.EmergencyRelease(self:player(), self:custodyBridge())
+end
+
+function Adapter:observeConfinement(monitor, state, radius)
+    local open = state.breached == 1 and self.prison and self.prison:isDoorOpen()
+    return monitor:Observe(self:player(), radius, open == true, Layout.forFacility(state.facilityId).release.y)
 end
 
 function Adapter:officerNearby(maxDistance)

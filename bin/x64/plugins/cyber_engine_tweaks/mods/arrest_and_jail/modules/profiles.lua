@@ -39,11 +39,11 @@ function Profiles.resolve(config, stars, facilityTest)
 end
 function Profiles.forPursuit(config, stars, escapeCase)
     -- A confinement escape awaits special admission even after heat decays.
-    if (escapeCase or 0)>=3 then return nil,L("AAJ-UI-280") end
-    if (escapeCase or 0)==0 or stars<1 or stars>4 then return Profiles.resolve(config,stars) end
+    local rank=AAJConfinement.RecaptureRank(escapeCase or 0,stars)
+    if rank<0 then return nil,L("AAJ-UI-280") end
+    if rank==0 then return Profiles.resolve(config,stars) end
     -- The open case is for an ordinary escape. Its destination is the saved
     -- category's successor even after police heat decays or settings change.
-    local rank=math.max(3,stars)
     local policy,reason=Profiles.resolve(config,rank,true)
     if not policy or policy.profileId~=2 or policy.facilityId~=2 or policy.custodyPolicy~=1 then
         return nil,reason or L("AAJ-UI-185")

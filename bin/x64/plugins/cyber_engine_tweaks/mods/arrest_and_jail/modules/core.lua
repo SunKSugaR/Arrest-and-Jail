@@ -1,9 +1,8 @@
 local L = require('modules/localization')
--- Pure Lua domain logic. The adapter owns all game, persistence and UI calls.
+-- CET schedules the native sentence operations and reports their outcomes.
 local Core = {}
 Core.__index = Core
 local Profiles = require('modules/profiles')
-local Layout = require('modules/layout')
 
 function Core.validPosition(p)
     if type(p) ~= 'table' then return false end
@@ -26,7 +25,11 @@ function Core:reset()
     -- Called on every load/detach; facts, money and positions come from THAT save.
     self.pending, self.clock, self.releaseAttempted, self.readyNotified = nil, nil, false, false
     self.knockdownAccepted = false
-    self.escapePosition,self.heatRetry=nil,0
+    self.confinement=nil
+end
+
+function Core:pauseConfinement()
+    if self.confinement then self.confinement:PauseObservation() end
 end
 
 function Core:message(text) self.api:notify(text) end
@@ -170,10 +173,7 @@ function Core:startRelease(emergency, resuming)
     end
     if state.phase == 0 then
         if emergency and (state.escapeCase or 0)>0 then
-            if state.escapeCase>=3 and self.api.collectPrisonGear and not self.api:collectPrisonGear() then
-                self.api:setFact('gearRecovery',1)
-            end
-            self.api:setFact('escapeCase',0)
+            if not self.api:releaseEscapeCase() then return end
             if self.api.custody and self.api.custody:pending() then return self.api.custody:retry() end
             return self:message(L("AAJ-UI-081"))
         end
@@ -250,8 +250,7 @@ function Core:finishBooking(p)
         stars = p.stars, fine = fine, emergency = 0,
         jail = p.jail, release = p.release,
         schema=policy.schema, profileId=policy.profileId, facilityId=policy.facilityId,
-        custodyPolicy=policy.custodyPolicy, restraintPolicy=policy.restraintPolicy, escapeCase=0,
-        blindfolded=(escapeCase==1 or escapeCase==2) and policy.facilityId==2 and 1 or 0,
+        custodyPolicy=policy.custodyPolicy, restraintPolicy=policy.restraintPolicy,
     }
     if p.prison then
         state.prisonMode = 1
@@ -263,7 +262,6 @@ function Core:finishBooking(p)
     if ok and paid==-2 then self.pending=nil;return end
     if not ok or paid<0 then
         if escapeCase>0 then
-            self.api:setFact('escapeCase',escapeCase)
             self.api.custody:endRecaptureAttempt()
         elseif self.api.custody then self.api.custody:abort() end
         self.api:returnArrestOrigin(p)
@@ -272,17 +270,17 @@ function Core:finishBooking(p)
         if not ok then error(paid) end
         return self:message(L("AAJ-UI-070"))
     end
-    self.pending, self.clock, self.readyNotified = nil, nil, false
+    self.pending, self.clock, self.confinement, self.readyNotified = nil, nil, nil, false
     if p.testFree then return self:message(L("AAJ-UI-071")) end
     local notice=L("AAJ-UI-072",p.stars,fine,paid,fine-paid)
-    if state.blindfolded==1 then notice=notice..' '..L("AAJ-UI-281") end
+    if self.api:readState().blindfolded==1 then notice=notice..' '..L("AAJ-UI-281") end
     self:message(notice)
 end
 
 function Core:update(dt)
     local allowed = self.api:canAct()
     if not allowed or (self.api.nativeSleep and self.api.nativeSleep:active()) then
-        self.escapePosition=nil
+        self:pauseConfinement()
         return
     end
     local state = self.api:readState()
@@ -384,39 +382,25 @@ function Core:update(dt)
     end
     self.releaseAttempted = false
     if state.phase==0 and (state.escapeCase==2 or state.escapeCase==4) then
-        local target=state.escapeCase==4 and 5 or 3
-        if self.api:stars()>=target then self.api:setFact('escapeCase',state.escapeCase-1)
-        else
-            self.heatRetry=math.max(0,(self.heatRetry or 0)-dt)
-            if self.heatRetry==0 and self.api:startEscapePursuit(target) then self.heatRetry=2 end
-        end
+        self.confinement = self.confinement or NewObject('AAJConfinement')
+        self.confinement:Pursue(self.api:player(), dt)
         return
     end
     if state.phase ~= 1 then return end
-    if state.prisonMode == 1 and not self.api:prisonReady() then self.escapePosition=nil;return end
+    if state.prisonMode == 1 and not self.api:prisonReady() then self:pauseConfinement();return end
     if not Core.validPosition(state.jail) then
         return self:message(L("AAJ-UI-083"))
     end
     self.clock = self.clock or NewObject('AAJSentenceClock')
     state.remaining = self.api:tickSentence(self.clock, dt)
     if state.remaining < 0 then return end
-    local escapable=state.profileId==state.facilityId and (state.facilityId==1 or state.facilityId==2)
-    if escapable and state.prisonMode==1 and state.blindfolded~=1 and state.remaining>0 and self.api.prison then
-        local position=self.api:position()
-        local previous=self.escapePosition
-        self.escapePosition=position
-        if state.breached==1 and previous and self.api.prison:isDoorOpen()
-            and Layout.crossedExit(state.roomOrigin,previous,position,state.facilityId) then
-            self.api:setFact('escapeCase',state.facilityId==2 and 4 or 2)
-            self.api:clearState()
-            self:reset()
-            return self:message(state.facilityId==2 and L("AAJ-UI-282") or L("AAJ-UI-279"))
-        end
-    else self.escapePosition=nil end
-    -- Soft confinement; never disable player controls or give persistent invulnerability.
-    if Core.distance(self.api:position(), state.jail) > self.config.cellRadius then
-        self.api:teleport(state.jail)
+    self.confinement = self.confinement or NewObject('AAJConfinement')
+    local escaped = self.api:observeConfinement(self.confinement, state, self.config.cellRadius)
+    if escaped > 0 then
+        self:reset()
+        return self:message(escaped==2 and L("AAJ-UI-282") or L("AAJ-UI-279"))
     end
+    if escaped < 0 then return self:message(L("AAJ-UI-083")) end
     if state.remaining <= 0 then
         if state.prisonMode == 1 then
             if not self.readyNotified then

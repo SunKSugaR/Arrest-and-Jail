@@ -3,9 +3,18 @@ local config = require('config')
 local count = 0
 IsDefined = function(value) return value ~= nil end
 MaxF = math.max
+AbsF, SinF, CosF, Deg2Rad = math.abs, math.sin, math.cos, math.rad
+Vector4 = {new=function(x,y,z,w) return {X=x,Y=y,Z=z,W=w} end,
+    Distance=function(a,b) return math.sqrt((a.X-b.X)^2+(a.Y-b.Y)^2+(a.Z-b.Z)^2) end}
+GameInstance = {GetQuestsSystem=function(game) return game.quests end,
+    GetTeleportationFacility=function(game) return game end}
+EPreventionSystemInstruction={Active=1}
+EPreventionHeatStage={Heat_3=3,Heat_5=5}
 Max, FloorF = math.max, math.floor
 GameTime = {GetSeconds=function(n)return n end}
 NewObject = function(name)
+    if name=='AAJConfinement' then return setmetatable({heatRetry=0},{__index=AAJConfinement}) end
+    if name=='PreventionConsoleInstructionRequest' then return {} end
     if name=='AAJSavedPosition' then return {} end
     if name=='AAJSentenceClock' then return setmetatable({fraction=0},{__index=AAJSentenceClock}) end
     assert(name=='AAJArrestTransfer')
@@ -65,6 +74,9 @@ local function fixture(stars, money)
             if paid>0 then self.charges=self.charges+1 end
             self.owed=self.owed+(s.fine-paid)
         end
+        local case=self.state.escapeCase or 0
+        s.escapeCase=0
+        s.blindfolded=(case==1 or case==2) and s.facilityId==2 and 1 or 0
         s.paid=paid;self:writeState(s)
         return paid
     end
@@ -82,7 +94,7 @@ local function fixture(stars, money)
     function a:serveRest(target) return AAJSentenceClock.ServeRest(quests,time,target) end
     function quests:GetFactStr(key)
         local name,axis=key:match('^arrest_jail_v1_(%w+)_(%w+)$')
-        local point=a.state[name=='exit' and 'release' or name]
+        local point=a.state[({exit='release',cell='jail'})[name] or name]
         if axis=='valid' then return point and 1 or 0 end
         return point[axis]*1000
     end
@@ -91,6 +103,21 @@ local function fixture(stars, money)
         if axis=='valid' and value==0 then a.state.release={} end
         if axis~='valid' then a.state.release[axis]=value/1000 end
     end
+    a.quests=quests
+    function a:player() return self end
+    function a:GetGame() return self end
+    function a:GetWorldPosition() return Vector4.new(self.location.x,self.location.y,self.location.z,1) end
+    function a:Teleport(_,point,rotation) self:teleport({x=point.X,y=point.Y,z=point.Z,yaw=rotation.Yaw}) end
+    function a:GetPreventionSystem() return self end
+    function a:IsSystemEnabled() return not self.disabledPolice end
+    function a:GetHeatStageAsInt() return self.wanted end
+    function a:QueueRequest(request)
+        eq(request.instruction,EPreventionSystemInstruction.Active)
+        self.pursuits=(self.pursuits or 0)+1
+        self.requestedHeat=request.heatStage
+        if not self.delayHeat then self.wanted=request.heatStage end
+    end
+    a.observeConfinement=require('modules/game').observeConfinement
     local ledger={}
     function ledger:StartGearReturn() return not a.collectPrisonGear or a:collectPrisonGear() end
     function ledger:GearPending() return false end
@@ -98,6 +125,7 @@ local function fixture(stars, money)
     function ledger:Phase() return self.returnPhase or 2 end
     function ledger:BeginReturn() self.returnPhase=3 end
     function ledger:Return() return a.custody:restore() and 1 or 0 end
+    function a:releaseEscapeCase() return AAJConfinement.EmergencyRelease(self,ledger) end
     function a:beginCheckout(...) return AAJSentenceCheckout.Begin(quests,...) end
     function a:confirmCheckoutArrival(...) return AAJSentenceCheckout.ConfirmArrival(quests,...) end
     function a:settleCheckout() return AAJSentenceCheckout.Settle(quests,time,self,ledger) end
@@ -774,7 +802,6 @@ test('ordinary escape requires a live outward crossing; heat loss preserves conf
     a.state.phase,a.state.profileId,a.state.remaining=1,1,60
     function a:setFact(k,v)self.state[k]=v end
     function a:clearState()self.state={phase=0,escapeCase=self.state.escapeCase}end
-    function a:startEscapePursuit()self.wanted=3;self.pursuits=(self.pursuits or 0)+1;return true end
     local function walk(y)
         a.location=Layout.world(origin,{x=0,y=y,z=.04});c:update(.25)
     end
@@ -782,7 +809,7 @@ test('ordinary escape requires a live outward crossing; heat loss preserves conf
     a.state.breached=1;walk(-3);walk(-3.4);eq(a.state.phase,1)
     c:reset();walk(-4.1);eq(a.state.phase,1) -- loading outside is not a crossing
     walk(-3.3);walk(-4.1);eq(a.state.phase,0);eq(a.state.escapeCase,2)
-    a.wanted=0;c:update(.25);c:update(.25);eq(a.pursuits,1);eq(a.state.escapeCase,1)
+    a.wanted=0;c:update(.25);c:update(.25);eq(a.pursuits,1);eq(a.requestedHeat,3);eq(a.state.escapeCase,1)
     a.wanted=0;c:reset();c:update(3);eq(a.pursuits,1)
     a.severeMeta=Layout.snapshot(origin,2)
     a.severeCell,a.severeExit=a.severeMeta.jail,a.severeMeta.release
@@ -806,26 +833,37 @@ test('direct confinement escape promotes to five stars and keeps the case across
     a.custody={pending=function()return false end,store=function(_,recapture)assert(not recapture);return 1 end}
     function a:setFact(k,v)self.state[k]=v end
     function a:clearState()self.state={phase=0,escapeCase=self.state.escapeCase}end
-    function a:startEscapePursuit(stars)eq(stars,5);self.wanted=stars;return true end
     c:directJail(4);c:update(.25);c:update(.25)
     eq(a.state.facilityId,2);eq(a.state.blindfolded,0);a.state.breached=1
     a.location=Layout.world(origin,{x=0,y=-2.9,z=.04});c:update(.25)
     a.location=Layout.world(origin,{x=0,y=-3.4,z=.04});c:update(.25)
     eq(a.state.phase,0);eq(a.state.escapeCase,4)
-    c:reset();a.wanted=0;c:update(.25);c:update(.25);eq(a.state.escapeCase,3)
+    c:reset();a.wanted=0;c:update(.25);c:update(.25);eq(a.state.escapeCase,3);eq(a.requestedHeat,5)
     for _,heat in ipairs({5,3,1}) do a.wanted=heat;c:surrender();eq(c.pending,nil) end
     a.custody={pending=function()return true end,retry=function()eq(a.state.escapeCase,0);a.returned=true end}
     function a:collectPrisonGear()return self.canCollect==true end
     c:startRelease(true);eq(a.state.escapeCase,0);eq(a.state.gearRecovery,1);assert(a.returned)
 end)
 
+test('pending escape heat retries at two seconds and stops once observed',function()
+    local c,a=fixture();a.state={phase=0,escapeCase=4}
+    a.disabledPolice=true;c:update(3);eq(a.pursuits,nil)
+    a.disabledPolice=false;a.delayHeat=true;c:update(.25);eq(a.pursuits,1)
+    c:update(1.75);eq(a.pursuits,1);eq(a.state.escapeCase,4)
+    c:update(.25);eq(a.pursuits,2)
+    a.wanted=5;c:update(.25);eq(a.state.escapeCase,3)
+    a.wanted=0;c:reset();c:update(3);eq(a.pursuits,2)
+end)
+
 test('corridor boundary excludes sideways, vertical and teleport travel',function()
-    local layout=require('modules/layout')
-    local function p(x,y,z)return {x=x,y=y,z=z,yaw=0}end
-    local origin=p(0,0,0)
-    assert(layout.crossedExit(origin,p(0,-3,0),p(0,-4,0)))
-    assert(not layout.crossedExit(origin,p(2,-3,0),p(2,-4,0)))
-    assert(not layout.crossedExit(origin,p(0,-3,3),p(0,-4,3)))
-    assert(not layout.crossedExit(origin,p(0,1,0),p(0,-5,0)))
+    local origin={x=0,y=0,z=0,yaw=0}
+    local boundary=require('modules/layout').anchors.release.y
+    local function crossed(x1,y1,z1,x2,y2,z2)
+        return AAJConfinement.CrossedExit(origin,Vector4.new(x1,y1,z1,1),Vector4.new(x2,y2,z2,1),boundary)
+    end
+    assert(crossed(0,-3,0,0,-4,0))
+    assert(not crossed(2,-3,0,2,-4,0))
+    assert(not crossed(0,-3,3,0,-4,3))
+    assert(not crossed(0,1,0,0,-5,0))
 end)
 print(('Core: %d tests passed'):format(count))

@@ -166,7 +166,7 @@ registerForEvent('onUpdate',function(dt)
         stage='gameplay_gate'
         if not api:canAct() or fault then
             api.police:reset()
-            core.escapePosition=nil
+            core:pauseConfinement()
             accumulator=0
             -- Recreate our scene anchor after load even while our sleep owns Tier4.
             if not fault and sleep:active() and api.prison and not api.prison.ready then
