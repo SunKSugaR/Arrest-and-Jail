@@ -14,7 +14,8 @@ The current jail is a custom-built annex. No World Builder or similar world-edit
 
 Surrender, pay your fine, and spend some time behind bars. Arrest and Jail adds a playable arrest and sentence loop to Cyberpunk 2077, with dedicated cells outside the vanilla prison in Santo Domingo. Wait out your sentence or sleep through it, then open the door and walk free.
 
-[b]Version 1.0.0-preview.4 | Windows PC[/b]
+[b]Version 1.0.0 | Windows PC[/b]
+The accepted gameplay build was tested on Cyberpunk 2077 2.50. Compatibility with 2.51 is unverified.
 [b]Languages:[/b] English and Chinese automatically follow the game's text language. Chinese language settings use the Chinese catalog; other languages use English. Settings, CET, notifications, bed/inventory prompts, item descriptions, and ripperdoc dialog are localized.
 
 [size=4][b]Features[/b][/size]

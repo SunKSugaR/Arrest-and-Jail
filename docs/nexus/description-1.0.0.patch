@@ -1,0 +1,27 @@
+--- a/docs/nexus/description-baseline.bbcode
++++ b/docs/nexus/description-baseline.bbcode
+@@ -26,19 +26,19 @@
+ <br />[*]Store property during custody and recover the original items at release.[/*]
+ <br />[*]Wear and unlock handcuffs through the inventory.[/*]
+ <br />[*]Hack an eligible cell door with a cyberdeck and escape. Recapture after an ordinary jailbreak leads to blindfolded confinement.[/*]
+-<br />[/list][color=#ffff00][size=4][b]1.0.0 Preview[/b][/size][/color]
+-<br />The redscript migration begins with session commands, restraint records, sentence saves and fine payments. CET remains required for the arrest and sentence flow.
++<br />[/list][color=#ffff00][size=4][b]Version 1.0.0[/b][/size][/color]
++<br />Core gameplay runs in redscript. Surrender, serve a sentence, escape, get recaptured and recover your property without CET. The accepted gameplay build was tested on Cyberpunk 2077 2.50. Compatibility with 2.51 is unverified.
+ <br />
+ <br />Fixes the reported phone and smoking animation conflict when cuffs are off. Third-party actions may still conflict with the pose while cuffs are worn.
+ <br />
+ <br />[color=#ffff00][size=4][b]Requirements[/b][/size][/color]
+-<br />AAJ requires Cyber Engine Tweaks, RED4ext, redscript, Codeware, TweakXL and ArchiveXL.
+-<br />Mod Settings adds options and key bindings. EquipmentEx adds wardrobe integration. Both are optional.
++<br />AAJ requires RED4ext, redscript, Codeware, TweakXL and ArchiveXL. Default gameplay settings are included.
++<br />Install CET or Mod Settings to customize the full set of gameplay options. Mod Settings also provides key bindings. EquipmentEx adds optional wardrobe integration.
+ <br />
+ <br />[color=#ffff00][size=4][b]Installation and first use[/b][/size][/color]
+ <br />Close the game. Install the runtime ZIP from the Files tab with Vortex or extract it into the Cyberpunk 2077 folder. Enable one AAJ version per profile. Keep your personal settings when updating.
+ <br />
+-<br />Use CET's Arrest and Jail controls to visit the cells. Bind Surrender, Pay outstanding fine and Emergency release in Mod Settings, or use the CET controls. Beds and doors use the normal interaction key. [url=https://github.com/SunKSugaR/Arrest-and-Jail#readme]Full gameplay and installation guide[/url]
++<br />When upgrading from personal AAJ JSON without CET, run python tools/ArrestAndJail/import_legacy.py from the game directory before launch. To visit a cell, load a save and open Pause → Arrest and Jail, or use the optional CET overlay. Beds and doors use the normal interaction key. [url=https://github.com/SunKSugaR/Arrest-and-Jail#readme]Full gameplay and installation guide[/url]
+ <br />
+ <br />[color=#ffff00][size=4][b]Fines and restrictions[/b][/size][/color]
+ <br />One-/two-star arrests use the ordinary cell. Three-/four-star confinement uses the smaller cell and starts disabled. Five-star pursuits follow vanilla rules. Fines are charged after arrival and door locking. Unpaid fines can be repaid manually.

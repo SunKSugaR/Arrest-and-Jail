@@ -1,5 +1,14 @@
 Arrest and Jail Changelog
 
+Version 1.0.0 — Arrest and jail without CET
+
+• The complete arrest and sentence loop runs in redscript. Surrender, knockdown arrests, fines, sleep, escape, recapture and property return work with the required frameworks and default settings.
+• When the optional CET overlay is unavailable, open Pause → Arrest and Jail for facility visits, restraint controls and recovery. Install CET or Mod Settings for full gameplay configuration. With neither installed, surrender defaults to Numpad * and the pause menu lets you rebind the three actions for the current save.
+• Existing sentences retain their saved location, rules and property ledger. For an upgrade from 0.10.2 without CET, use the included importer to carry forward settings.json, prison.json and locations.json. It preserves the originals and fills missing AAJ values in Mod Settings.
+• Booking checks floor support and the locked door before charging. Custody protects braindance access items and outfit previews. Combat restrictions restore on load and checkout resumes the return of the original equipment.
+• Use Recovery to export fine, sentence, key binding and police knockdown diagnostics. RedFileSystem adds a native text export. CET provides extended JSON reports when installed.
+• The accepted gameplay build was tested on Cyberpunk 2077 2.50, including an upgrade without CET and switching between Simplified Chinese and English. Compatibility with 2.51 is unverified.
+
 Version 1.0.0-preview.4 — Settings menu for CET-free upgrades
 
 • Core gameplay now runs in redscript. Arrest, jail, escape, recapture and release work without CET. Install CET or Mod Settings to customize the full set of gameplay options. CET adds its overlay, personal JSON reader and extended diagnostics.

@@ -1,6 +1,6 @@
 # Testing and verification limits
 
-Current version: **1.0.0-preview.4**. This is a regression guide for future changes and bug reproduction.
+Current version: **1.0.0**. This is a regression guide for future changes and bug reproduction.
 
 ## Gameplay test record
 

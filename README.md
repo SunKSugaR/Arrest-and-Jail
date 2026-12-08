@@ -6,7 +6,7 @@
 
 Give an NCPD pursuit a different ending. Surrender to the police, pay your fine, and serve time in a dedicated holding cell outside Night City's prison. Wait out your sentence or sleep through it, then open the door and walk free.
 
-**Version: 1.0.0-preview.4 · Cyberpunk 2077 · Windows PC**
+**Version: 1.0.0 · Cyberpunk 2077 · Windows PC**
 
 AAJ runs its core gameplay in redscript. Surrender, knockdown arrests, fines, custody, sentences, escape, recapture and release work without CET. The optional CET panel sends actions to the same redscript session.
 
@@ -30,7 +30,7 @@ Compatibility checks cover builds with and without EquipmentEx and with and with
 
 ## Installation and updates
 
-For this local preview, install **`Arrest-and-Jail-1.0.0-preview.4-Vortex.zip`**. Python is needed only for the optional one-time JSON conversion. See [Installation](docs/INSTALL.md).
+Install **`Arrest-and-Jail-1.0.0.zip`** from the release files with Vortex or extract it manually. The accepted gameplay build was tested on Cyberpunk 2077 2.50. Compatibility with 2.51 is unverified. Python is needed only for the optional one-time JSON conversion. See [Installation](docs/INSTALL.md).
 
 ### Vortex
 
@@ -48,7 +48,7 @@ Use one installation method for AAJ. When switching away from Vortex, remove AAJ
 
 Keep your saves, CET bindings, Mod Settings configuration, and AAJ's `settings.json`, `prison.json`, and `locations.json`. The runtime ZIP does not include these personal files. If you edited `config.lua` directly, merge your changes when upgrading; it contains shipped defaults. Existing sentences retain their saved location and rules until release.
 
-If you have personal JSON from an earlier version and are upgrading without CET, run the included importer before launch. Fresh installations can start with defaults. With CET installed, its log should report `[Arrest and Jail] v1.0.0-preview.4 CET panel loaded.`. See [Updating and first use](docs/INSTALL.md#updating-and-first-use).
+If you have personal JSON from an earlier version and are upgrading without CET, run the included importer before launch. Fresh installations can start with defaults. With CET installed, its log should report `[Arrest and Jail] v1.0.0 CET panel loaded.`. See [Updating and first use](docs/INSTALL.md#updating-and-first-use).
 
 ## Getting started
 
@@ -164,4 +164,4 @@ The handcuff meshes and inventory icon derive from Cyberpunk 2077's handcuff pro
 - [Roadmap](docs/ROADMAP.md)
 - [Online Nexus description snapshot in BBCode](docs/nexus/description-baseline.bbcode) and [short summary](docs/NEXUS-SUMMARY.txt)
 
-To prepare public release files without installing, run `python tools/package_release.py`; upload artifacts appear under `dist/nexus/1.0.0-preview.4/`. The local development/deployment workflow remains `python tools/build_and_deploy.py`. See the development guide for prerequisites.
+To prepare public release files without installing, run `python tools/package_release.py`; upload artifacts appear under `dist/nexus/1.0.0/`. The local development/deployment workflow remains `python tools/build_and_deploy.py`. See the development guide for prerequisites.

@@ -2,7 +2,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.0.0-preview.4'
+VERSION = '1.0.0'
 IMPORT_TOOL = 'tools/ArrestAndJail/import_legacy.py'
 CODE_LICENSE = 'tools/ArrestAndJail/LICENSE'
 ITEM_TWEAK = 'r6/tweaks/ArrestAndJail/items.yaml'

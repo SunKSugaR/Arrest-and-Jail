@@ -84,16 +84,16 @@ python tools/package_vortex.py
 
 Current outputs:
 
-- `dist/Arrest-and-Jail-1.0.0-preview.4.zip`: runtime files, README, and consolidated documentation; not a full source checkout.
-- `dist/Arrest-and-Jail-1.0.0-preview.4-Vortex.zip`: runtime files only, for Vortex/manual installation. The installer includes the code license under `tools/ArrestAndJail/LICENSE`. Personal JSON stays outside the package.
+- `dist/Arrest-and-Jail-1.0.0.zip`: runtime files, README, and consolidated documentation; not a full source checkout.
+- `dist/Arrest-and-Jail-1.0.0-Vortex.zip`: runtime files only, for Vortex/manual installation. The installer includes the code license under `tools/ArrestAndJail/LICENSE`. Personal JSON stays outside the package.
 
 When bumping a version, update `tools/release.py`, runtime version strings, README, changelog, Nexus copy, and relevant diagnostic references together. Documentation cleanup alone needs no gameplay version bump or game installation.
 
 ## Public release uploads and GitHub
 
-Run `python tools/package_release.py` to prepare the public upload directory without installing anything or waiting for the game. It reuses packaging/hash validation and creates `dist/nexus/1.0.0-preview.4/` with:
+Run `python tools/package_release.py` to prepare the public upload directory without installing anything or waiting for the game. It reuses packaging/hash validation and creates `dist/nexus/1.0.0/` with:
 
-- `Arrest-and-Jail-1.0.0-preview.4.zip` contains `bin`, `r6`, `archive` and the one-time JSON importer under `tools/ArrestAndJail` at their game-relative paths. Vortex and manual extraction use the same installer.
+- `Arrest-and-Jail-1.0.0.zip` contains `bin`, `r6`, `archive` and the one-time JSON importer under `tools/ArrestAndJail` at their game-relative paths. Vortex and manual extraction use the same installer.
 - `INSTALL.md`, `CHANGELOG.txt`, `NEXUS-SUMMARY.txt`, `NEXUS-FILE-DESCRIPTION.txt` and `HEADER.png` accompany the installer. The live Nexus Description is managed separately.
 - `release.json` with the version and source commit, plus `SHA256SUMS.txt` covering the upload files.
 

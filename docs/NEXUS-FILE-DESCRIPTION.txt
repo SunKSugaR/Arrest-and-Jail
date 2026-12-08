@@ -1,1 +1,1 @@
-Core gameplay runs in redscript and works without CET. Install CET or Mod Settings to customize the full set of gameplay options. When upgrading without CET, the included importer carries forward personal JSON and fills missing AAJ menu settings.
+1.0.0 brings the full arrest and jail loop to redscript. Play with default settings, or install CET or Mod Settings to customize gameplay. Upgrading from 0.10.2 without CET? Use the included personal JSON importer before launch. The accepted gameplay build was tested on Cyberpunk 2077 2.50. Compatibility with 2.51 is unverified.

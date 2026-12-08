@@ -1,6 +1,8 @@
 # Install Arrest and Jail
 
-Use the runtime ZIP for Vortex or manual installation. The local installer is `Arrest-and-Jail-1.0.0-preview.4-Vortex.zip`. A release upload of the same installer uses the name `Arrest-and-Jail-1.0.0-preview.4.zip`. Python is needed only for the optional one-time JSON conversion. GitHub’s automatic **Source code** archives contain the source snapshot.
+Use the runtime ZIP for Vortex or manual installation. The local installer is `Arrest-and-Jail-1.0.0-Vortex.zip`. A release upload of the same installer uses the name `Arrest-and-Jail-1.0.0.zip`. Python is needed only for the optional one-time JSON conversion. GitHub’s automatic **Source code** archives contain the source snapshot.
+
+The accepted gameplay build was tested on Cyberpunk 2077 2.50. Compatibility with 2.51 is unverified.
 
 ## Dependencies
 
