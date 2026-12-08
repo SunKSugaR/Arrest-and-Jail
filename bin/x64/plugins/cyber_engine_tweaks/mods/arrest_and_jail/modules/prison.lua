@@ -385,7 +385,7 @@ end
 -- A teleport may still be pending. Only classify a fall in the destination's
 -- horizontal footprint, never by comparing elevations across districts.
 function Prison.belowLanding(position,target)
-    return position.z<target.z-2 and (position.x-target.x)^2+(position.y-target.y)^2<=16
+    return AAJArrestTransfer.BelowLanding(position.x-target.x, position.y-target.y, position.z-target.z)
 end
 
 function Prison:statusText()

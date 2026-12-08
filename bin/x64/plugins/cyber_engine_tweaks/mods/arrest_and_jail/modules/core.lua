@@ -32,8 +32,8 @@ end
 function Core:message(text) self.api:notify(text) end
 
 function Core:requestPoliceClear(p)
-    p.clearRequests=(p.clearRequests or 0)+1
-    p.clearRetry=0
+    p.transfer = p.transfer or NewObject('AAJArrestTransfer')
+    p.transfer:RecordClear()
     self.api:clearWanted()
 end
 
@@ -97,7 +97,7 @@ function Core:cancelArrest(returnRequested)
     -- sentence. Roll it back on every cancellation path, including reloads.
     if not returnRequested and self.pending and self.pending.staged and Core.validPosition(self.pending.origin)
         and Core.distance(self.api:position(),self.pending.origin)>2 then
-        self.api:teleport(self.pending.origin)
+        self.api:returnArrestOrigin(self.pending)
     end
     if self.api.custody then
         if (self.api:readState().escapeCase or 0)==0 then self.api.custody:abort()
@@ -132,13 +132,18 @@ function Core:directJail(stars)
     self.pending = {kind='police', elapsed=0, stars=stars, jail=jail,
         origin=origin, release=release or origin, prison=prison, testFree=true,
         policy=policy}
-    if self.api.saveArrest then self.api:saveArrest(self.pending) end
+    if self.api.saveArrest then
+        local ok,err=pcall(self.api.saveArrest,self.api,self.pending)
+        if not ok then self.pending=nil;error(err) end
+    end
     -- No officer or heat requirement; outstanding pursuit must still end before transfer.
     local starsNow=self.api:stars()
     local fixed=prison and self.api.canPreparePrison and self.api:canPreparePrison(policy.facilityId,prison.roomOrigin)
     if starsNow==0 and not fixed and (not prison or self.api:prisonReady(policy.facilityId,prison.roomOrigin,jail)) then
-        self.pending.kind = 'booking'
-        self.api:teleport(jail)
+        if not self.api:enterCell(self.pending) then
+            self:cancelArrest()
+            return self:message(L("AAJ-UI-079"))
+        end
     elseif starsNow>0 then
         self:requestPoliceClear(self.pending)
     end
@@ -152,12 +157,15 @@ function Core:startRelease(emergency)
     local state = self.api:readState()
     if state.phase == 3 then
         if not emergency then return self:message(L("AAJ-UI-050")) end
+        local returned = false
         if self.api.restoreArrest then
             local accepted = self.api:restoreArrest(state)
             if accepted and Core.validPosition(accepted.origin)
-                and not (self.api.isKnockedDown and self.api:isKnockedDown()) then self.api:teleport(accepted.origin) end
+                and not (self.api.isKnockedDown and self.api:isKnockedDown()) then
+                returned = self.api:returnArrestOrigin(accepted)
+            end
         end
-        self:cancelArrest()
+        self:cancelArrest(returned)
         return self:message(L("AAJ-UI-051"))
     end
     if state.phase == 0 then
@@ -243,12 +251,12 @@ function Core:finishBooking(p)
     local escapeCase=self.api:readState().escapeCase or 0
     if policy.custodyPolicy==1 then
         if not self.api.custody then
-            self.api:teleport(p.origin);self:cancelArrest()
+            self.api:returnArrestOrigin(p);self:cancelArrest(true)
             return self:message(L("AAJ-UI-069"))
         end
         local result,message=self.api.custody:store(escapeCase>0)
         if result<0 then
-            self.api:teleport(p.origin);self:cancelArrest()
+            self.api:returnArrestOrigin(p);self:cancelArrest(true)
             return self:message(message)
         end
         if result==0 then self.api.custody:notice(message);return end
@@ -276,8 +284,8 @@ function Core:finishBooking(p)
             self.api:setFact('escapeCase',escapeCase)
             self.api.custody:endRecaptureAttempt()
         elseif self.api.custody then self.api.custody:abort() end
+        self.api:returnArrestOrigin(p)
         self.api:clearState()
-        self.api:teleport(p.origin)
         self.pending = nil
         if not ok then error(paid) end
         return self:message(L("AAJ-UI-070"))
@@ -300,59 +308,59 @@ function Core:update(dt)
         self.pending = self.api:restoreArrest(state)
         if not self.pending then return self:message(L("AAJ-UI-073")) end
         self.knockdownAccepted = self.pending.automatic
-        self:requestPoliceClear(self.pending)
+        if self.pending.kind=='police' then self:requestPoliceClear(self.pending) end
     end
     local p = self.pending
     if p then
         p.elapsed = p.elapsed + dt
+        if p.kind~='release' and not p.transfer then p.transfer=NewObject('AAJArrestTransfer') end
         local prison=self.api.prison
         if p.prison and prison and prison.world and (p.staged or prison.fixedWorld) then
             local target=p.kind=='booking' and p.jail or (p.staged and prison.world.approach)
             if target and prison.belowLanding(self.api:position(),target) then
-                self.api:teleport(p.origin)
+                self.api:returnArrestOrigin(p)
                 self:cancelArrest(true)
                 return self:message(L("AAJ-UI-302"))
             end
         end
         if p.kind == 'police' then
-            local stars = self.api:stars()
-            if stars > p.stars and not p.testFree then
+            local pursuit = p.transfer:Pursuit(self.api:stars(), p.stars, p.testFree==true, dt, p.elapsed, self.config.policeTimeout)
+            if pursuit=='escalation' then
                 self:cancelArrest()
                 return self:message(L("AAJ-UI-074"))
             end
-            if stars == 0 then
+            if pursuit=='ready' then
                 if self.api.isKnockedDown and self.api:isKnockedDown() then return end
                 if self.api.canTransferAfterKnockdown and not self.api:canTransferAfterKnockdown() then return end
-                if p.prison and not self.api:prisonReady(p.policy.facilityId,p.prison.roomOrigin,p.jail) then
-                    p.entrySeen=false
-                    if self.api.preparePrisonTransfer then self.api:preparePrisonTransfer(p) end
-                    p.facilityWait=(p.facilityWait or 0)+dt
+                local ready = not p.prison or self.api:prisonReady(p.policy.facilityId,p.prison.roomOrigin,p.jail)
+                local fixed = p.prison and prison and prison.fixedWorld or false
+                local canStage = not ready and not p.staged and self.api:canStageTransfer(p) or false
+                local action = p.transfer:Entry(ready==true, fixed, p.staged==true, canStage, dt)
+                if action=='stage' or action=='wait' then
+                    if action=='stage' and not self.api:stageTransfer(p) then
+                        self:cancelArrest();return self:message(L("AAJ-UI-077"))
+                    end
                     self.arrestStatus=p.staged and L("AAJ-UI-075") or L("AAJ-UI-076")
-                    if p.facilityWait>=(p.staged and math.max(30,self.config.transferTimeout) or self.config.transferTimeout) then
+                    if p.transfer:EntryExpired(p.staged==true,self.config.transferTimeout) then
                         self:cancelArrest();self:message(L("AAJ-UI-077"))
                     end
                     return
                 end
-                if p.prison and prison and prison.fixedWorld and not p.entrySeen then
-                    p.entrySeen=true
-                    return
+                if action=='enter' and not self.api:enterCell(p) then
+                    self:cancelArrest();self:message(L("AAJ-UI-079"))
                 end
-                p.kind, p.elapsed = 'booking', 0
-                self.api:teleport(p.jail)
-            else
-                p.clearRetry=(p.clearRetry or 0)+dt
-                if p.elapsed >= self.config.policeTimeout then
-                    self:cancelArrest()
-                    self:message(L("AAJ-UI-078"))
-                elseif p.clearRetry>=1 and (p.clearRequests or 0)<5 then
-                    self:requestPoliceClear(p)
-                end
+            elseif pursuit=='timeout' then
+                self:cancelArrest()
+                self:message(L("AAJ-UI-078"))
+            elseif pursuit=='clear' then
+                self:requestPoliceClear(p)
             end
         elseif p.kind == 'booking' then
-            if self.api:bookingArrived(p) then return self:finishBooking(p) end
-            if p.elapsed >= self.config.transferTimeout then
-                self.api:teleport(p.origin)
-                self:cancelArrest()
+            local action = p.transfer:Arrival(self.api:bookingArrived(p)==true, dt, self.config.transferTimeout)
+            if action=='book' then return self:finishBooking(p) end
+            if action=='rollback' then
+                self.api:returnArrestOrigin(p)
+                self:cancelArrest(true)
                 self:message(L("AAJ-UI-079"))
             end
         elseif p.kind == 'release' then

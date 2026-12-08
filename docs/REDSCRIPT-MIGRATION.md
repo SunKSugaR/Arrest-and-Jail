@@ -10,12 +10,12 @@ Resume on `codex/pure-redscript-refactor`. Phase 3 is in progress on the local 1
 |---|---|
 | Records and equipment (phase 1) | TweakXL and redscript register the restraints, vendor stock and prison effects. CET checks record readiness at startup. Custody now protects braindance access items and outfit previews. |
 | Session, input and menus (phase 2) | Redscript tracks the attached player and dispatches commands from key bindings, the CET panel and the native pause menu. Keep the CET settings/debug panel as the preferred interface when present. The native menu provides the fallback. Both display cell status. |
-| Money and sentences (phase 3) | Redscript settles manual debt payments and booking fines. `SentenceSnapshot.reds` owns saved sentence reads, staging and phase publication. Lua drives transfer, confinement, sleep settlement, escape, checkout and property-return retries. Fixed-world booking requires two consecutive successful landing checks and rolls back a fall before charging. |
+| Money and sentences (phase 3) | Redscript owns sentence snapshots, transfer decisions and teleports, manual debt payments and booking fines. Lua supplies facility readiness, ticks the accepted transfer and handles custody, confinement, sleep settlement, escape and checkout. |
 | CET independence (phase 4) | Personal JSON configuration, support export and gameplay updates still run in Lua. The eventual CET-free acceptance test must cover the full sentence lifecycle, settings and recovery controls. The optional overlay can continue to call the shared native commands. |
 
 **Verification to carry forward.** The player reported successful in-game retests of the custody/restriction fixes and session/key dispatch. On the affected legacy save, selecting **Remove blindfold** once after loading cleared the stale preview and third-person appearance. The previous build at `dcbd7dc` passed the automated suite, offline script compilation and deployment verification for 48 files. The rare free-admission fall has an automated rollback case. An in-game retest of that case, the latest panel layout and an end-to-end run without CET remain open.
 
-### Resume phase 3 at the accepted-arrest transfer
+### Resume phase 3 at the serving timer and sleep settlement
 
 `AAJSentenceSnapshot` reads and writes the 0.10.2 quest facts. The CET adapter passes signed integer thousandths for coordinates and yaw, preserving the original rounding across the RTTI boundary. Phase 0 reads only phase, escape case and gear recovery. Phases 3, 1 and 2 restore the accepted arrest, serving sentence and checkout respectively. The Lua controller interprets the restored state and validates accepted arrests. Booking stages the snapshot and calls the native wallet commit synchronously. Other snapshot saves publish the phase last.
 
@@ -23,7 +23,9 @@ The adapter suite loads synthetic 0.10.2 facts for a staged free transfer and an
 
 1. On save copies, record the balance, debt, clock and one stored item's attachments. Load a staged free transfer twice and check the arrest origin and eventual landing. Reload a checkout twice and verify the same release target, clock, balance, debt and original item.
 2. Test ordinary and severe fixed-world bookings from a distant district. An unstreamed floor, missing wall, or missing, open or unlocked door must keep phase 3 active until arrival succeeds or the transfer rolls back. Verify that a free admission leaves balance and debt intact.
-3. Move the accepted-arrest transfer from the Lua controller, including exterior staging, entry observations, timeout and return to origin. Reuse the native arrival and lock checks. Keep custody and fine settlement behind confirmed arrival.
+3. Move the serving timer and sleep settlement. Bind wake-up to the saved release-time target and the attached player. Reload before and after settlement and verify one time advance, then test emergency release during an owned sleep scene.
+
+`AAJArrestTransfer` issues police-clear requests, stages the player at the exterior, enters the cell and returns to the saved arrest origin on failure. It tracks the readiness observations and timeouts for one attempt. Each teleport intent is saved before the request. A phase-3 save with `transferStaged = 1` resumes at the exterior, while `transferEntered = 1` resumes landing and lock checks without teleporting again. Older saves read zero for the new fact. Lua still supplies the facility and recovery checks, drives the polling loop and calls the custody and booking operations after arrival.
 
 ## Migration phases
 

@@ -1,6 +1,6 @@
-"""Run the shipped snapshot method bodies with the Lua adapter and fake quests.
+"""Run the shipped snapshot and transfer method bodies with fake game services.
 
-Only the small expression subset used by SentenceSnapshot.reds is mapped here.
+Only the small expression subset used by these two scripts is mapped here.
 The normal offline compiler checks the engine signatures and field types.
 """
 import re
@@ -11,14 +11,18 @@ def load_snapshot_methods(lua, source):
         lua.execute(f'{name} = {{}}')
         methods = re.findall(r'  (?:public|private) (static )?func (\w+)\(([^)]*)\)[^{]*\{(.*?)\n  \}', body, re.S)
         for static, method, params, code in methods:
-            args = [param.split(':')[0].strip() for param in params.split(',')]
+            args = [param.split(':')[0].strip() for param in params.split(',') if param.strip()]
             if not static:
                 args.insert(0, 'this')
             code = re.sub(r'\blet (\w+) = ', r'local \1 = ', code)
             code = re.sub(r'new (\w+)\(\)', r'NewObject("\1")', code)
             code = re.sub(r'\bn"', '"', code)
-            code = code.replace('!=', '~=').replace('!', 'not ').replace('||', ' or ')
-            code = code.replace('null', 'nil').replace(' + ', ' .. ')
+            code = code.replace('!=', '~=').replace('!', 'not ').replace('||', ' or ').replace('&&', ' and ')
+            code = code.replace('null', 'nil').replace('prefix + ', 'prefix .. ')
+            code = re.sub(r'(this\.\w+) \+= (\w+);', r'\1 = \1 + \2;', code)
+            code = code.replace('new Vector4(', 'Vector4.new(').replace('Cast<Float>(', '(')
+            code = code.replace(').Teleport(', '):Teleport(').replace(').QueueRequest(', '):QueueRequest(')
             code = re.sub(r'\b(quests|player|this)\.(\w+)\(', r'\1:\2(', code)
             code = code.replace('{', 'then').replace('}', 'end')
+            code = code.replace('let rotation: EulerAngles;', 'local rotation = {};')
             lua.execute(f'function {name}.{method}({", ".join(args)})\n{code}\nend')

@@ -1,6 +1,11 @@
 local Core = require('modules/core')
 local config = require('config')
 local count = 0
+MaxF = math.max
+NewObject = function(name)
+    assert(name=='AAJArrestTransfer')
+    return setmetatable({facilityWait=0, arrivalWait=0, entrySeen=false, clearRequests=0, clearRetry=0}, {__index=AAJArrestTransfer})
+end
 local function eq(a, b) assert(a == b, tostring(a) .. ' ~= ' .. tostring(b)) end
 local function pos(x) return {x=x, y=0, z=0, yaw=0} end
 local function copy(t)
@@ -23,6 +28,9 @@ local function fixture(stars, money)
         return copy(self.cell), copy(self.exit), copy(self.prisonMeta)
     end
     function a:prisonReady() return self.prisonLoaded end
+    function a:canStageTransfer() return false end
+    function a:enterCell(p) p.kind,p.elapsed='booking',0;self:teleport(p.jail);return true end
+    function a:returnArrestOrigin(p) self:teleport(p.origin);return true end
     function a:bookingArrived(p)
         local near = Core.distance(self:position(), p.jail) <= 2
         if not p.prison then return near end
@@ -610,10 +618,11 @@ end)
 
 local function stagedFixture()
     local c,a=nativeFixture();a.prisonLoaded=false;a.secure=true
-    function a:saveArrest(p)self.accepted=copy(p);self.state={phase=3}end
+    function a:saveArrest(p)self.accepted=copy(p);self.accepted.transfer=nil;self.state={phase=3}end
     function a:restoreArrest()local p=copy(self.accepted);p.kind='police';p.elapsed=0;return p end
     function a:canPreparePrison()return true end
-    function a:preparePrisonTransfer(p)
+    function a:canStageTransfer() return true end
+    function a:stageTransfer(p)
         if not p.staged then p.staged=true;self:saveArrest(p);self:teleport(pos(90)) end
         return true
     end
@@ -693,6 +702,22 @@ test('emergency cancellation after staged reload returns without charging',funct
     local c,a=stagedFixture();c:surrender();c:update(.25);c:reset()
     c:startRelease(true);eq(a.location.x,0);eq(a.state.phase,0);eq(a.charges,0)
     c:update(.25);eq(c.pending,nil)
+end)
+
+test('reload after cell entry observes the existing teleport and settles only on arrival',function()
+    local c,a=stagedFixture()
+    c:surrender();c:update(.25);a.prisonLoaded=true;c:update(.25)
+    eq(c.pending.kind,'booking');eq(a.teleports,2)
+    function a:restoreArrest()
+        local restored=copy(self.accepted);restored.kind='booking';restored.elapsed=0
+        return restored
+    end
+    function a:clearWanted()error('Cell entry already followed police clearance')end
+    a.secure=false
+    for _=1,2 do
+        c:reset();c:update(.25);eq(c.pending.kind,'booking');eq(a.teleports,2);eq(a.charges,0)
+    end
+    a.secure=true;c:update(.25);eq(a.charges,1);eq(a.state.phase,1);eq(a.teleports,2)
 end)
 
 test('ordinary escape requires a live outward crossing; heat loss preserves confinement recapture',function()

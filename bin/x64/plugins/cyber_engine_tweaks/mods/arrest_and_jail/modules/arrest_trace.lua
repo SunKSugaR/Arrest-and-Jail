@@ -78,7 +78,7 @@ function Trace:update(dt,stage,fault)
     end)
     local pending=self.core.pending
     if pending then row.transaction={kind=pending.kind,elapsed=pending.elapsed,
-        clearRequests=pending.clearRequests,facilityWait=pending.facilityWait} end
+        clearRequests=pending.transfer and pending.transfer.clearRequests,facilityWait=pending.transfer and pending.transfer.facilityWait} end
     self:append(row)
     self.tracking=(stars or 0)>0 or phase==3
 end

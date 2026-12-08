@@ -40,11 +40,12 @@ lua.execute((ROOT / 'tests/settings_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/handcuff_item_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/handcuff_actions_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/restrictions_spec.lua').read_text(encoding='utf-8'))
+from snapshot_contract import load_snapshot_methods
+load_snapshot_methods(lua, (ROOT / 'r6/scripts/ArrestAndJail/ArrestTransfer.reds').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/core_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/custody_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/police_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/arrest_trace_spec.lua').read_text(encoding='utf-8'))
-from snapshot_contract import load_snapshot_methods
 load_snapshot_methods(lua, (ROOT / 'r6/scripts/ArrestAndJail/SentenceSnapshot.reds').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/adapter_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/prison_spec.lua').read_text(encoding='utf-8'))

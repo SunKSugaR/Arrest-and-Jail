@@ -4,7 +4,7 @@ local Adapter = {}
 Adapter.__index = Adapter
 local PREFIX = 'arrest_jail_v1_'
 local fields = {'remaining', 'releaseTime', 'stars', 'fine', 'paid', 'emergency', 'prisonMode',
-    'schema','profileId','facilityId','custodyPolicy','restraintPolicy','sentenceSeconds','sentenceHours','automatic','testFree','releaseArrived','transferStaged','breached','blindfolded','gearCollected'}
+    'schema','profileId','facilityId','custodyPolicy','restraintPolicy','sentenceSeconds','sentenceHours','automatic','testFree','releaseArrived','transferStaged','transferEntered','breached','blindfolded','gearCollected'}
 local Layout = require('modules/layout')
 
 local function round(n)
@@ -81,7 +81,7 @@ function Adapter:commitBooking(state, free)
 end
 
 function Adapter:saveArrest(p)
-    local s={phase=3,stars=p.stars,jail=p.jail,release=p.release,origin=p.origin,automatic=p.automatic and 1 or 0,testFree=p.testFree and 1 or 0,transferStaged=p.staged and 1 or 0}
+    local s={phase=3,stars=p.stars,jail=p.jail,release=p.release,origin=p.origin,automatic=p.automatic and 1 or 0,testFree=p.testFree and 1 or 0,transferStaged=p.staged and 1 or 0,transferEntered=p.kind=='booking' and 1 or 0}
     for k,v in pairs(p.policy) do s[k]=v end
     if p.prison then
         s.prisonMode=1
@@ -96,7 +96,7 @@ function Adapter:restoreArrest(s)
         or s.stars<1 or s.stars>5 or s.fine<0 or s.sentenceSeconds<=0 or s.sentenceHours<0
         or not Core.validPosition(s.jail) or not Core.validPosition(s.release) or not Core.validPosition(s.origin) then return nil end
     if s.facilityId==2 and s.prisonMode~=1 then return nil end
-    local p={kind='police',elapsed=0,stars=s.stars,jail=s.jail,release=s.release,origin=s.origin,
+    local p={kind=s.transferEntered==1 and 'booking' or 'police',elapsed=0,stars=s.stars,jail=s.jail,release=s.release,origin=s.origin,
         automatic=s.automatic==1,testFree=s.testFree==1,staged=s.transferStaged==1,policy={}}
     for _,k in ipairs({'schema','profileId','facilityId','custodyPolicy','restraintPolicy','fine','sentenceSeconds','sentenceHours'}) do p.policy[k]=s[k] end
     if s.prisonMode==1 then
@@ -214,20 +214,30 @@ end
 function Adapter:canPreparePrison(facilityId,origin)
     return self.prison and not self.prison.visitPending and self.prison:isFixed(origin,facilityId) or false
 end
-function Adapter:preparePrisonTransfer(p)
+function Adapter:canStageTransfer(p)
     if not self:canPreparePrison(p.policy.facilityId,p.prison.roomOrigin) then return false end
-    if p.staged then return true end
     local prison=self.prison
     local switchBlocked=prison.reason=='leave_current_facility_before_switch'
         and p.policy.facilityId==2 and self:fact('escapeCase')>0
-    if not switchBlocked and (not prison.devicesReady or not prison.fixedWorld or prison.facilityId~=p.policy.facilityId) then return false end
-    p.staged=true
-    local ok,err=pcall(function() self:saveArrest(p) end)
-    if not ok then p.staged=nil;error(err) end
-    p.facilityWait=0
-    self:teleport(prison.world.approach)
+    return switchBlocked or (prison.devicesReady and prison.fixedWorld and prison.facilityId==p.policy.facilityId) or false
+end
+
+function Adapter:stageTransfer(p)
+    local point = self.prison.world.approach
+    if not AAJArrestTransfer.Stage(self:player(), Vector4.new(point.x, point.y, point.z, 1), point.yaw) then return false end
+    p.staged = true
     self:notify(L("AAJ-UI-112"))
     return true
+end
+
+function Adapter:enterCell(p)
+    if not AAJArrestTransfer.Enter(self:player()) then return false end
+    p.kind, p.elapsed = 'booking', 0
+    return true
+end
+
+function Adapter:returnArrestOrigin()
+    return AAJArrestTransfer.ReturnToOrigin(self:player())
 end
 
 function Adapter:prisonReady(facilityId,expectedOrigin,jail)
@@ -291,10 +301,7 @@ function Adapter:officerNearby(maxDistance)
 end
 
 function Adapter:clearWanted()
-    local request = NewObject('PreventionConsoleInstructionRequest')
-    request.instruction = EPreventionSystemInstruction.Safe
-    request.heatStage = EPreventionHeatStage.Heat_0
-    Game.GetPlayer():GetPreventionSystem():QueueRequest(request)
+    AAJArrestTransfer.ClearPursuit(self:player())
 end
 
 function Adapter:teleport(p)

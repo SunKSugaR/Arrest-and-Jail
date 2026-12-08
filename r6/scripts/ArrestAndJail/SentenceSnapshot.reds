@@ -49,6 +49,7 @@ public class AAJSentenceSnapshot extends IScriptable {
   public let testFree: Int32;
   public let releaseArrived: Int32;
   public let transferStaged: Int32;
+  public let transferEntered: Int32;
   public let breached: Int32;
   public let blindfolded: Int32;
   public let gearCollected: Int32;
@@ -85,6 +86,7 @@ public class AAJSentenceSnapshot extends IScriptable {
     state.testFree = quests.GetFact(n"arrest_jail_v1_testFree");
     state.releaseArrived = quests.GetFact(n"arrest_jail_v1_releaseArrived");
     state.transferStaged = quests.GetFact(n"arrest_jail_v1_transferStaged");
+    state.transferEntered = quests.GetFact(n"arrest_jail_v1_transferEntered");
     state.breached = quests.GetFact(n"arrest_jail_v1_breached");
     state.blindfolded = quests.GetFact(n"arrest_jail_v1_blindfolded");
     state.gearCollected = quests.GetFact(n"arrest_jail_v1_gearCollected");
@@ -127,6 +129,7 @@ public class AAJSentenceSnapshot extends IScriptable {
     quests.SetFact(n"arrest_jail_v1_testFree", this.testFree);
     quests.SetFact(n"arrest_jail_v1_releaseArrived", this.releaseArrived);
     quests.SetFact(n"arrest_jail_v1_transferStaged", this.transferStaged);
+    quests.SetFact(n"arrest_jail_v1_transferEntered", this.transferEntered);
     quests.SetFact(n"arrest_jail_v1_breached", this.breached);
     quests.SetFact(n"arrest_jail_v1_blindfolded", this.blindfolded);
     quests.SetFact(n"arrest_jail_v1_gearCollected", this.gearCollected);

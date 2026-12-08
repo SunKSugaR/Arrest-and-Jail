@@ -53,7 +53,8 @@ state.releaseArrived=nil;a:writeState(state);eq(a:readState().releaseArrived,0)
 a:writeRemaining(27); eq(a:readState().remaining,27)
 a:setFact('debt',700); a:clearState(); eq(a:readState().phase,0); eq(a:debt(),700)
 local saved=facts; facts={}; eq(a:readState().phase,0); eq(a:debt(),0); facts=saved
-eq(a:stars(),2); a:clearWanted(); eq(#requests,1); eq(requests[1].instruction,0)
+eq(a:stars(),2); a:clearWanted(); eq(#requests,0)
+a:setFact('phase',3); a:clearWanted(); eq(#requests,1); eq(requests[1].instruction,0)
 -- The native entry must see all staged fields while phase 3 still protects them.
 local commits=0
 AAJDebtPayment={CommitBooking=function(who,free)
@@ -111,24 +112,41 @@ a.prison=nil
 local worldLayout=require('modules/world_layout')
 a.prison=setmetatable({world=worldLayout,devicesReady=true,fixedWorld=true,facilityId=2},actualPrison)
 arrest.prison.roomOrigin=worldLayout.origins[2];arrest.staged=nil
-local moves=0
-local oldTeleport=a.teleport
-function a:teleport(target)
-    moves=moves+1;eq(target,worldLayout.approach)
-    eq(self:readState().transferStaged,1,'Stage must be durable before teleport')
+local moves={}
+Vector4={new=function(x,y,z,w)return {x=x,y=y,z=z,w=w} end}
+GameInstance.GetTeleportationFacility=function(game)
+    eq(game, Game)
+    return {Teleport=function(_,who,target,rotation)
+        eq(who,player)
+        moves[#moves+1]={target=target, yaw=rotation.Yaw, staged=a:fact('transferStaged'), entered=a:fact('transferEntered')}
+    end}
 end
 function a:notify()end
-a.prison.facilityId=1;eq(a:preparePrisonTransfer(arrest),false);eq(moves,0)
-a.prison.facilityId=2;a.prison.devicesReady=false;eq(a:preparePrisonTransfer(arrest),false)
-a.prison.devicesReady=true;eq(a:preparePrisonTransfer(arrest),true);eq(moves,1)
+a:saveArrest(arrest)
+a.prison.facilityId=1;eq(a:canStageTransfer(arrest),false)
+a.prison.facilityId=2;a.prison.devicesReady=false;eq(a:canStageTransfer(arrest),false)
+a.prison.devicesReady=true;eq(a:canStageTransfer(arrest),true)
+local oldSet=quests.SetFact
+function quests:SetFact(k,v)
+    if k=='arrest_jail_v1_transferStaged' then error('injected stage persistence failure') end
+    oldSet(self,k,v)
+end
+eq(pcall(function()a:stageTransfer(arrest)end),false);eq(#moves,0);eq(arrest.staged,nil)
+quests.SetFact=oldSet
+eq(a:stageTransfer(arrest),true);eq(#moves,1);eq(moves[1].staged,1)
+eq(moves[1].target.x,worldLayout.approach.x);eq(moves[1].yaw,worldLayout.approach.yaw)
 local staged=a:restoreArrest(a:readState());eq(staged.staged,true);eq(staged.origin.x,10)
-eq(a:preparePrisonTransfer(staged),true);eq(moves,1)
-arrest.staged=nil
-local oldSave=a.saveArrest
-function a:saveArrest()error('injected stage persistence failure')end
-local ok=pcall(function()a:preparePrisonTransfer(arrest)end)
-eq(ok,false);eq(moves,1);eq(arrest.staged,nil)
-a.saveArrest=oldSave;a.teleport=oldTeleport;a.notify=nil;a.prison=nil;a:clearState()
+eq(a:stageTransfer(staged),true);eq(#moves,1)
+eq(a:enterCell(staged),true);eq(#moves,2);eq(moves[2].entered,1)
+eq(moves[2].target.x,arrest.jail.x);eq(moves[2].yaw,arrest.jail.yaw)
+for _=1,2 do
+    local entered=a:restoreArrest(a:readState())
+    eq(entered.kind,'booking');eq(a:stageTransfer(entered),false);eq(a:enterCell(entered),true);eq(#moves,2)
+end
+eq(a:returnArrestOrigin(),true);eq(#moves,3);eq(moves[3].target.x,arrest.origin.x)
+a:clearState()
+eq(a:enterCell(staged),false);eq(a:returnArrestOrigin(),false);eq(a:stageTransfer(staged),false);eq(#moves,3)
+a.notify=nil;a.prison=nil
 print('Adapter: accepted arrest fact snapshot, recovery and invalid-data rejection passed')
 
 -- Load a checkout from legacy facts, switch saves and resume it twice.

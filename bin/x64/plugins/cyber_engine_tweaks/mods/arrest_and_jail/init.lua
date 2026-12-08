@@ -182,7 +182,8 @@ registerForEvent('onUpdate',function(dt)
             local state=api:readState()
             stage='custody_recovery'
             api.custody:update(state)
-            api.booking=core.pending and core.pending.prison~=nil and core.pending.kind~='release' or false
+            -- The facility update precedes restoration of the transient transfer.
+            api.booking=state.phase==3 and state.prisonMode==1
             stage='prison_update'
             if api.prison and (api.prison:configured() or state.prisonMode==1) then api.prison:update(elapsed,state) end
             if api.prison then api.prison:updateVisit(elapsed) end
