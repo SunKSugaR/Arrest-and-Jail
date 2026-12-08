@@ -91,6 +91,8 @@ Recapture after an ordinary escape adds a blindfold for that confinement sentenc
 
 ## Settings
 
+Open **Recovery and support** in the AAJ pause menu or **Recovery** in the CET overlay to check the public Nexus main file. Version checks require the optional RedHttpClient and RedData plugins. Automatic checks start off. Enable them and save to remember the choice for that character. Manual checks work with the switch off. Results appear on this page only. AAJ checks release numbers and leaves installation to the player or mod manager.
+
 Use the CET panel or Mod Settings to adjust the full set of gameplay options. When both are installed, Mod Settings supplies the active gameplay values. With CET alone, the panel saves overrides in `settings.json` and reads shipped defaults from `config.lua`. With neither installed, redscript uses its defaults, imported preferences and the limited controls in the pause menu.
 
 | Option | Fresh-install default | Effect |

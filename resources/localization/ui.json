@@ -1478,5 +1478,45 @@
     "key": "AAJ-UI-317",
     "en-us": "Off",
     "zh-cn": "关闭"
+  },
+  {
+    "key": "AAJ-UI-318",
+    "en-us": "Check for updates on Nexus Mods",
+    "zh-cn": "在 Nexus Mods 检查更新"
+  },
+  {
+    "key": "AAJ-UI-319",
+    "en-us": "Automatically check for updates (this save)",
+    "zh-cn": "自动检查更新（当前存档）"
+  },
+  {
+    "key": "AAJ-UI-320",
+    "en-us": "Checking Nexus Mods…",
+    "zh-cn": "正在检查 Nexus Mods…"
+  },
+  {
+    "key": "AAJ-UI-321",
+    "en-us": "New version available on Nexus Mods:",
+    "zh-cn": "Nexus Mods 有新版本："
+  },
+  {
+    "key": "AAJ-UI-322",
+    "en-us": "No newer release found on Nexus Mods.",
+    "zh-cn": "Nexus Mods 上未发现更新版本。"
+  },
+  {
+    "key": "AAJ-UI-323",
+    "en-us": "Update check failed. Try again later.",
+    "zh-cn": "检查更新失败，请稍后重试。"
+  },
+  {
+    "key": "AAJ-UI-324",
+    "en-us": "To check for updates, install RedHttpClient and RedData.",
+    "zh-cn": "安装 RedHttpClient 和 RedData 后即可检查更新。"
+  },
+  {
+    "key": "AAJ-UI-325",
+    "en-us": "The Nexus main file is a preview.",
+    "zh-cn": "Nexus 主文件目前为预览版。"
   }
 ]

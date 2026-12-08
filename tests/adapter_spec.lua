@@ -439,6 +439,32 @@ ImGui.Button=function()return false end
 AAJ_TEST_LANGUAGE='en-us';callbacks.onDraw();assert(begins==8 and ends==8 and colors==0)
 AAJ_TEST_LANGUAGE='zh-cn'
 callbacks.onOverlayClose();callbacks.onDraw();assert(begins==8)
+local priorContainer=Game.GetScriptableServiceContainer
+local checks,toggles=0,0
+local updates={
+    Available=function()return true end, Enabled=function()return false end,
+    Check=function()checks=checks+1 end, Toggle=function()toggles=toggles+1 end,
+    StatusText=function()return 'Nexus status' end,
+}
+Game.GetScriptableServiceContainer=function()
+    local container=priorContainer()
+    local priorGet=container.GetService
+    container.GetService=function(self,name)
+        if name=='AAJUpdateCheck' then return updates end
+        return priorGet(self,name)
+    end
+    return container
+end
+callbacks.onOverlayOpen()
+selected='AAJ-UI-306'
+callbacks.onDraw();eq(checks,0);eq(toggles,0)
+ImGui.Button=function(label)return label==require('modules/localization')('AAJ-UI-318') end
+ImGui.Checkbox=function(label,value)return not value,label==require('modules/localization')('AAJ-UI-319') end
+callbacks.onDraw();eq(checks,1);eq(toggles,1)
+updates.Available=function()return false end
+callbacks.onDraw();eq(checks,1);eq(toggles,1)
+Game.GetScriptableServiceContainer=priorContainer
+callbacks.onOverlayClose()
 ImGui=nil
 print('CET panel: five pages, saved-size policy, small displays, collapsed window and balanced ImGui scopes')
 

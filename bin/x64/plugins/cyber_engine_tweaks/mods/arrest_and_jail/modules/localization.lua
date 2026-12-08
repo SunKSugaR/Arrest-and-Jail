@@ -298,6 +298,14 @@ local catalog = {
     ["AAJ-UI-315"]={"Another AAJ action already uses this key. Choose a different key.","另一项 AAJ 操作已使用此键，请选择其他按键。"},
     ["AAJ-UI-316"]={"On","开启"},
     ["AAJ-UI-317"]={"Off","关闭"},
+    ["AAJ-UI-318"]={"Check for updates on Nexus Mods","在 Nexus Mods 检查更新"},
+    ["AAJ-UI-319"]={"Automatically check for updates (this save)","自动检查更新（当前存档）"},
+    ["AAJ-UI-320"]={"Checking Nexus Mods…","正在检查 Nexus Mods…"},
+    ["AAJ-UI-321"]={"New version available on Nexus Mods:","Nexus Mods 有新版本："},
+    ["AAJ-UI-322"]={"No newer release found on Nexus Mods.","Nexus Mods 上未发现更新版本。"},
+    ["AAJ-UI-323"]={"Update check failed. Try again later.","检查更新失败，请稍后重试。"},
+    ["AAJ-UI-324"]={"To check for updates, install RedHttpClient and RedData.","安装 RedHttpClient 和 RedData 后即可检查更新。"},
+    ["AAJ-UI-325"]={"The Nexus main file is a preview.","Nexus 主文件目前为预览版。"},
 }
 -- Remember recent rendered messages so the CET panel can refresh its last notice
 -- after a language change, including formatted values. History is bounded.

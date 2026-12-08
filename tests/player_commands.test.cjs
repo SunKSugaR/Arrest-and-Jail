@@ -33,9 +33,57 @@ function method(file, name, args, globals, owner) {
     .replace(/let (\w+): Int32;/g, 'let $1 = 0;')
     .replace(/let (\w+): (?:String|CName);/g, 'let $1 = "";')
     .replace(/switch ([\w.]+) \{/g, 'switch ($1) {')
-    .replace(/\bif ([^{]+?) \{/g, 'if ($1) {')
+    .replace(/\b(if|while) ([^{]+?) \{/g, '$1 ($2) {')
   return vm.runInNewContext('(function(' + args.join(',') + '){' + body + '})', globals)
 }
+
+test('update checks compare numeric releases and ignore previews and malformed responses', () => {
+  const env = {
+    AAJUpdateCheck: {}, StrSplit: (s, sep) => s.split(sep),
+    StrBeforeFirst: (s, sep) => s.split(sep)[0], StringToInt: s => Number.parseInt(s, 10),
+    IntToString: String, ArraySize: a => a.length, ArrayPush: (a, n) => a.push(n),
+    ArrayClear: a => { a.length = 0 }, NotEquals: (a, b) => a !== b,
+  }
+  env.AAJUpdateCheck.Components = method('UpdateCheck', 'Components', ['version'], env)
+  const compare = method('UpdateCheck', 'Compare', ['remote', 'installed'], env)
+  assert.equal(compare('1.10.0', '1.9.9'), 'AAJ-UI-321')
+  assert.equal(compare('1.0.0', '1.0.0-preview.4'), 'AAJ-UI-321')
+  assert.equal(compare('1.0.0', '1.0.0'), 'AAJ-UI-322')
+  assert.equal(compare('0.10.2', '1.0.0'), 'AAJ-UI-322')
+  assert.equal(compare('2.0.0-preview.1', '1.0.0'), 'AAJ-UI-325')
+  for (const remote of ['', '1.2', '1.2.3.4', '1.2.03', '1.2.-1', '<b>2.0.0</b>']) {
+    assert.equal(compare(remote, '1.0.0'), 'AAJ-UI-323')
+  }
+})
+
+test('manual update checks work with automatic checks off and ignore stale replies', () => {
+  let sends = 0
+  const env = {
+    IsDefined: Boolean, Equals: (a, b) => a === b,
+    AAJUpdateRequest: class { Send() { sends++ } },
+    GetGameInstance: () => ({}), GameInstance: {GetDelaySystem: () => ({DelayCallback() {}})},
+    AAJUpdateCheck: {InstalledVersion: () => '1.0.0', Compare: () => 'AAJ-UI-321'},
+  }
+  const service = {Available: () => true, Enabled: () => false}
+  for (const [name, args] of [['Reset', []], ['OnAttach', []], ['Check', []], ['Finish', ['request', 'version']]]) {
+    service[name] = method('UpdateCheck', name, args, env)
+  }
+  service.OnAttach()
+  assert.equal(sends, 0)
+  service.Check()
+  const first = service.pending
+  service.Check()
+  assert.equal(sends, 1)
+  service.Reset()
+  service.Enabled = () => true
+  service.OnAttach()
+  service.Finish(first, '7.0.0')
+  assert.equal(service.status, 'AAJ-UI-320')
+  service.Finish(service.pending, '1.1.0')
+  service.OnAttach()
+  assert.equal(sends, 2)
+  assert.equal(service.latest, '1.1.0')
+})
 
 test('attached save reads live personal flats after early defaults and isolates control overrides', () => {
   let flats = {}

@@ -20,6 +20,7 @@ private final func AAJAdd(command: String, label: CName, opt suffix: String) {
 @wrapMethod(PauseMenuGameController)
 private func PopulateMenuItemList() {
   wrappedMethod();
+  AAJUpdateCheck.Get().menu = null;
   let session = AAJSession.Get();
   this.aajOrigin = session.CurrentSession();
   this.aajClosing = false;
@@ -29,6 +30,8 @@ private func PopulateMenuItemList() {
 
 @addMethod(PauseMenuGameController)
 private final func AAJPage(page: String) {
+  let updates = AAJUpdateCheck.Get();
+  updates.menu = null;
   this.Clear();
   // Put Back first so opening a page cannot immediately select a paid action.
   let back = new AAJMenuItem();
@@ -84,6 +87,17 @@ private final func AAJPage(page: String) {
       }
       this.AAJAdd("export", n"AAJ-UI-269");
       this.AAJAdd("reset", n"AAJ-UI-026");
+      updates.menu = this;
+      if updates.Available() {
+        this.AAJAdd("checkUpdates", n"AAJ-UI-318");
+        this.AAJAdd("autoUpdates", n"AAJ-UI-319", " · " + GetLocalizedTextByKey(updates.Enabled() ? n"AAJ-UI-316" : n"AAJ-UI-317"));
+      }
+      if NotEquals(updates.StatusText(), "") {
+        let status = new AAJMenuItem();
+        status.command = "info";
+        status.label = updates.StatusText();
+        this.m_menuListController.PushData(status);
+      }
       break;
   }
   this.m_menuListController.Refresh();
@@ -98,6 +112,7 @@ protected cb func OnMenuItemActivated(index: Int32, target: ref<ListItemControll
   if this.aajClosing || this.aajOrigin == 0 || this.aajOrigin != session.CurrentSession() { return true; }
   switch item.command {
     case "pause":
+      AAJUpdateCheck.Get().menu = null;
       this.ShowActionsList();
       break;
     case "main":
@@ -109,12 +124,30 @@ protected cb func OnMenuItemActivated(index: Int32, target: ref<ListItemControll
       this.AAJPage(item.command);
       break;
     case "info": break;
+    case "checkUpdates":
+      AAJUpdateCheck.Get().Check();
+      this.AAJPage("recovery");
+      break;
+    case "autoUpdates":
+      AAJUpdateCheck.Get().Toggle();
+      this.AAJPage("recovery");
+      break;
     default:
+      AAJUpdateCheck.Get().menu = null;
       this.aajClosing = true;
       session.QueueMenuSelection(item.command, this.aajOrigin);
       this.m_menuEventDispatcher.SpawnEvent(n"OnClosePauseMenu");
   }
   return true;
+}
+
+@addMethod(PauseMenuGameController)
+protected cb func OnAAJUpdateChanged(event: ref<AAJUpdateChanged>) -> Bool {
+  if AAJUpdateCheck.Get().menu == this && !this.aajClosing && this.aajOrigin == AAJSession.Get().CurrentSession() {
+    let selected = this.m_menuListController.GetSelectedIndex();
+    this.AAJPage("recovery");
+    this.m_menuListController.SetSelectedIndex(selected);
+  }
 }
 
 // A deliberate menu selection gets one attempt after resume. Key presses never

@@ -191,6 +191,7 @@ public class AAJSession extends ScriptableService {
       this.runtime = new AAJSentenceRuntime();
       if !this.HasCETPanel() { this.Preferences().Restore(GameInstance.GetQuestsSystem(player.GetGame())); }
       this.runtime.Attach(player, this.Preferences());
+      AAJUpdateCheck.Get().OnAttach();
       this.lastTick = EngineTime.ToFloat(GameInstance.GetEngineTime(GetGameInstance()));
       this.menuBoard = GameInstance.GetBlackboardSystem(player.GetGame()).Get(GetAllBlackboardDefs().UI_System);
       if IsDefined(this.menuBoard) {

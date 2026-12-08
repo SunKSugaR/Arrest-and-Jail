@@ -8,6 +8,8 @@ from release import IMPORT_TOOL, ITEM_TWEAK, SOURCE_PACKAGE, VERSION
 if (MOD/'modules/version.lua').read_text(encoding='utf-8').strip() != f"return '{VERSION}'":
     raise SystemExit(f'Update AAJ modules/version.lua to match release version {VERSION}.')
 target = SOURCE_PACKAGE
+if f'InstalledVersion() -> String {{ return "{VERSION}"; }}' not in (ROOT/'r6/scripts/ArrestAndJail/UpdateCheck.reds').read_text(encoding='utf-8'):
+    raise SystemExit(f'Update AAJUpdateCheck.InstalledVersion to match release version {VERSION}.')
 target.parent.mkdir(exist_ok=True)
 scripts = sorted((ROOT/'r6/scripts/ArrestAndJail').rglob('*.reds'))
 documents = [ROOT/'LICENSE', ROOT/'README.md', *sorted((ROOT/'docs').glob('*.md')), *sorted((ROOT/'docs').glob('*.txt'))]

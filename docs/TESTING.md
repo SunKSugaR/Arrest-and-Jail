@@ -30,6 +30,8 @@ The numbered steps are the regression procedure. The recorded player confirmatio
 
 ## Targeted gameplay follow-up
 
+- Open Recovery in the CET overlay and in a profile with the native pause menu. With RedHttpClient and RedData installed, check manually with automatic checks off and leave the page open for the result. Enable automatic checks, save and restart. Switch to a save with checks disabled. Verify the displayed preference, no HUD notices, and a usable manual check after a network failure. With either optional plugin absent, Recovery should show the dependency hint and all gameplay actions should remain available.
+
 - In the regular CET collection, open the preview.4 panel, switch between its pages and dispatch a key action and a panel action on a save copy. Check for one state change or debit per input. The CET-free acceptance run exercised the pause menu.
 - The rare fall on distant no-fine admission has an automated rollback case. If it recurs in game, record the approach, return position, balance and debt. The annex wall-clipping and cuffed phone/smoking animation issues are tracked separately from the phase 4 upgrade.
 

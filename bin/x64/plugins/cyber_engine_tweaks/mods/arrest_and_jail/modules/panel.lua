@@ -53,6 +53,16 @@ local function recovery(api,state,execute)
     if state.phase~=0 and state.prisonMode~=1 then action(execute,'legacyRelease',"AAJ-UI-024") end
     action(execute,'export',"AAJ-UI-269")
     action(execute,'reset',"AAJ-UI-026")
+    local updates=Game.GetScriptableServiceContainer():GetService(CName.new('AAJUpdateCheck'))
+    if updates then
+        if updates:Available() then
+            if ImGui.Button(L("AAJ-UI-318")) then updates:Check() end
+            local _,changed=ImGui.Checkbox(L("AAJ-UI-319"),updates:Enabled())
+            if changed then updates:Toggle() end
+        end
+        local status=updates:StatusText()
+        if status~='' then ImGui.TextWrapped(status) end
+    end
 end
 
 local pages={
