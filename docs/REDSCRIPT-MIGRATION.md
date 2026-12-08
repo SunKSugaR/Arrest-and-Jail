@@ -67,6 +67,8 @@ Load the same save twice and confirm that one keypress invokes one action. Press
 
 The owner of an action that needs free hands checks the query before starting the action, including spawning props or consuming items. Apply this rule to AAJ's own actions where appropriate. Other mods can opt in directly or through a separate optional compatibility patch. Keep the player's loaded animation graph available to other mods. Test an integrated action before cuffing, while cuffed, and after unlocking. A request made while cuffed should have no side effects and should require a fresh input after unlocking.
 
+As each native gameplay owner stabilizes, document the states it can expose and the requests it can safely accept. The [integration API roadmap](ROADMAP.md#integration-api-for-other-mods) covers optional status-effect tags, query availability and command outcomes.
+
 ### 3. Move the full sentence lifecycle
 
 Move decisions and game operations from `core.lua`, `profiles.lua` and `game.lua` into redscript, reusing the existing police, custody and interaction scripts. Include prison device management from `prison.lua`, sleep acknowledgements, escape and recapture, and the updates that drive police, restrictions and custody. Read-only decisions can move incrementally. Disable the corresponding Lua updates and retries in the same change that hands over each operation.

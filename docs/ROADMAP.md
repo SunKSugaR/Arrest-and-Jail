@@ -16,6 +16,16 @@ Validate warning/melee control per actual patrol, tactical, MaxTac, robot, and d
 
 Preserve wanted snapshots, stop participating officers attacking after acceptance, and separate acceptance from safe transfer. Test vehicle impacts, late-arriving officers, obstructions, multiple officers, death, and restricted scenes.
 
+## Integration API for other mods
+
+Grow a documented redscript API as each gameplay system moves to its native owner. Today an integration with AAJ installed can call `AAJHandcuffEquipment.IsEquipped(player)` before starting an action that needs free hands. It checks the equipped item and continues to report cuffs while sleep suspends the pose. The following extensions are planned.
+
+1. **Read player state.** Start with worn restraints, the sentence phase and the current facility. Add an open escape case and, once bounty gameplay exists, bounty status and the wanted level on recognition. Publish what each value means, which API version introduced it, and how a caller detects an unavailable session during loading. Keep queries free of gameplay side effects. Give authors of optional integrations an example that works with AAJ installed and absent.
+2. **Offer tags where they help optional integrations.** The vanilla query `StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"AAJ_Cuffed")` could let a mod check for cuffs without importing an AAJ script class. `AAJ_Cuffed` is a candidate tag. AAJ would apply its own marker effect after confirming equipped cuffs, remove it on unlock and reconcile it from equipment on load. Prototype the marker with no animation, stat or control changes. Test manual and sentence cuffs, pose suspension, unlock and a switch to an uncuffed save. Keep multi-valued state such as the sentence phase in the query API.
+3. **Accept requests to change state.** Start with a request to wear owned cuffs or attempt a normal key unlock. Route each request to the same equipment and custody rules used by the player controls. Return an outcome that distinguishes refusal, pending equipment work and completion. For example, a dropped key is a completed unlock attempt and the player is still cuffed. Let callers read back the resulting state. Later sentence or release requests should go through the sentence owner so retries and save switches cannot repeat charges or property transfers.
+
+Use the phone or smoking interaction as the first consumer example. Check for cuffs before spawning a prop, consuming an item or starting the animation. After unlocking, a fresh input starts the action. Publishing the query gives the action's author a way to opt in.
+
 ## Facilities and restraints
 
 Investigate a five-star special-offender facility based on the Arasaka ending's space-laboratory room, including streaming/quest dependencies, without starting or advancing that ending. Keep five-star arrest unavailable until admission and return both work.
