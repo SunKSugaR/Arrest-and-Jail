@@ -10,7 +10,7 @@ if (MOD/'modules/version.lua').read_text(encoding='utf-8').strip() != f"return '
 target = SOURCE_PACKAGE
 target.parent.mkdir(exist_ok=True)
 scripts = sorted((ROOT/'r6/scripts/ArrestAndJail').rglob('*.reds'))
-documents = [ROOT/'README.md', *sorted((ROOT/'docs').glob('*.md')), *sorted((ROOT/'docs').glob('*.txt'))]
+documents = [ROOT/'LICENSE', ROOT/'README.md', *sorted((ROOT/'docs').glob('*.md')), *sorted((ROOT/'docs').glob('*.txt'))]
 files = list(MOD.rglob('*.lua')) + scripts + documents + [ROOT/IMPORT_TOOL, ROOT/ITEM_TWEAK, ROOT/'archive/pc/mod/arrest_and_jail_native_lab.archive.xl']
 resource = ROOT / 'build/game/packed/archive.archive'
 if not resource.is_file():

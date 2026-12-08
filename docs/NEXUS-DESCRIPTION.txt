@@ -1,5 +1,9 @@
 [size=6][b]Arrest and Jail[/b][/size]
 
+[b]Open-source code[/b]
+AAJ's own scripts and tools are licensed under MIT. This license does not cover models, textures, animations, icons, or other game assets.
+The handcuff meshes and inventory icon derive from Cyberpunk 2077's handcuff prop. The behind-the-back cuff pose adapts a game animation. CD PROJEKT RED retains its rights in the original game assets.
+
 [b]AI development disclosure[/b]
 This project was developed almost entirely (approximately 100%) with AI, using gpt-6-astra, gpt-6.2-astra, gpt-6.1-sol, gpt-6.2-sol, and claude-opus-5.5. The developer performs the in-game testing.
 
@@ -95,7 +99,7 @@ For stuck sleep, press Emergency release / Abort sleep once, wait for control, t
 
 For incomplete property return, keep the save/ledger/container and use Recovery and support > Retry property return, or export support logs. Do not clear them. Check ArchiveXL/redscript logs and AAJ diagnostics for cell readiness; deleting location files does not repair the fixed building.
 
-Before uninstalling, abort sleep, release, remove cuffs, confirm all property returned, save outside and exit. Back up your personal AAJ JSON. Use the method that installed AAJ. For manual removal, remove the AAJ CET folder, r6/scripts/ArrestAndJail, r6/tweaks/ArrestAndJail/items.yaml, tools/ArrestAndJail/import_legacy.py and these archive/pc/mod files.
+Before uninstalling, abort sleep, release, remove cuffs, confirm all property returned, save outside and exit. Back up your personal AAJ JSON. Use the method that installed AAJ. For manual removal, remove the AAJ CET folder, r6/scripts/ArrestAndJail, r6/tweaks/ArrestAndJail/items.yaml, tools/ArrestAndJail/import_legacy.py, tools/ArrestAndJail/LICENSE and these archive/pc/mod files.
 [list]
 [*]arrest_and_jail_cell.archive
 [*]arrest_and_jail_native_lab.archive

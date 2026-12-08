@@ -140,7 +140,7 @@ For bug reports, include game/AAJ/dependency versions, installation method, repr
 
 Abort sleep, finish or emergency-release the sentence, remove cuffs, and confirm all held property has been returned. Save outside the cell and exit the game. Remove AAJ using the method that installed it.
 
-For manual removal, back up personal JSON from `bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail` first. Remove that AAJ folder, `r6/scripts/ArrestAndJail`, `r6/tweaks/ArrestAndJail/items.yaml`, `tools/ArrestAndJail/import_legacy.py` and the following files from `archive/pc/mod`.
+For manual removal, back up personal JSON from `bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail` first. Remove that AAJ folder, `r6/scripts/ArrestAndJail`, `r6/tweaks/ArrestAndJail/items.yaml`, `tools/ArrestAndJail/import_legacy.py`, `tools/ArrestAndJail/LICENSE` and the following files from `archive/pc/mod`.
 
 - `arrest_and_jail_cell.archive`
 - `arrest_and_jail_native_lab.archive`
@@ -148,6 +148,12 @@ For manual removal, back up personal JSON from `bin/x64/plugins/cyber_engine_twe
 - `arrest_and_jail_handcuffs.archive`
 
 If you used the importer, keep a backup of `r6/tweaks/AAJPersonal/preferences.yaml` and move it outside the game directory when uninstalling. Keep your saves, shared frameworks and the shared Mod Settings `user.ini`. The `native_lab` archive name is intentional and retained for save compatibility.
+
+## Code license and asset credits
+
+AAJ's own scripts and tools are licensed under MIT. This license does not cover models, textures, animations, icons, or other game assets. See the [MIT license](LICENSE).
+
+The handcuff meshes and inventory icon derive from Cyberpunk 2077's handcuff prop. The behind-the-back cuff pose adapts a game animation. CD PROJEKT RED retains its rights in the original game assets.
 
 ## Project documentation
 

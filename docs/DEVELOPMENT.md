@@ -85,7 +85,7 @@ python tools/package_vortex.py
 Current outputs:
 
 - `dist/Arrest-and-Jail-1.0.0-preview.4.zip`: runtime files, README, and consolidated documentation; not a full source checkout.
-- `dist/Arrest-and-Jail-1.0.0-preview.4-Vortex.zip`: runtime files only, for Vortex/manual installation. The deployer excludes documents and personal JSON.
+- `dist/Arrest-and-Jail-1.0.0-preview.4-Vortex.zip`: runtime files only, for Vortex/manual installation. The installer includes the code license under `tools/ArrestAndJail/LICENSE`. Personal JSON stays outside the package.
 
 When bumping a version, update `tools/release.py`, runtime version strings, README, changelog, Nexus copy, and relevant diagnostic references together. Documentation cleanup alone needs no gameplay version bump or game installation.
 
