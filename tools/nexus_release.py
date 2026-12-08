@@ -53,16 +53,20 @@ class Release:
                 'Package version mismatch. Run tools/package_release.py.')
         sums = dict(line.split('  ', 1)[::-1] for line in
                     (folder / 'SHA256SUMS.txt').read_text(encoding='utf-8').splitlines())
-        for name in [filename, 'release.json', 'NEXUS-FILE-DESCRIPTION.txt', 'CHANGELOG.md']:
+        changelog_name = next((name for name in ('CHANGELOG.txt', 'CHANGELOG.bbcode', 'CHANGELOG.md')
+                               if name in sums), 'CHANGELOG.txt')
+        for name in [filename, 'release.json', 'NEXUS-FILE-DESCRIPTION.txt', changelog_name]:
             require(hashlib.sha256((folder / name).read_bytes()).hexdigest() == sums.get(name),
                     f'Checksum mismatch: {name}')
         archive = folder / filename
         require(len(read_package(archive)) == manifest['runtime_files'], 'Runtime file count mismatch.')
         short = (folder / 'NEXUS-FILE-DESCRIPTION.txt').read_text(encoding='utf-8').strip()
         require(bool(short) and len(short) <= 65535, 'Missing or oversized short changelog.')
-        history = (folder / 'CHANGELOG.md').read_text(encoding='utf-8')
-        sections = re.split(r'(?m)(?=^## )', history)
-        chapters = [s.strip() for s in sections if re.match(r'^## ' + re.escape(VERSION) + r'(?=\s|$)', s)]
+        history = (folder / changelog_name).read_text(encoding='utf-8')
+        prefix = {'CHANGELOG.txt': 'Version ', 'CHANGELOG.bbcode': r'\[size=4\]\[b\]',
+                  'CHANGELOG.md': '## '}[changelog_name]
+        sections = re.split(r'(?m)(?=^(?:' + prefix + r'|Earlier development$))', history)
+        chapters = [s.strip() for s in sections if re.match('^' + prefix + re.escape(VERSION) + r'(?=\s|$)', s)]
         require(len(chapters) == 1, 'Expected one complete changelog chapter for this version.')
         return cls(archive, sums[filename], short, chapters[0])
 
@@ -198,10 +202,16 @@ def update_description(old, new, key):
 
 def merge_documentation(source, chapter):
     # Preserve the editor's introduction, historical chapters, and newline convention.
-    headings = list(re.finditer(r'(?m)^## [^\r\n]+', source))
-    require(headings and all(re.match(r'^## \d+\.\d+', h.group()) for h in headings),
-            'Expected a Markdown history with version headings. Inspect the actual author editor format.')
-    target = re.compile(r'^## ' + re.escape(VERSION) + r'(?=\s|$)')
+    if chapter.startswith('Version '):
+        prefix = 'Version '
+    elif chapter.startswith('[size=4][b]'):
+        prefix = r'\[size=4\]\[b\]'
+    else:
+        prefix = '## '
+    headings = list(re.finditer(r'(?m)^(?:' + prefix + r'[^\r\n]+|Earlier development\r?$)', source))
+    require(headings and re.match('^' + prefix + r'\d+\.\d+', headings[0].group()),
+            'Expected a history with matching version headings. Inspect the actual author editor format.')
+    target = re.compile('^' + prefix + re.escape(VERSION) + r'(?=\s|$)')
     matches = [i for i, h in enumerate(headings) if target.match(h.group())]
     if matches:
         require(len(matches) == 1, 'Duplicate version headings in online Documentation.')
@@ -215,7 +225,7 @@ def merge_documentation(source, chapter):
     return source[:offset] + chapter.replace('\n', newline) + newline * 2 + source[offset:]
 
 
-def publish(release, patch, key):
+def publish(release, patch, key, keep_previous=None):
     mod = remote_mod()
     require(version_order(VERSION) >= version_order(mod['version']), 'The live version is newer.')
     current = mod['main_file_version']
@@ -227,6 +237,11 @@ def publish(release, patch, key):
     path = STATE / f'{VERSION}.json'
     receipt = json.loads(path.read_bytes()) if path.exists() else {}
     require(not receipt or receipt['sha256'] == release.digest, 'Release checksum differs from receipt.')
+    if keep_previous:
+        require((receipt.get('previous_version') if receipt else info['version']) == keep_previous,
+                'The previous file version differs from the version requested for retention.')
+    require(not receipt or receipt.get('keep_previous') == keep_previous,
+            'Previous-file retention differs from the saved publish receipt.')
     if not receipt:
         require(info['version'] != VERSION and mod['version'] != VERSION,
                 'Version already exists without a local upload receipt. Use verify; refusing a duplicate.')
@@ -236,7 +251,7 @@ def publish(release, patch, key):
         description = file_description(info['description'])
         require(0 < len(description) <= 255, 'Invalid fixed file description.')
         receipt = dict(sha256=release.digest, file_id=previous['file']['id'], previous_id=current['id'],
-                       previous_version=info['version'], description=description,
+                       previous_version=info['version'], keep_previous=keep_previous, description=description,
                        manager=current['supports_mod_managers'], requirements=bool(info['requirementsAlert']))
         persist(path, receipt)
     versions_path = '/v3/mod-files/' + receipt['file_id'] + '/versions'
@@ -258,7 +273,7 @@ def publish(release, patch, key):
         receipt['creating'] = True
         persist(path, receipt)
         body = dict(upload_id=upload_id, name=f'Arrest And Jail {VERSION}', version=VERSION,
-                    file_category='main', description=receipt['description'], archive_existing_file=True,
+                    file_category='main', description=receipt['description'], archive_existing_file=not keep_previous,
                     previous_version_id=receipt['previous_id'], primary_mod_manager_download=True,
                     allow_mod_manager_download=receipt['manager'], show_requirements_pop_up=receipt['requirements'],
                     update_mod_version=True)
@@ -313,6 +328,8 @@ def run():
     for name in ['plan', 'verify', 'publish']:
         cmd = cmds.add_parser(name)
         cmd.add_argument('--description-patch', type=Path, help='Optional approved BBCode unified diff.')
+        if name == 'publish':
+            cmd.add_argument('--keep-previous', metavar='VERSION', help='Keep this previous file unarchived.')
         if name == 'verify':
             cmd.add_argument('--archive', action='store_true', help='Also verify the ZIP against Nexus by MD5.')
     snapshot = cmds.add_parser('snapshot', help='Save current public raw BBCode.')
@@ -320,7 +337,7 @@ def run():
     description = cmds.add_parser('description', help='Apply an approved description patch on its own.')
     description.add_argument('--description-patch', required=True, type=Path)
     docs = cmds.add_parser('documentation', help='Merge the release chapter with an online Markdown source export.')
-    docs.add_argument('source', type=Path, help='Current Documentation editor text, exported as UTF-8 Markdown.')
+    docs.add_argument('source', type=Path, help='Current Documentation editor text, exported as UTF-8.')
     docs.add_argument('output', type=Path, help='A separate candidate file for the author editor.')
     args = parser.parse_args()
     if args.command == 'auth':
@@ -350,7 +367,7 @@ def run():
         return
     if args.command == 'publish':
         with publisher_lock():
-            publish(release, args.description_patch, authenticated_key(WindowsVault()))
+            publish(release, args.description_patch, authenticated_key(WindowsVault()), args.keep_previous)
         print('Documentation chapter to reconcile:\n' + release.chapter)
         return
     mod = remote_mod()

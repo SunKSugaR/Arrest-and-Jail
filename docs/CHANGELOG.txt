@@ -1,0 +1,138 @@
+Arrest and Jail Changelog
+
+Version 1.0.0 — Arrest and jail without CET
+
+• The complete arrest and sentence loop runs in redscript. Surrender, knockdown arrests, fines, sleep, escape, recapture and property return work with the required frameworks and default settings.
+• When the optional CET overlay is unavailable, open Pause → Arrest and Jail for facility visits, restraint controls and recovery. Install CET or Mod Settings for full gameplay configuration. With neither installed, surrender defaults to Numpad * and the pause menu lets you rebind the three actions for the current save.
+• Existing sentences retain their saved location, rules and property ledger. For an upgrade from 0.10.2 without CET, use the included importer to carry forward settings.json, prison.json and locations.json. It preserves the originals and fills missing AAJ values in Mod Settings.
+• Booking checks floor support and the locked door before charging. Custody protects braindance access items and outfit previews. Combat restrictions restore on load and checkout resumes the return of the original equipment.
+• Use Recovery to export fine, sentence, key binding and police knockdown diagnostics. RedFileSystem adds a native text export. CET provides extended JSON reports when installed.
+• The accepted gameplay build was tested on Cyberpunk 2077 2.50, including an upgrade without CET and switching between Simplified Chinese and English. Compatibility with 2.51 is unverified.
+
+Version 1.0.0-preview.4 — Settings menu for CET-free upgrades
+
+• Core gameplay now runs in redscript. Arrest, jail, escape, recapture and release work without CET. Install CET or Mod Settings to customize the full set of gameplay options. CET adds its overlay, personal JSON reader and extended diagnostics.
+• The personal JSON importer fills missing AAJ menu settings and preserves existing menu values, bindings and other mods’ settings. Players who already converted their JSON can rerun the importer after installing Mod Settings.
+• The player completed the major gameplay checks on the CET-free upgrade from 0.10.2 with Mod Settings installed and confirmed Simplified Chinese and English switching.
+
+Version 1.0.0-preview.3 — Native settings and controls
+
+• Refresh imported gameplay settings when a save attaches. This fixes fallback fines and sentence lengths after early keyboard input.
+• Without CET and Mod Settings, surrender defaults to Numpad *. View or change the three bindings and toggle police warning and melee control from the pause menu. Save to keep changes for that character.
+• Native diagnostics now include the imported and effective fine, key bindings, police melee hits, knockdown requests and the observed player state.
+
+Version 1.0.0-preview.2 — Personal configuration without CET
+
+• Import the three personal JSON files from 0.10.2 for use with the native pause menu. Existing sentences continue using their saved location and admission rules.
+• Facility selection and the visit return point survive save and reload without the overlay.
+• Export native sentence, facility and custody diagnostics from Recovery. RedFileSystem adds a text file. CET remains available for its overlay and detailed JSON diagnostics.
+
+Version 1.0.0-preview.1 — Redscript migration preview
+
+This preview starts the 1.0.0 migration from CET Lua to redscript. It includes interface changes, safer prison transfers, and fixes for property custody, blindfolds, and handcuff animations.
+
+Player interface and controls
+• Redesigned the CET window as a compact, resizable panel with Overview, Facilities, Restraints, Settings, and Recovery tabs. The panel shows the selected cell, its readiness, and your outstanding debt. Full-width buttons and wrapping keep long English and Chinese action labels readable in a narrow window.
+• Added Pause → Arrest and Jail as a fallback when the CET panel is unavailable. Use the game's keyboard, controller, or mouse navigation to reach surrender, debt payment, restraints, facility visits, free admission, and recovery. The fallback shows floor and wall collision status for both cells and works without Mod Settings.
+• Key bindings and both menus now share the redscript command dispatcher. A deliberate pause-menu action gets one attempt after you resume. Save switches or reopening the pause menu cancel a pending selection. Hotkeys pressed while browsing menus are discarded.
+• Moved restraint commands and the first step of aborting an AAJ sleep scene into redscript. The CET panel and startup log now display the same version number.
+
+Fines, saves, and prison entry
+• Moved manual debt payments to redscript. You can pay up to your available balance, and a rejected payment leaves your debt intact. The pause menu shows your outstanding balance before you select the payment action.
+• Moved booking fine settlement and sentence snapshot persistence to redscript. Booking charges the fine after the transfer and door-lock checks, records the amount paid, and adds any unpaid balance to the current save's debt. Free admission skips both the fine and debt.
+• The snapshot uses the existing 0.10.2 save fields for pending arrests, serving sentences, and interrupted checkouts, including saved facility positions and rules.
+• Strengthened entry checks at the fixed annex, including free admission from the other side of the city. AAJ waits for floor support before teleporting into the cell and checks that V has landed before committing the sentence. If V falls through the exterior or cell, the transfer rolls back to the starting position without charging a fine.
+
+Custody and restrictions
+• Kept access chips and recordings from Lizzie's Braindances in V's inventory during booking. Moving the last access item into custody could open the Extended Reality interface during admission.
+• Excluded temporary outfit preview items from new property ledgers. Older ledgers still return the items they recorded. At checkout, preview-only stat differences stay in the detailed audit, while attachment mismatches and stat differences on real items still surface as warnings.
+• Fixed combat restrictions for ordinary sentences after loading a serving save. They now apply when enabled even during a sentence without handcuffs.
+• Fixed cases where an AAJ blindfold remained visible after unequipping or loading an older save. Cleanup covers the player model and detached EquipmentEx outfit appearances. Remove blindfold in the restraints panel can also recover affected saves.
+• Moved records for cuffs, keys, blindfolds, vendor stock, and prison restriction effects to TweakXL and redscript. EquipmentEx remains optional. AAJ's own equipment paths are available without it.
+
+Handcuff animation and visuals
+• AAJ now adds the cuff pose to the player animation graph already loaded by the game. In-game testing confirmed that the reported phone and smoking animations work normally when V is uncuffed.
+• Refined wrist ring placement and the rigid hinge for both player bodies, with pose adjustments for female V's shoulder width. The updated assets also cover inventory and wardrobe previews.
+• Third-party actions can still start while V is cuffed. Actions that need free hands, such as lighting a cigarette, may conflict with the cuff pose.
+
+Preview requirements
+
+Cyber Engine Tweaks, RED4ext, redscript, Codeware, TweakXL, and ArchiveXL are required. CET Lua still drives arrests, transfers, sentence progression, sleep settlement, escapes, checkout, and property-return retries.
+
+Version 0.10.2 — Jailbreaks, recapture and blindfolds
+
+Changes since 0.9.17, including the 0.10.0 previews and both patch releases.
+
+• Escape from an ordinary cell. Enable confinement and complete one normal confinement sentence on the same save to unlock the cell door quickhack. Hack the door with a cyberdeck and cross the outer corridor to start a three-star pursuit. The escape case survives losing your wanted level and reloading a save.
+• Face confinement on recapture. If police catch V after an ordinary jailbreak, V returns to custody wearing a blindfold and can sleep through the sentence. If V enters confinement directly at three or four stars, the door can be hacked for 6 RAM. Escaping that cell starts a five-star pursuit.
+• Wear and test the blindfold. Nearby beds and doors have dim outlines within four metres. Opening the scanner blacks out the view and blocks scans, tags, pulses, target switching and quickhacks for as long as it stays open. In free play, use CET → Custody restraints to try the blindfold on, preview it in the inventory or wardrobe, and restore the previous face gear when done.
+• Recover belongings at checkout. Recapture adds newly confiscated items to the original property ledger. Release returns stored belongings even while the jail collects issued restraints, and loading an interrupted checkout resumes the return. Loose handcuffs can now be bought and dropped.
+
+Version 0.9.17 — Localization lookup fix
+
+• Fixed named UI resources using unrelated numeric primary keys. UI rows now use primaryKey=0 so ArchiveXL creates the FNV32 and CName/FNV64 aliases; numeric item text IDs remain compatible.
+• Removed invalid manually enumerated language codes. English is the ArchiveXL fallback, with explicit Chinese mappings.
+• Added Chinese/English Lua fallback based on the game text language while native resources initialize, and a startup log of native localization availability.
+• Preserved original letter case for AAJ-owned notifications. Vanilla and other mods' warning styles remain unchanged.
+• Replaced direct dictionary test shims with hashed name resolution, including a reproduction of the broken 0.9.16 resource contract and Chinese-before-English fallback merging.
+
+Version 0.9.16 — Bilingual release interface
+
+• Added shared English/Chinese native localization, following the game text language, with English fallback for other languages and unavailable Lua localization.
+• Localized CET controls, gameplay notices, Mod Settings, Native Settings UI, bed and inventory interactions, item descriptions, wardrobe messages, and ripperdoc dialogs.
+• Simplified the CET menu to player actions, facility controls, settings, and recovery/support. Removed raw slot/inventory fields, internal status dumps, resource/vendor counts, and diagnostic panels. Support exports retain troubleshooting detail.
+• Checked the optional EquipmentEx integration with both absent-module compilation and the installed-mod compilation; added a regression for registration without its wrist slot.
+• Updated release copy with AI-development and custom-prison disclosures, optional dependency behaviour, and the developer's gameplay test report.
+• Known annex issues remain: NPC wall clipping and mixed-asset visual inconsistencies. The vanilla prison building/interior is unchanged; deeper integration is planned.
+
+Version 0.9.15 — Wardrobe handcuffs, keys, and restrictions
+
+• Made handcuffs clothing items with an EquipmentEx right-wrist entry. Inventory, AAJ controls, and the wardrobe synchronize wear/unlock state without adding a duplicate cuff model.
+• Added a separate preview pose and preloaded animation graph for inventory and wardrobe characters. Cuffed previews hide held weapons. The user confirmed the arms-behind-back pose in both previews.
+• Fixed torso snapshots leaking between saves. Capture waits for EquipmentEx to restore clothing, then locks the actual upper-body layers, including slots supplied by other mods.
+• Made keys droppable. General stores and junk vendors are configured to sell them for €$250 after restocking. Admission confiscates keys outside the return ledger.
+• Added a 50% failed-unlock chance that drops the key nearby for retrieval.
+• Restricted upper-body clothing/outfit changes and active combat cyberware while cuffed, retaining ripperdoc equipment changes.
+• Added €$500 ripperdoc cuff removal, leaving the cuffs in inventory.
+• Replaced cuff/key icons with offline renders of their models.
+• Added deployment into a running game with RedHotTools, archive-swap verification, and fallback after normal game exit.
+
+The developer subsequently reported these implemented paths tested on 2026-12-06, including vendors, dropped-key pickup, clothing/cyberware restrictions, and ripperdoc removal.
+
+Version 0.9.8–0.9.14 — Pose and attachment refinements
+
+Refined wrist attachments, the hinge, elbow direction, standing pose, and running behaviour. Isolated clavicles from running arm swing and limited upper-arm axial twist to reduce shoulder collapse and clothing holes.
+
+For 0.9.14, the user reported a more relaxed pose and much smaller shoulder clipping, with a small acceptable remainder, then reported a complete cuff-flow test without problems.
+
+Version 0.9.3–0.9.7 — Inventory cuffs and key unlocking
+
+Added cuff/key acquisition, manual wear saved with the character, key unlocking, and emergency removal. Added native inventory actions/icons, corrected item-record types and inventory visibility, and fixed custom-slot initialization and asynchronous loading. Unlocking a sentence's cuffs prevents immediate reapplication without ending the sentence.
+
+Version 0.9.0–0.9.2 — Confinement restraints
+
+Introduced automatic cuffs for new confinement sentences, weapon restrictions, sleep-pose suspension, and release cleanup. Early rigid/root-mounted and IK pose attempts failed in game and were replaced by the later equipment/animation approach. These versions are development history, not recommended alternatives to the current build.
+
+Version 0.8.1 — Arrival and initialization
+
+Changed cross-city arrival to approach the prison exterior before testing physical walls and entering the cell. World-anchor availability alone did not prove distant collision readiness. Timeout recovery returns without a fine. Improved fixed-facility initialization while preserving older sentence locations.
+
+Version 0.8.0 — Fixed prison annex
+
+Moved new admissions to two fixed cells beside the vanilla prison in Arroyo, Santo Domingo. Added ArchiveXL streaming nodes, separate character-blocking and shooting/visibility collision, and five-wall checks for both NPCBlocker and PlayerBlocker. Disabled seven nearby vanilla parking-spawn nodes with sector/node guards. Existing sentences continue at their saved locations.
+
+Resource/query readiness is not universal NPC navigation verification. Police clipping reported in 0.7.0 motivated this work and remains part of the behavioural regression checklist; NPC wall clipping is a known current limitation.
+
+Version 0.7.0 — Separate confinement cell
+
+Added optional three-/four-star admission to a smaller cell, mandatory property storage for that profile, and facility snapshots. Five stars remain vanilla. The user reported the general flow usable but observed police clipping through confinement walls.
+
+Version 0.6.0 — Arrest and property baseline
+
+Consolidated surrender and knockdown arrest, configurable fines/sentences, optional warning/melee control, original-item property return, equipment/quick-slot restoration, Mod Settings bindings, combat restrictions, and independent police suppression. Preserved defaults and save/configuration keys.
+
+Preview.11 completed a 64-entry storage/return cycle without warnings and restored four recorded weapon slots. A legacy held-items save also completed return with legacy warnings.
+
+Earlier development
+
+The initial fine/debt and sentence loop was followed by original cell assets, native door/sleep integration, save recovery, and sleep alignment. The custom HUD experiment was withdrawn; current beds and doors use native interactions. Legacy sleep-launcher depot paths and the native_lab archive name remain for saved references.

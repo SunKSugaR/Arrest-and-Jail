@@ -4,12 +4,14 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 MOD = ROOT / 'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail'
-from release import SOURCE_PACKAGE
+from release import IMPORT_TOOL, ITEM_TWEAK, SOURCE_PACKAGE, VERSION
+if (MOD/'modules/version.lua').read_text(encoding='utf-8').strip() != f"return '{VERSION}'":
+    raise SystemExit(f'Update AAJ modules/version.lua to match release version {VERSION}.')
 target = SOURCE_PACKAGE
 target.parent.mkdir(exist_ok=True)
 scripts = sorted((ROOT/'r6/scripts/ArrestAndJail').rglob('*.reds'))
-documents = [ROOT/'README.md', *sorted((ROOT/'docs').glob('*.md')), *sorted((ROOT/'docs').glob('*.txt'))]
-files = list(MOD.rglob('*.lua')) + scripts + documents + [ROOT/'archive/pc/mod/arrest_and_jail_native_lab.archive.xl']
+documents = [ROOT/'LICENSE', ROOT/'README.md', *sorted((ROOT/'docs').glob('*.md')), *sorted((ROOT/'docs').glob('*.txt'))]
+files = list(MOD.rglob('*.lua')) + scripts + documents + [ROOT/IMPORT_TOOL, ROOT/ITEM_TWEAK, ROOT/'archive/pc/mod/arrest_and_jail_native_lab.archive.xl']
 resource = ROOT / 'build/game/packed/archive.archive'
 if not resource.is_file():
     raise SystemExit('Build and validate the game assets first: python tools/build_cell_game.py')

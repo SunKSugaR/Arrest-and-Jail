@@ -108,6 +108,11 @@ public class AAJPrisonRestrictions extends ScriptableService {
   // cuffed. Returns a notice for the player, or an empty string.
   public final func WardrobeSync(player: ref<PlayerPuppet>) -> String {
     if !IsDefined(player) || !player.IsAttached() { return ""; }
+    let q = GameInstance.GetQuestsSystem(player.GetGame());
+    let phase = q.GetFactStr("arrest_jail_v1_phase");
+    if phase == 0 || (phase == 1 && q.GetFactStr("arrest_jail_v1_blindfolded") == 0) {
+      AAJReleaseDetachedOutfitMask(player);
+    }
     this.ListenTorso(player);
     let previews = AAJHandcuffAnimation.Get();
     if IsDefined(previews) { previews.RefreshPreviews(player); }
@@ -292,9 +297,12 @@ public class AAJPrisonRestrictions extends ScriptableService {
       if !IsDefined(TweakDBInterface.GetItemRecord(t"Items.AAJBlindfold")) { return "gear_unavailable"; }
       return gear.FitBlindfold(player) ? "mask_equipped" : "mask_pending";
     }
-    if !ItemID.IsValid(gear.maskItem) && AAJBlindfoldWorn(player) { return "personal_mask"; }
-    if !gear.ReturnBlindfold(player) { return "mask_pending"; }
-    return AAJBlindfoldWorn(player) ? "personal_mask" : "mask_removed";
+    let equipment = EquipmentSystem.GetData(player);
+    if !IsDefined(equipment) { return "gear_unavailable"; }
+    if !ItemID.IsValid(gear.maskItem) && ItemID.GetTDBID(equipment.GetItemInEquipSlot(gamedataEquipmentArea.Face, 0)) == t"Items.AAJBlindfold" { return "personal_mask"; }
+    if !gear.ReturnBlindfold(player, true) { return "mask_pending"; }
+    if ItemID.GetTDBID(equipment.GetItemInEquipSlot(gamedataEquipmentArea.Face, 0)) == t"Items.AAJBlindfold" { return "personal_mask"; }
+    return (AAJBlindfoldWorn(player) || AAJMaskVisibleOnPlayer(player)) ? "mask_pending" : "mask_removed";
   }
 
   public final func BlindfoldRequired() -> Bool {
@@ -321,14 +329,10 @@ public class AAJPrisonRestrictions extends ScriptableService {
   }
 
   private final func PoseSuspended() -> Bool {
-    let quests = GameInstance.GetQuestsSystem(this.player.GetGame());
     let bb = GameInstance.GetBlackboardSystem(this.player.GetGame()).GetLocalInstanced(this.player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
     if !IsDefined(bb) || bb.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) >= 3 { return true; }
     if GameInstance.GetWorkspotSystem(this.player.GetGame()).IsActorInWorkspot(this.player) { return true; }
-    return quests.GetFact(n"aaj_lab_sleep_request") == 1 || quests.GetFact(n"aaj_lab_sleep_busy") == 1
-      || quests.GetFact(n"aaj_lab_sleep_abort") == 1
-      || (quests.GetFact(n"aaj_lab_sleep_done") == 1 && quests.GetFact(n"aaj_lab_sleep_settled") != 1
-        && quests.GetFact(n"aaj_lab_sleep_sentenceTarget") > 0);
+    return AAJOwnedSleep.Active(GameInstance.GetQuestsSystem(this.player.GetGame()));
   }
 
   private final func Schedule() {
@@ -504,7 +508,7 @@ public class AAJPrisonRestrictions extends ScriptableService {
     }
     let cuffStatus = "inactive";
     if IsDefined(this.cuffs) { cuffStatus = this.cuffs.status; }
-    return s"scope=\(this.InScope()) lastScope=\(this.lastScopeReason) combat=\(this.combat) effectsReady=\(this.ready) effectCount=\(count) police=\(this.police) policeLockOwned=\(owned) policeSystemEnabled=\(policeEnabled) chasing=\(chasing) leaseLive=\(this.Now() <= this.pulseUntil) handcuffs=\(this.handcuffs) manualCuffs=\(this.manualCuffs) cuffVisual=\(cuffStatus)";
+    return s"scope=\(this.InScope()) lastScope=\(this.lastScopeReason) combat=\(this.combat) effectsReady=\(this.ready) effectCount=\(count) police=\(this.police) policeLockOwned=\(owned) policeSystemEnabled=\(policeEnabled) chasing=\(chasing) leaseLive=\(this.Now() <= this.pulseUntil) handcuffs=\(this.handcuffs) manualCuffs=\(this.manualCuffs) cuffVisual=\(cuffStatus)" + AAJMaskDiagnostic(player);
   }
 }
 

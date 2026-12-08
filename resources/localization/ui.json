@@ -21,8 +21,8 @@
   },
   {
     "key": "AAJ-UI-004",
-    "en-us": "Gameplay settings",
-    "zh-cn": "玩法配置"
+    "en-us": "Settings",
+    "zh-cn": "设置"
   },
   {
     "key": "AAJ-UI-005",
@@ -456,8 +456,8 @@
   },
   {
     "key": "AAJ-UI-100",
-    "en-us": "Visit the fixed prison from Cell and maintenance. Bind Surrender in Mod Settings > AAJ > Key bindings. Beds and doors use normal game interactions.",
-    "zh-cn": "可从牢房与维护参观固定监狱，在模组设置 → AAJ → 按键绑定设置投降键；床和门使用游戏原版交互。"
+    "en-us": "Visit the annex from Facilities. Assign a surrender key in Mod Settings > AAJ > Key bindings.",
+    "zh-cn": "可从「收押设施」参观牢房。投降键可在模组设置 > AAJ > 按键绑定中设置。"
   },
   {
     "key": "AAJ-UI-101",
@@ -635,19 +635,9 @@
     "zh-cn": "已应急取下手铐，物品保留；没有改变刑期或释放角色。"
   },
   {
-    "key": "AAJ-UI-140",
-    "en-us": "Cannot use handcuffs while loading.",
-    "zh-cn": "载入期间不能操作手铐。"
-  },
-  {
     "key": "AAJ-UI-142",
     "en-us": "Handcuff bridge not loaded. Check redscript.",
     "zh-cn": "手铐桥接未加载，请检查 REDscript。"
-  },
-  {
-    "key": "AAJ-UI-143",
-    "en-us": "Handcuff action result: ",
-    "zh-cn": "手铐操作结果："
   },
   {
     "key": "AAJ-UI-144",
@@ -1007,7 +997,7 @@
   {
     "key": "AAJ-UI-218",
     "en-us": "Bind keys in Mod Settings > Arrest and Jail > Key bindings, then apply. Beds and doors use normal interactions.",
-    "zh-cn": "按键：游戏菜单 → 模组设置 → AAJ 逮捕与服刑 → 按键绑定，修改后应用。初次升级需重新设置；床和门沿用原版交互。"
+    "zh-cn": "按键：游戏菜单 > 模组设置 > AAJ 逮捕与服刑 > 按键绑定，修改后应用。初次升级需重新设置；床和门沿用原版交互。"
   },
   {
     "key": "AAJ-UI-219",
@@ -1017,12 +1007,12 @@
   {
     "key": "AAJ-UI-220",
     "en-us": "Gameplay options: Mod Settings > Arrest and Jail. Apply changes to save.",
-    "zh-cn": "玩法参数：游戏菜单 → 模组设置 → AAJ 逮捕与服刑（修改后应用）。"
+    "zh-cn": "玩法参数：游戏菜单 > 模组设置 > AAJ 逮捕与服刑（修改后应用）。"
   },
   {
     "key": "AAJ-UI-221",
     "en-us": "Gameplay options: Mods > Arrest and Jail (Native Settings UI).",
-    "zh-cn": "玩法参数：游戏菜单 → 模组 → Arrest and Jail（Native Settings）。"
+    "zh-cn": "玩法参数：游戏菜单 > 模组 > Arrest and Jail（Native Settings）。"
   },
   {
     "key": "AAJ-UI-222",
@@ -1356,8 +1346,8 @@
   },
   {
     "key": "AAJ-UI-290",
-    "en-us": "Blindfold equipped. Close CET and hold the scanner control to test it.",
-    "zh-cn": "已戴上眼罩。关闭 CET 面板，长按扫描键即可测试。"
+    "en-us": "Blindfold equipped. Hold the scanner control to test it.",
+    "zh-cn": "已戴上眼罩。长按扫描键即可测试。"
   },
   {
     "key": "AAJ-UI-291",
@@ -1388,5 +1378,105 @@
     "key": "AAJ-UI-296",
     "en-us": "A personal blindfold is equipped. Remove it in your inventory or wardrobe.",
     "zh-cn": "当前佩戴的是个人眼罩，请在物品栏或衣柜中取下。"
+  },
+  {
+    "key": "AAJ-UI-297",
+    "en-us": "This action needs the AAJ sentence controller. Check that the AAJ CET module has loaded.",
+    "zh-cn": "此操作需要服刑控制器，请检查 AAJ 的 CET 模块是否已加载。"
+  },
+  {
+    "key": "AAJ-UI-298",
+    "en-us": "Cell status",
+    "zh-cn": "牢房状态"
+  },
+  {
+    "key": "AAJ-UI-299",
+    "en-us": "Waiting for floor collision",
+    "zh-cn": "等待牢房地板碰撞加载"
+  },
+  {
+    "key": "AAJ-UI-300",
+    "en-us": "Waiting for wall collision",
+    "zh-cn": "等待牢房墙体碰撞加载"
+  },
+  {
+    "key": "AAJ-UI-301",
+    "en-us": "Floor and walls loaded",
+    "zh-cn": "地板与墙体已加载"
+  },
+  {
+    "key": "AAJ-UI-302",
+    "en-us": "The landing did not hold. Admission cancelled.",
+    "zh-cn": "落点失去支撑，已取消收押并返回原位。"
+  },
+  {
+    "key": "AAJ-UI-303",
+    "en-us": "Overview",
+    "zh-cn": "总览"
+  },
+  {
+    "key": "AAJ-UI-304",
+    "en-us": "Restraints",
+    "zh-cn": "约束"
+  },
+  {
+    "key": "AAJ-UI-306",
+    "en-us": "Recovery",
+    "zh-cn": "恢复"
+  },
+  {
+    "key": "AAJ-UI-307",
+    "en-us": "Using restraints",
+    "zh-cn": "约束用具说明"
+  },
+  {
+    "key": "AAJ-UI-308",
+    "en-us": "Diagnostics sent to the ArrestAndJail game log channel. Install RedFileSystem for a text export.",
+    "zh-cn": "诊断信息已发送至 ArrestAndJail 游戏日志频道。安装 RedFileSystem 后可导出文本。"
+  },
+  {
+    "key": "AAJ-UI-309",
+    "en-us": "Diagnostics saved to r6/storages/ArrestAndJail/diagnostics.txt.",
+    "zh-cn": "诊断信息已保存至 r6/storages/ArrestAndJail/diagnostics.txt。"
+  },
+  {
+    "key": "AAJ-UI-310",
+    "en-us": "Could not write the AAJ diagnostic file. Check the RedFileSystem storage directory.",
+    "zh-cn": "无法写入 AAJ 诊断文件。请检查 RedFileSystem 存储目录。"
+  },
+  {
+    "key": "AAJ-UI-311",
+    "en-us": "Press the new key. Escape cancels. Backspace clears this binding.",
+    "zh-cn": "请按新键。Esc 取消，退格键清除绑定。"
+  },
+  {
+    "key": "AAJ-UI-312",
+    "en-us": "Unbound",
+    "zh-cn": "未绑定"
+  },
+  {
+    "key": "AAJ-UI-313",
+    "en-us": "Numpad *",
+    "zh-cn": "小键盘 *"
+  },
+  {
+    "key": "AAJ-UI-314",
+    "en-us": "Key binding updated for this save.",
+    "zh-cn": "已更新当前存档的按键绑定。"
+  },
+  {
+    "key": "AAJ-UI-315",
+    "en-us": "Another AAJ action already uses this key. Choose a different key.",
+    "zh-cn": "另一项 AAJ 操作已使用此键，请选择其他按键。"
+  },
+  {
+    "key": "AAJ-UI-316",
+    "en-us": "On",
+    "zh-cn": "开启"
+  },
+  {
+    "key": "AAJ-UI-317",
+    "en-us": "Off",
+    "zh-cn": "关闭"
   }
 ]

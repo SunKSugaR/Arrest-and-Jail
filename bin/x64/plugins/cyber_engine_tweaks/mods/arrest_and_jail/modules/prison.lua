@@ -5,10 +5,6 @@ local WorldLayout = require('modules/world_layout')
 local Profiles = require('modules/profiles')
 local Prison = {}
 Prison.__index = Prison
-local STATIC_TAG, DOOR_TAG = 'arrest_jail_cell_static_v3', 'aaj_prison_native_door_v1'
-local BED_TAG = 'aaj_lab_bed_anchor_v1'
-local SEVERE_TAG = 'aaj_prison_severe_static_v1'
-
 function Prison.new(api)
     local self = setmetatable({api=api, layout={}, timer=0, ready=false, failed=false, world=WorldLayout}, Prison)
     local file = io.open('prison.json','r')
@@ -29,12 +25,12 @@ function Prison:reset()
     self.navigation, self.navigationReady, self.navigationCount = nil, false, 0
     self.timer, self.ready, self.failed, self.requested, self.doorOpen = 0,false,false,false,nil
     self.origin, self.staticID, self.doorID, self.bedID, self.bridge = nil,nil,nil,nil,nil
-    self.lockRequested, self.lockTimer, self.hackOffered = nil, 0, nil
+    self.deviceOwner=nil
     self.reason='reset'
     self.parts=nil
     self.facilityId=nil
     self.fixedWorld,self.wallCheckTimer,self.wallNPC,self.wallPlayer=nil,0,nil,nil
-    self.worldBridge=nil
+    self.worldBridge,self.floorReady=nil,nil
     self.devicesReady,self.visitPending=false,nil
     self.unreadyFor,self.retryWait,self.rebuilds=0,0,0
 end
@@ -49,7 +45,7 @@ function Prison:diagnostic()
         timer=self.timer,reason=self.reason,parts=self.parts,origin=self.origin,facilityId=self.facilityId,
         unreadyFor=self.unreadyFor,rebuilds=self.rebuilds,
         navigationReady=self.navigationReady,navigationObstacles=self.navigationCount,
-        fixedWorld=self.fixedWorld,wallNPC=self.wallNPC,wallPlayer=self.wallPlayer,devicesReady=self.devicesReady,
+        fixedWorld=self.fixedWorld,wallNPC=self.wallNPC,wallPlayer=self.wallPlayer,floorReady=self.floorReady,devicesReady=self.devicesReady,
         visiting=self.visitPending~=nil}
 end
 
@@ -114,27 +110,8 @@ function Prison:system()
     return system
 end
 
-local function entityPosition(entity)
-    local p = entity:GetWorldPosition()
-    return {x=p.x,y=p.y,z=p.z}
-end
-
-function Prison:create(system, tag, path, point)
-    -- Tags, rather than cached IDs, prevent duplicates after Lua/session resets.
-    for _, id in ipairs(system:GetTaggedIDs(CName.new(tag))) do
-        local entity = system:GetEntity(id)
-        if entity and Core.distance(entityPosition(entity),point) < .1
-            and math.abs((entity:GetWorldYaw()-point.yaw+180)%360-180) < .1 then return id end
-        system:DeleteEntity(id)
-    end
-    local spec = NewObject('DynamicEntitySpec')
-    spec.templatePath = ResRef.FromString(path)
-    spec.position = Vector4.new(point.x,point.y,point.z,1)
-    spec.orientation = EulerAngles.ToQuat(EulerAngles.new(0,0,point.yaw))
-    spec.persistState, spec.persistSpawn = false,false
-    spec.alwaysSpawned, spec.spawnInView, spec.active = true,true,true
-    spec.tags = {CName.new(tag)}
-    return system:CreateEntity(spec)
+local function vector(point)
+    return Vector4.new(point.x,point.y,point.z,1)
 end
 
 function Prison:update(dt, state)
@@ -165,67 +142,21 @@ function Prison:update(dt, state)
     end
     local system = self:system()
     if not system:IsReady() or not system:IsRestored() then self.ready=false;self.reason='dynamic_system_not_ready';return false end
-    if self.retiringIDs then
-        for _,id in ipairs(self.retiringIDs) do
-            if system:GetEntity(id) then self.reason='waiting_facility_detach';return false end
-        end
-        self.retiringIDs=nil
-    end
     if not self.requested then
-        -- Retire only AAJ legacy cell entities; the replacement has no baked bed.
-        for _,tag in ipairs({'arrest_jail_cell_static_v2','arrest_jail_cell_door_v2','aaj_native_door_probe_v1'}) do
-            for _,id in ipairs(system:GetTaggedIDs(CName.new(tag))) do system:DeleteEntity(id) end
-        end
-        -- Only one live sleep anchor. Retire the opposite building and its
-        -- devices before creating the selected facility; wait for detach.
-        local opposite=facilityId==2 and STATIC_TAG or SEVERE_TAG
-        local retireTags=fixedWorld and {STATIC_TAG,SEVERE_TAG} or {opposite}
-        for _,tag in ipairs(retireTags) do
-            for _,id in ipairs(system:GetTaggedIDs(CName.new(tag))) do
-                local entity=system:GetEntity(id)
-                if entity and Core.distance(self.api:position(),entityPosition(entity))<8 then
-                    self.reason='leave_current_facility_before_switch';return false
-                end
-            end
-        end
-        local retired=false
-        local retiring={}
-        -- Both world shells stay loaded. Only the active bed/door pair moves;
-        -- wait for old device detach before assigning the unique sleep tag.
-        -- The same wait applies when restoring a pre-migration sentence.
-        if self.world then
-            local target=Layout.world(origin,Layout.forFacility(facilityId).nativeBed)
-            for _,id in ipairs(system:GetTaggedIDs(CName.new(BED_TAG))) do
-                local bed=system:GetEntity(id)
-                if bed and Core.distance(entityPosition(bed),target)>.1 then
-                    if Core.distance(self.api:position(),entityPosition(bed))<8 then
-                        self.reason='leave_current_facility_before_switch';return false
-                    end
-                    retired=true
-                end
-            end
-        end
-        for _,tag in ipairs(retireTags) do
-            for _,id in ipairs(system:GetTaggedIDs(CName.new(tag))) do
-                system:DeleteEntity(id);retired=true;retiring[#retiring+1]=id
-            end
-        end
-        if retired then
-            for _,tag in ipairs({DOOR_TAG,BED_TAG}) do
-                for _,id in ipairs(system:GetTaggedIDs(CName.new(tag))) do system:DeleteEntity(id);retiring[#retiring+1]=id end
-            end
-            self.retiringIDs=retiring
-            self.reason='switching_facility';return false
-        end
-        self.facilityId=facilityId
-        self.fixedWorld=fixedWorld
+        local owner=Game.GetScriptableSystemsContainer():Get(CName.new('AAJFacilityDevices'))
+        if not owner then self.ready=false;self.reason='facility_system_unavailable';return false end
         local anchors=Layout.forFacility(facilityId)
-        self.origin = {x=origin.x,y=origin.y,z=origin.z,yaw=origin.yaw}
-        if not fixedWorld then
-            self.staticID = self:create(system,facilityId==2 and SEVERE_TAG or STATIC_TAG,facilityId==2 and 'arrest_jail\\cell\\severe_static.ent' or 'arrest_jail\\cell\\cell_static.ent',origin)
-        end
-        self.doorID = self:create(system,DOOR_TAG,'base\\gameplay\\devices\\doors\\single_door\\single_door_1.ent',Layout.world(origin,anchors.nativeDoor))
-        self.bedID = self:create(system,BED_TAG,'arrest_jail\\native_lab\\bed.ent',Layout.world(origin,anchors.nativeBed))
+        local door=Layout.world(origin,anchors.nativeDoor)
+        local bed=Layout.world(origin,anchors.nativeBed)
+        local status=owner:Ensure(vector(self.api:position()),facilityId,fixedWorld,vector(origin),origin.yaw,
+            vector(door),door.yaw,vector(bed),bed.yaw)
+        if status~='requested' then self.ready=false;self.reason=status;return false end
+        self.facilityId,self.fixedWorld=facilityId,fixedWorld
+        self.origin={x=origin.x,y=origin.y,z=origin.z,yaw=origin.yaw}
+        self.staticID=nil
+        if not fixedWorld then self.staticID=owner.bodyID end
+        self.deviceOwner=owner
+        self.doorID,self.bedID=owner.doorID,owner.bedID
         self.requested = true
     end
     if state.prisonMode==1 and state.phase~=0 then
@@ -264,29 +195,23 @@ function Prison:update(dt, state)
     if self.ready then
         self.bridge = self.bridge or Game.GetScriptableServiceContainer():GetService(CName.new('AAJNativeDoorProbe'))
         self.parts.bridge=self.bridge~=nil
-        self.parts.doorLogic=self.bridge and self.bridge:IsReady(self.doorID) or false
-        self.parts.bedInteraction=self.bridge and self.bridge:IsBedReady(self.bedID) or false
-        if self.bridge then
-            -- A saved placement may be outside the camera. Ask the vanilla
-            -- device task to initialize; only later readiness receipts count.
-            if not self.parts.doorLogic then self.bridge:RequestInitialization(self.doorID) end
-            if not self.parts.bedInteraction then self.bridge:RequestInitialization(self.bedID) end
-            if not self.parts.doorLogic or not self.parts.bedInteraction then
-                self.parts.doorDiagnostic=self.bridge:DeviceDiagnostic(self.doorID)
-                self.parts.bedDiagnostic=self.bridge:DeviceDiagnostic(self.bedID)
-            end
-        end
-        self.reason='native_device_not_ready'
-        self.ready=self.parts.doorLogic and self.parts.bedInteraction
-        if self.ready and not self.bridge:IsBedTagResolved(self.bedID) then
-            self.reason='bed_scene_tag_unresolved'
-            self.ready = self.bridge:RepairBedTag(self.bedID)
+        self.reason=self.deviceOwner:CheckDevices(self.bridge)
+        self.parts.doorLogic=self.deviceOwner.doorLogic
+        self.parts.bedInteraction=self.deviceOwner.bedInteraction
+        self.ready=self.reason=='ready'
+        if self.bridge and (not self.parts.doorLogic or not self.parts.bedInteraction) then
+            self.parts.doorDiagnostic=self.bridge:DeviceDiagnostic(self.doorID)
+            self.parts.bedDiagnostic=self.bridge:DeviceDiagnostic(self.bedID)
         end
     end
     -- Devices can initialize remotely; local physics cannot. Keep these receipts
     -- separate so admission can first travel to the safe exterior approach.
     self.devicesReady=self.ready
-    if self.ready and fixedWorld and (self.wallNPC~=5 or self.wallPlayer~=5) then
+    if self.devicesReady and fixedWorld then
+        local jail=state.jail or Layout.world(origin,Layout.forFacility(facilityId).jail)
+        self.floorReady=self:hasFloor(jail)
+    end
+    if self.ready and fixedWorld and (not self.floorReady or self.wallNPC~=5 or self.wallPlayer~=5) then
         self.ready=false;self.reason='world_collision_not_ready'
     end
     if self.navigation then
@@ -314,44 +239,22 @@ function Prison:update(dt, state)
     end
     if self.ready then
         self.reason='ready'
-        self.lockTimer = (self.lockTimer or 0) + dt
-        local serving=state.phase==1 and (state.remaining or 0)>0
-        local eligible=serving and fixedWorld and state.breached~=1 and state.blindfolded~=1
-        local hack=eligible and ((state.profileId==2 and facilityId==2) or (state.profileId==1 and facilityId==1
-            and self.api.config and self.api.config.severeArrestEnabled
-            and self.api:fact('confinementCompleted')==1
-            and Profiles.forPursuit(self.api.config,3,1)
-            and self.worldBridge:Registered(2) and self:configured(2))) or false
-        local locked = serving and state.breached~=1
-            or self.api.booking == true
-        local confirmed = self.bridge:IsLocked(self.doorID) == locked
-            and (not locked or not self.bridge:IsOpen(self.doorID))
-        if self.lockRequested ~= locked or self.hackOffered~=hack or (not confirmed and self.lockTimer >= 1) then
-            if not self:requestLock(locked,hack) then self.ready=false;self.reason='door_request_rejected' end
+        local config=self.api.config
+        local recaptureConfigured=fixedWorld and facilityId==1 and state.phase==1 and config and config.severeArrestEnabled
+            and self:configured(2) and Profiles.forPursuit(config,3,1)~=nil
+        if not self.deviceOwner:UpdateDoor(Game.GetQuestsSystem(),self.bridge,self.worldBridge,recaptureConfigured==true,dt) then
+            self.ready=false;self.reason='door_request_rejected'
         end
     end
     return self.ready
 end
 
-function Prison:requestLock(locked,hack)
-    if not self.ready or not self.bridge then return false end
-    self.api:setFact('escapeHack',hack and 1 or 0)
-    if not self.bridge:SetSentenceLocked(self.doorID,locked) then return false end
-    self.lockRequested=locked; self.lockTimer=0; self.hackOffered=hack
-    return true
-end
-
-function Prison:setDoor(open)
-    -- The native device owns animation and collision. Releasing only unlocks it.
-    return self:requestLock(not open,false)
-end
-
-function Prison:secured()
-    return self.ready and self.bridge:IsLocked(self.doorID) and not self.bridge:IsOpen(self.doorID)
+function Prison:unlockForCheckout()
+    return self.ready and self.deviceOwner:UnlockForCheckout(Game.GetQuestsSystem(),self.bridge)
 end
 
 function Prison:isDoorOpen()
-    return self.ready and self.bridge:IsOpen(self.doorID) and not self.bridge:IsLocked(self.doorID)
+    return self.ready and self.bridge:CanWalkOut(self.doorID)
 end
 
 function Prison:place()
@@ -371,10 +274,31 @@ function Prison:place()
     self.api:notify(L("AAJ-UI-169"))
 end
 
+function Prison:hasFloor(jail)
+    return self.worldBridge and self.worldBridge:SupportsLanding(Vector4.new(jail.x,jail.y,jail.z,1)) or false
+end
+
+function Prison:entryReady(jail)
+    if not self.ready then return false end
+    if not self.fixedWorld then return true end
+    -- Distant positives can outlive the physical streaming region. Stage at
+    -- the exterior first, then sample the actual saved destination on entry.
+    return self.worldBridge and self.worldBridge:CanEnter(self.api:player(), self.facilityId, Vector4.new(jail.x,jail.y,jail.z,1))
+end
+
+-- A teleport may still be pending. Only classify a fall in the destination's
+-- horizontal footprint, never by comparing elevations across districts.
+function Prison.belowLanding(position,target)
+    return AAJArrestTransfer.BelowLanding(position.x-target.x, position.y-target.y, position.z-target.z)
+end
+
 function Prison:statusText()
-    if self.ready then return L("AAJ-UI-170") end
     if self.visitPending then return L("AAJ-UI-171") end
-    if self.devicesReady and self.fixedWorld then return L("AAJ-UI-172") end
+    if self.ready then return L("AAJ-UI-170") end
+    if self.devicesReady and self.fixedWorld then
+        if self.floorReady==false then return L("AAJ-UI-299") end
+        return L("AAJ-UI-172")
+    end
     if self.reason=='world_node_not_registered' then return L("AAJ-UI-173") end
     return L("AAJ-UI-174")
 end
@@ -387,8 +311,9 @@ function Prison:visit()
     if not self.ready and not (self.fixedWorld and self.devicesReady) then return self.api:notify(self:statusText()) end
     self.layout.previewReturn = self.api:position()
     self:save()
-    if self.ready then
-        self.api:teleport(Layout.world(self.origin,Layout.forFacility(self.facilityId).jail))
+    local jail=Layout.world(self.origin,Layout.forFacility(self.facilityId).jail)
+    if self:entryReady(jail) then
+        self.api:teleport(jail)
     else
         self.visitPending={elapsed=0,origin=self.layout.previewReturn}
         self.api:teleport(self.world.approach)
@@ -401,10 +326,10 @@ function Prison:updateVisit(dt)
     if not visit then return end
     if not self.api:canAct() then return end
     visit.elapsed=visit.elapsed+dt
-    if self.api:readState().phase~=0 or self.api.booking then
+    if self.api:readState().phase~=0 or self.api.booking or Prison.belowLanding(self.api:position(),self.world.approach) then
         self.visitPending=nil
         self.api:teleport(visit.origin)
-    elseif self.ready then
+    elseif self.ready and self:entryReady(Layout.world(self.origin,Layout.forFacility(self.facilityId).jail)) then
         self.visitPending=nil
         self.api:teleport(Layout.world(self.origin,Layout.forFacility(self.facilityId).jail))
         self.api:notify(L("AAJ-UI-178"))

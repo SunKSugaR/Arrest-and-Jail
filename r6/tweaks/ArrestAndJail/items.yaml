@@ -1,0 +1,87 @@
+AttachmentSlots.AAJHandcuffs:
+  $type: AttachmentSlot
+  entitySlotName: aaj_handcuffs
+
+UIIcon.AAJHandcuffs:
+  $base: UIIcon.Filter_QuestItems
+  atlasPartName: handcuffs
+  atlasResourcePath: aaj\restraints\inventory_icons.inkatlas
+
+UIIcon.AAJHandcuffKey:
+  $base: UIIcon.Filter_QuestItems
+  atlasPartName: handcuff_key
+  atlasResourcePath: aaj\restraints\inventory_icons.inkatlas
+
+AAJ.HandcuffBuyPrice:
+  $type: ConstantStatModifier
+  statType: BaseStats.Price
+  modifierType: Additive
+  value: 500.0
+
+AAJ.HandcuffSellPrice:
+  $type: ConstantStatModifier
+  statType: BaseStats.Price
+  modifierType: Additive
+  value: 80.0
+
+AAJ.HandcuffKeyBuyPrice:
+  $type: ConstantStatModifier
+  statType: BaseStats.Price
+  modifierType: Additive
+  value: 250.0
+
+AAJ.HandcuffKeySellPrice:
+  $type: ConstantStatModifier
+  statType: BaseStats.Price
+  modifierType: Additive
+  value: 40.0
+
+Items.AAJHandcuffs:
+  $base: Items.Glasses_01_basic_01
+  entityName: aaj_handcuffs
+  appearanceName: default
+  isGarment: false
+  useHeadgearGarmentAggregator: false
+  appearanceSuffixes: []
+  displayName: LocKey#812400900001
+  localizedDescription: LocKey#812400900002
+  iconPath: AAJHandcuffs
+  equipArea: EquipmentArea.Quest
+  itemType: ItemType.Gen_Misc
+  itemCategory: ItemCategory.Clothing
+  placementSlots: [AttachmentSlots.AAJHandcuffs]
+  tags: [AAJHandcuffs]
+  OnEquip: []
+  OnAttach: []
+  OnLooted: []
+  equipPrereqs: []
+  visualTags: []
+  statModifiers: []
+  statModifierGroups: []
+  objectActions: [ItemAction.Drop]
+  buyPrice: [AAJ.HandcuffBuyPrice]
+  sellPrice: [AAJ.HandcuffSellPrice]
+
+Items.AAJHandcuffKey:
+  $base: Items.AAJHandcuffs
+  displayName: LocKey#812400900003
+  localizedDescription: LocKey#812400900004
+  iconPath: AAJHandcuffKey
+  placementSlots: []
+  tags: [AAJHandcuffKey]
+  itemCategory: ItemCategory.General
+  buyPrice: [AAJ.HandcuffKeyBuyPrice]
+  sellPrice: [AAJ.HandcuffKeySellPrice]
+
+Items.AAJBlindfold:
+  $base: Items.Visor_01_basic_01
+  displayName: LocKey#812400900005
+  localizedDescription: LocKey#812400900006
+
+AAJ.HandcuffKeyVendorItem:
+  $type: VendorItem
+  item: Items.AAJHandcuffKey
+
+AAJ.HandcuffVendorItem:
+  $type: VendorItem
+  item: Items.AAJHandcuffs

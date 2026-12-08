@@ -1,4 +1,4 @@
-"""Run actual Lua registration against flat types read from the installed TweakDB.
+"""Check TweakXL item definitions and restriction clone sources in the installed TweakDB.
 
 This checks data contracts, not CET execution, item spawning or localization loading.
 The binary layout follows WolvenKit's TweakDBReader (header / flat type pools).
@@ -6,14 +6,15 @@ The binary layout follows WolvenKit's TweakDBReader (header / flat type pools).
 import argparse
 import hashlib
 import json
+import re
 import struct
 import sys
 import zlib
 from pathlib import Path
-from release import ROOT, DEFAULT_GAME
+from release import ROOT, DEFAULT_GAME, ITEM_TWEAK
 
 sys.path.insert(0, str(ROOT/'.tools'))
-from lupa.luajit21 import LuaRuntime
+import yaml
 
 
 def tdbid(name):
@@ -52,114 +53,121 @@ def schema(data):
     return keys, record_ids
 
 
+def check_flat(value, kind, record_exists):
+    if kind.startswith('array:'):
+        return isinstance(value, list) and all(check_flat(v, kind[6:], record_exists) for v in value)
+    if kind == 'Bool':
+        return type(value) is bool
+    if kind == 'Float':
+        return type(value) in (int, float)
+    if not isinstance(value, str):
+        return False
+    if kind == 'TweakDBID':
+        return record_exists(value)
+    if kind == 'gamedataLocKeyWrapper':
+        return bool(re.fullmatch(r'LocKey#[0-9]+', value))
+    return kind in ('CName', 'String', 'raRef:CResource')
+
+
+def check_item_contract(records):
+    # Keep the shipped IDs and behavior when changing how these records are authored.
+    cuff = records['Items.AAJHandcuffs']
+    assert cuff['$base'] == 'Items.Glasses_01_basic_01'
+    assert cuff['placementSlots'] == ['AttachmentSlots.AAJHandcuffs']
+    assert cuff['equipArea'] == 'EquipmentArea.Quest' and cuff['itemType'] == 'ItemType.Gen_Misc'
+    assert cuff['isGarment'] is False and cuff['useHeadgearGarmentAggregator'] is False
+    for flat in ('OnEquip', 'OnAttach', 'OnLooted', 'equipPrereqs', 'appearanceSuffixes',
+                 'visualTags', 'statModifiers', 'statModifierGroups'):
+        assert cuff[flat] == [], flat
+    key = records['Items.AAJHandcuffKey']
+    assert key['$base'] == 'Items.AAJHandcuffs' and key['placementSlots'] == []
+    assert records['AttachmentSlots.AAJHandcuffs']['entitySlotName'] == cuff['entityName'] == 'aaj_handcuffs'
+    for item, price, category, icon, buy, sell, text_id in (
+            ('AAJHandcuffs', 'Handcuff', 'Clothing', 'handcuffs', 500, 80, 812400900001),
+            ('AAJHandcuffKey', 'HandcuffKey', 'General', 'handcuff_key', 250, 40, 812400900003)):
+        props = cuff | records['Items.'+item]
+        assert props['tags'] == [item] and props['itemCategory'] == 'ItemCategory.'+category
+        assert props['objectActions'] == ['ItemAction.Drop'] and props['iconPath'] == item
+        assert props['displayName'] == f'LocKey#{text_id}' and props['localizedDescription'] == f'LocKey#{text_id+1}'
+        assert records['AAJ.'+price+'VendorItem']['item'] == 'Items.'+item
+        ui = records['UIIcon.'+item]
+        assert ui['atlasPartName'] == icon and ui['atlasResourcePath'] == r'aaj\restraints\inventory_icons.inkatlas'
+        for flat, amount in (('buyPrice', buy), ('sellPrice', sell)):
+            name = 'AAJ.'+price+flat[0].upper()+flat[1:]
+            assert props[flat] == [name]
+            assert records[name] == {'$type':'ConstantStatModifier', 'statType':'BaseStats.Price',
+                                     'modifierType':'Additive', 'value':amount}
+    mask = records['Items.AAJBlindfold']
+    assert mask['$base'] == 'Items.Visor_01_basic_01'
+    assert mask['displayName'] == 'LocKey#812400900005' and mask['localizedDescription'] == 'LocKey#812400900006'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--game', type=Path, default=DEFAULT_GAME)
     args = parser.parse_args()
-    path = args.game/'r6/cache/tweakdb.bin'
-    data = path.read_bytes()
+    data = (args.game/'r6/cache/tweakdb.bin').read_bytes()
     fields, records = schema(data)
     types = {fnv(kind):kind for base in ('Bool', 'String', 'CName', 'TweakDBID', 'Float', 'gamedataLocKeyWrapper', 'raRef:CResource')
              for kind in (base, 'array:'+base)}
+    source = ROOT/ITEM_TWEAK
+    definitions = yaml.safe_load(source.read_text(encoding='utf-8'))
+    check_item_contract(definitions)
+    # Vanilla examples supply the native flat schema for $type declarations.
+    examples = {'ConstantStatModifier': 'Price.BasePrice', 'VendorItem': 'Vendors.Market_inline0',
+                'AttachmentSlot': 'AttachmentSlots.Chest'}
     origins = {}
     checked = {}
 
     def exists(name):
-        return name in origins or tdbid(name) in records
-
-    def clone(target, source):
-        assert exists(source), f'Missing clone source {source}'
-        origins[target] = origins.get(source, source)
-        return True
-
-    # Records created at runtime take their flat schema from a vanilla example.
-    examples = {'gamedataConstantStatModifier_Record': 'Price.BasePrice',
-                'gamedataVendorItem_Record': 'Vendors.Market_inline0'}
-
-    def create(target, kind):
-        assert kind in examples, f'Unexpected created record type {kind}'
-        assert not exists(target), f'{target} already exists'
-        assert exists(examples[kind])
-        origins[target] = examples[kind]
-        return True
+        return name in definitions or tdbid(name) in records
 
     def field_type(name):
         record, field = name.rsplit('.', 1)
-        source = origins.get(record, record)+'.'+field
-        assert tdbid(source) in fields, f'Unknown source flat {source}; field names are case-sensitive'
-        kind = types[fields[tdbid(source)]]
+        source_flat = origins.get(record, record)+'.'+field
+        assert tdbid(source_flat) in fields, f'Unknown source flat {source_flat}; field names are case-sensitive'
+        kind = types[fields[tdbid(source_flat)]]
         checked[name] = kind
         return kind
 
-    lua = LuaRuntime(unpack_returned_tuples=True)
-    mod = ROOT/'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail'
-    lua.globals().AAJ_MOD_PATH = mod.as_posix()
-    lua.execute('package.path = AAJ_MOD_PATH .. "/?.lua;" .. package.path')
-    lua.globals().record_exists = exists
-    lua.globals().clone_record = clone
-    lua.globals().create_record = create
-    lua.globals().field_type = field_type
-    lua.execute('''
-        CName={new=function(value)return {redType='CName',value=value}end}
-        ResRef={FromString=function(value)return {redType='raRef:CResource',value=value}end}
-        TweakDBID={new=function(value,suffix)
-            if suffix then return value..suffix end
-            assert(record_exists(value),'Missing referenced record: '..value)
-            return {redType='TweakDBID',value=value}
-        end}
-        LocKey=function(value)
-            assert(type(value)=='number' and value>0 and value<2^53 and value==math.floor(value))
-            return {redType='gamedataLocKeyWrapper',value=value}
-        end
-        local function matches(value,kind)
-            if kind:sub(1,6)=='array:' then
-                if type(value)~='table' or value.redType then return false end
-                for _,entry in ipairs(value) do if not matches(entry,kind:sub(7)) then return false end end
-                return true
-            end
-            if kind=='String' then return type(value)=='string' end
-            if kind=='Bool' then return type(value)=='boolean' end
-            if kind=='Float' then return type(value)=='number' end
-            return type(value)=='table' and value.redType==kind
-        end
-        TweakDB={GetRecord=function(_,name)return record_exists(name)end,
-            CloneRecord=function(_,target,source)return clone_record(target,source)end,
-            CreateRecord=function(_,target,kind)return create_record(target,kind)end,
-            -- Vendor iteration is runtime data; the flat types are asserted below.
-            GetRecords=function()return {}end,GetFlat=function()return nil end,
-            SetFlat=function(_,name,value)
-                local kind=field_type(name)
-                assert(matches(value,kind),'Wrong value type for '..name..'; expected '..kind)
-                return true
-            end}
-    ''')
-    source = ROOT/'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail/modules/handcuff_item.lua'
-    source_text = source.read_text(encoding='utf-8')
-    # Negative controls reproduce both real defects against the same native
-    # schema, so this validator cannot silently accept another permissive mock.
-    for bad_text, expected in (
-        (source_text.replace('displayName=LocKey(812400900001)', "displayName='AAJ Handcuffs'"), 'displayName'),
-        (source_text.replace('OnEquip={}', 'onEquip={}'), 'onEquip'),
-        (source_text.replace('OnAttach={}', 'onAttach={}'), 'onAttach'),
-    ):
-        assert bad_text != source_text
-        ok, error = lua.execute(bad_text).registerRecords()
-        assert not ok and expected in str(error), (expected, error)
-    # Keys stock vendors by these flats; their types must match the Lua values.
+    for name, props in definitions.items():
+        base = props['$base'] if '$base' in props else examples[props['$type']]
+        # A custom base must already have been defined before the clone.
+        origins[name] = origins.get(base, base)
+        assert tdbid(origins[name]) in records, f'Missing clone or schema source {base}'
+        for field, value in props.items():
+            if field in ('$type', '$base'):
+                continue
+            kind = field_type(name+'.'+field)
+            assert check_flat(value, kind, exists), f'{name}.{field} expects {kind}, got {value!r}'
+
+    restriction_source = ROOT/'r6/scripts/ArrestAndJail/RestrictionRecords.reds'
+    clone_pairs = re.findall(r'this\.Configure\(t"([^"]+)",\s*t"([^"]+)"\)',
+                             restriction_source.read_text(encoding='utf-8'))
+    names = ('NoCombat', 'NoWeapons', 'NoCyberware', 'NoGrenadeOrGadget', 'NoScanning')
+    assert sorted(clone_pairs) == sorted(('AAJ.Prison'+n, 'GameplayRestriction.'+n) for n in names)
+    for _, base in clone_pairs:
+        assert exists(base), f'Missing vanilla restriction {base}'
+        assert field_type(base+'.savable') == 'Bool'
+        assert field_type(base+'.gameplayTags') == 'array:CName'
+
     assert field_type('Vendors.Market.vendorType') == 'TweakDBID'
     assert field_type('Vendors.Market.itemStock') == 'array:TweakDBID'
-    item = lua.execute(source_text)
-    for _ in range(2):
-        ok, error = item.registerRecords()
-        assert ok, error
-    report = {'status':'passed', 'runtime_verified':False, 'negative_controls':['plain text', 'onEquip', 'onAttach'],
-              'database_sha256':hashlib.sha256(data).hexdigest(),
+    assert field_type('Items.AAJBlindfold.placementSlots') == 'array:TweakDBID'
+    assert all(exists(name) for name in ('VendorType.Market', 'VendorType.Junk', 'AttachmentSlots.Eyes'))
+    assert not check_flat('AAJ Handcuffs', field_type('Items.AAJHandcuffs.displayName'), exists)
+    for field in ('onEquip', 'onAttach'):
+        assert tdbid(origins['Items.AAJHandcuffs']+'.'+field) not in fields
+    sources = (source, restriction_source, ROOT/'r6/scripts/ArrestAndJail/ItemRecords.reds',
+               ROOT/'r6/scripts/ArrestAndJail/HandcuffSlots.reds', Path(__file__))
+    report = {'status':'passed', 'runtime_verified':False, 'database_sha256':hashlib.sha256(data).hexdigest(),
               'flat_types':checked, 'sources':{p.relative_to(ROOT).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
-                                             for p in (source, mod/'modules/localization.lua', Path(__file__))}}
+                                              for p in sources}}
     output = ROOT/'build/handcuffs/record-validation.json'
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2), encoding='utf-8')
-    print(f'Handcuff registration: {len(checked)} flat names/types verified against installed TweakDB; initial registration and retry passed.')
+    print(f'TweakXL records: {len(definitions)} item/slot/icon/price/stock definitions, '
+          f'{len(clone_pairs)} restriction sources and {len(checked)} flat names/types checked.')
 
 
 if __name__ == '__main__':

@@ -19,7 +19,7 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     files = {f'Arrest-and-Jail-{VERSION}.zip': RUNTIME_PACKAGE,
              'INSTALL.md': ROOT/'docs/INSTALL.md',
-             'CHANGELOG.md': ROOT/'docs/CHANGELOG.md',
+             'CHANGELOG.txt': ROOT/'docs/CHANGELOG.txt',
              'NEXUS-SUMMARY.txt': ROOT/'docs/NEXUS-SUMMARY.txt',
              'NEXUS-FILE-DESCRIPTION.txt': ROOT/'docs/NEXUS-FILE-DESCRIPTION.txt',
              'HEADER.png': ROOT/'assets/marketing/arrest-and-jail-header-1600x800.png'}

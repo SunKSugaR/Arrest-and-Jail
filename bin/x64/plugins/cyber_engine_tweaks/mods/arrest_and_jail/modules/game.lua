@@ -4,7 +4,7 @@ local Adapter = {}
 Adapter.__index = Adapter
 local PREFIX = 'arrest_jail_v1_'
 local fields = {'remaining', 'releaseTime', 'stars', 'fine', 'paid', 'emergency', 'prisonMode',
-    'schema','profileId','facilityId','custodyPolicy','restraintPolicy','sentenceSeconds','sentenceHours','automatic','testFree','releaseArrived','transferStaged','breached','blindfolded','gearCollected'}
+    'schema','profileId','facilityId','custodyPolicy','restraintPolicy','sentenceSeconds','sentenceHours','automatic','testFree','releaseArrived','transferStaged','transferEntered','breached','blindfolded','gearCollected'}
 local Layout = require('modules/layout')
 
 local function round(n)
@@ -39,51 +39,49 @@ end
 function Adapter:fact(name) return Game.GetQuestsSystem():GetFactStr(PREFIX .. name) end
 function Adapter:setFact(name, value) Game.GetQuestsSystem():SetFactStr(PREFIX .. name, round(value)) end
 
-function Adapter:readPositionFact(name)
-    if self:fact(name .. '_valid') ~= 1 then return nil end
-    local p = {}
-    for _, key in ipairs({'x', 'y', 'z', 'yaw'}) do p[key] = self:fact(name .. '_' .. key) / 1000 end
-    return p
-end
+-- Keep signed thousandths as integers across CET's RTTI boundary. Passing a
+-- world position through a Float here can change an existing save on checkout.
+local positions = {'jail','release','origin','roomOrigin','bed','gate','returnPoint'}
 
-function Adapter:writePositionFact(name, p)
-    self:setFact(name .. '_valid', 0)
-    for _, key in ipairs({'x', 'y', 'z', 'yaw'}) do self:setFact(name .. '_' .. key, p[key] * 1000) end
-    self:setFact(name .. '_valid', 1)
+local function toSnapshot(state)
+    local snapshot = NewObject('AAJSentenceSnapshot')
+    snapshot.phase = state.phase
+    snapshot.hasEscapeCase = state.escapeCase ~= nil
+    snapshot.escapeCase = state.escapeCase or 0
+    for _, key in ipairs(fields) do snapshot[key] = round(state[key] or 0) end
+    for _, key in ipairs(positions) do
+        local point = state[key]
+        if point then
+            local saved = NewObject('AAJSavedPosition')
+            for _, axis in ipairs({'x','y','z','yaw'}) do saved[axis] = round(point[axis] * 1000) end
+            snapshot[key] = saved
+        end
+    end
+    return snapshot
 end
 
 function Adapter:readState()
-    local state = {phase = self:fact('phase'), escapeCase = self:fact('escapeCase'), gearRecovery = self:fact('gearRecovery')}
-    if state.phase ~= 0 then
-        for _, key in ipairs(fields) do state[key] = self:fact(key) end
-        state.jail, state.release = self:readPositionFact('cell'), self:readPositionFact('exit')
-        if state.phase==3 then state.origin=self:readPositionFact('arrestOrigin') end
-        if state.prisonMode == 1 then
-            for _, key in ipairs({'roomOrigin','bed','gate','returnPoint'}) do state[key] = self:readPositionFact(key) end
-        end
+    local snapshot = AAJSentenceSnapshot.Read(Game.GetQuestsSystem())
+    local state = {phase=snapshot.phase, escapeCase=snapshot.escapeCase, gearRecovery=snapshot.gearRecovery}
+    if state.phase == 0 then return state end
+    for _, key in ipairs(fields) do state[key] = snapshot[key] end
+    for _, key in ipairs(positions) do
+        local p = snapshot[key]
+        if p then state[key] = {x=p.x/1000, y=p.y/1000, z=p.z/1000, yaw=p.yaw/1000} end
     end
     return state
 end
 
 function Adapter:writeState(state)
-    if state.escapeCase ~= nil then self:setFact('escapeCase',state.escapeCase) end
-    if state.phase==0 or state.phase==3 then
-        Game.GetQuestsSystem():SetFactStr('aaj_cuff_unlocked',0)
-    end
-    for _, key in ipairs(fields) do self:setFact(key, state[key] or 0) end
-    if state.jail then self:writePositionFact('cell', state.jail) end
-    self:writePositionFact('exit', state.release)
-    if state.origin then self:writePositionFact('arrestOrigin',state.origin) end
-    if state.prisonMode == 1 then
-        for _, key in ipairs({'roomOrigin','bed','gate','returnPoint'}) do
-            if state[key] then self:writePositionFact(key,state[key]) end
-        end
-    end
-    self:setFact('phase', state.phase) -- Commit marker written last.
+    assert(toSnapshot(state):Save(Game.GetQuestsSystem()), 'Missing sentence release position')
+end
+
+function Adapter:commitBooking(state, free)
+    return toSnapshot(state):Book(self:player(), free)
 end
 
 function Adapter:saveArrest(p)
-    local s={phase=3,stars=p.stars,jail=p.jail,release=p.release,origin=p.origin,automatic=p.automatic and 1 or 0,testFree=p.testFree and 1 or 0,transferStaged=p.staged and 1 or 0}
+    local s={phase=3,stars=p.stars,jail=p.jail,release=p.release,origin=p.origin,automatic=p.automatic and 1 or 0,testFree=p.testFree and 1 or 0,transferStaged=p.staged and 1 or 0,transferEntered=p.kind=='booking' and 1 or 0}
     for k,v in pairs(p.policy) do s[k]=v end
     if p.prison then
         s.prisonMode=1
@@ -98,7 +96,7 @@ function Adapter:restoreArrest(s)
         or s.stars<1 or s.stars>5 or s.fine<0 or s.sentenceSeconds<=0 or s.sentenceHours<0
         or not Core.validPosition(s.jail) or not Core.validPosition(s.release) or not Core.validPosition(s.origin) then return nil end
     if s.facilityId==2 and s.prisonMode~=1 then return nil end
-    local p={kind='police',elapsed=0,stars=s.stars,jail=s.jail,release=s.release,origin=s.origin,
+    local p={kind=s.transferEntered==1 and 'booking' or 'police',elapsed=0,stars=s.stars,jail=s.jail,release=s.release,origin=s.origin,
         automatic=s.automatic==1,testFree=s.testFree==1,staged=s.transferStaged==1,policy={}}
     for _,k in ipairs({'schema','profileId','facilityId','custodyPolicy','restraintPolicy','fine','sentenceSeconds','sentenceHours'}) do p.policy[k]=s[k] end
     if s.prisonMode==1 then
@@ -113,10 +111,6 @@ function Adapter:arrestBridge()
 end
 
 function Adapter:player() return Game.GetPlayer() end
-function Adapter:collectPrisonGear()
-    local custody=self:custodyBridge()
-    return custody and custody:StartGearReturn(self:player())
-end
 function Adapter:custodyBridge()
     return Game.GetScriptableSystemsContainer():Get(CName.new('AAJCustodySystem'))
 end
@@ -154,10 +148,8 @@ function Adapter:arrestOfficerNearby(radius)
     return bridge and bridge:OfficerNearby(Game.GetPlayer(),radius) or false
 end
 
-function Adapter:writeRemaining(n) self:setFact('remaining', n) end
-function Adapter:clearState() self:setFact('phase', 0) end
+function Adapter:clearState() AAJSentenceSnapshot.Clear(Game.GetQuestsSystem()) end
 function Adapter:debt() return math.max(0, self:fact('debt')) end
-function Adapter:setDebt(n) self:setFact('debt', n) end
 
 function Adapter:canAct(allowNativeSleep)
     if self.loading then return false, L("AAJ-UI-101") end
@@ -217,33 +209,55 @@ end
 function Adapter:canPreparePrison(facilityId,origin)
     return self.prison and not self.prison.visitPending and self.prison:isFixed(origin,facilityId) or false
 end
-function Adapter:preparePrisonTransfer(p)
+function Adapter:canStageTransfer(p)
     if not self:canPreparePrison(p.policy.facilityId,p.prison.roomOrigin) then return false end
-    if p.staged then return true end
     local prison=self.prison
     local switchBlocked=prison.reason=='leave_current_facility_before_switch'
         and p.policy.facilityId==2 and self:fact('escapeCase')>0
-    if not switchBlocked and (not prison.devicesReady or not prison.fixedWorld or prison.facilityId~=p.policy.facilityId) then return false end
-    p.staged=true
-    local ok,err=pcall(function() self:saveArrest(p) end)
-    if not ok then p.staged=nil;error(err) end
-    p.facilityWait=0
-    self:teleport(prison.world.approach)
+    return switchBlocked or (prison.devicesReady and prison.fixedWorld and prison.facilityId==p.policy.facilityId) or false
+end
+
+function Adapter:stageTransfer(p)
+    local point = self.prison.world.approach
+    if not AAJArrestTransfer.Stage(self:player(), Vector4.new(point.x, point.y, point.z, 1), point.yaw) then return false end
+    p.staged = true
     self:notify(L("AAJ-UI-112"))
     return true
 end
 
-function Adapter:prisonReady(facilityId,expectedOrigin)
+function Adapter:enterCell(p)
+    if not AAJArrestTransfer.Enter(self:player()) then return false end
+    p.kind, p.elapsed = 'booking', 0
+    return true
+end
+
+function Adapter:returnArrestOrigin()
+    return AAJArrestTransfer.ReturnToOrigin(self:player())
+end
+
+function Adapter:prisonReady(facilityId,expectedOrigin,jail)
     if not self.prison or not self.prison.ready or (facilityId and self.prison.facilityId~=facilityId) then return false end
     if expectedOrigin then
         local Core=require('modules/core')
         if not Core.validPosition(self.prison.origin) or Core.distance(self.prison.origin,expectedOrigin)>.01
             or math.abs((self.prison.origin.yaw-expectedOrigin.yaw+180)%360-180)>.01 then return false end
     end
-    return true
+    return not jail or self.prison:entryReady(jail)
+end
+
+function Adapter:bookingArrived(p)
+    local target = Vector4.new(p.jail.x, p.jail.y, p.jail.z, 1)
+    if not p.prison then return AAJBookingArrival.AtDestination(self:player(), target) end
+    if not self:prisonReady(p.policy.facilityId, p.prison.roomOrigin) then
+        p.arrival = nil
+        return false
+    end
+    local prison = self.prison
+    p.arrival = p.arrival or NewObject('AAJBookingArrival')
+    return p.arrival:Observe(self:player(), target, prison.bridge, prison.doorID, p.policy.facilityId, prison.fixedWorld == true)
 end
 function Adapter:openPrisonDoor()
-    if not self.prison or not self.prison:setDoor(true) then error('Prison door entity is not ready') end
+    if not self.prison or not self.prison:unlockForCheckout() then error('Prison door entity is not ready') end
 end
 
 function Adapter:markPoint(name)
@@ -262,14 +276,13 @@ end
 
 function Adapter:stars() return tonumber(Game.GetPlayer():GetPreventionSystem():GetHeatStageAsInt()) end
 
-function Adapter:startEscapePursuit(stars)
-    local system = Game.GetPlayer():GetPreventionSystem()
-    if not system:IsSystemEnabled() then return false end
-    local request = NewObject('PreventionConsoleInstructionRequest')
-    request.instruction = EPreventionSystemInstruction.Active
-    request.heatStage = stars==5 and EPreventionHeatStage.Heat_5 or EPreventionHeatStage.Heat_3
-    system:QueueRequest(request)
-    return true
+function Adapter:releaseEscapeCase()
+    return AAJConfinement.EmergencyRelease(self:player(), self:custodyBridge())
+end
+
+function Adapter:observeConfinement(monitor, state, radius)
+    local open = state.breached == 1 and self.prison and self.prison:isDoorOpen()
+    return monitor:Observe(self:player(), radius, open == true, Layout.forFacility(state.facilityId).release.y)
 end
 
 function Adapter:officerNearby(maxDistance)
@@ -282,19 +295,7 @@ function Adapter:officerNearby(maxDistance)
 end
 
 function Adapter:clearWanted()
-    local request = NewObject('PreventionConsoleInstructionRequest')
-    request.instruction = EPreventionSystemInstruction.Safe
-    request.heatStage = EPreventionHeatStage.Heat_0
-    Game.GetPlayer():GetPreventionSystem():QueueRequest(request)
-end
-
-local function moneyID() return ItemID.FromTDBID(TweakDBID.new('Items.money')) end
-function Adapter:money() return Game.GetTransactionSystem():GetItemQuantity(Game.GetPlayer(), moneyID()) end
-function Adapter:takeMoney(amount)
-    return Game.GetTransactionSystem():RemoveItem(Game.GetPlayer(), moneyID(), amount)
-end
-function Adapter:giveMoney(amount)
-    if not Game.GetTransactionSystem():GiveItem(Game.GetPlayer(), moneyID(), amount) then error('Money refund failed') end
+    AAJArrestTransfer.ClearPursuit(self:player())
 end
 
 function Adapter:teleport(p)
@@ -302,8 +303,22 @@ function Adapter:teleport(p)
 end
 
 function Adapter:gameTime() return GameTime.GetSeconds(Game.GetTimeSystem():GetGameTime()) end
-function Adapter:advanceTimeTo(seconds)
-    if seconds > self:gameTime() then Game.GetTimeSystem():SetGameTimeBySeconds(seconds) end
+function Adapter:tickSentence(clock, dt)
+    return clock:Tick(Game.GetQuestsSystem(), Game.GetTimeSystem(), dt)
+end
+function Adapter:serveRest(target)
+    return AAJSentenceClock.ServeRest(Game.GetQuestsSystem(), Game.GetTimeSystem(), target)
+end
+function Adapter:beginCheckout(emergency, ready, gateAccessible)
+    return AAJSentenceCheckout.Begin(Game.GetQuestsSystem(), emergency, ready, gateAccessible)
+end
+
+function Adapter:confirmCheckoutArrival(distance, doorOpen)
+    return AAJSentenceCheckout.ConfirmArrival(Game.GetQuestsSystem(), distance, doorOpen)
+end
+
+function Adapter:settleCheckout()
+    return AAJSentenceCheckout.Settle(Game.GetQuestsSystem(), Game.GetTimeSystem(), self:player(), self:custodyBridge())
 end
 
 return Adapter

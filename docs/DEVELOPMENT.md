@@ -6,8 +6,10 @@
 
 | Path | Purpose |
 |---|---|
-| `bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail/` | CET entry point, Lua gameplay/configuration/diagnostics |
-| `r6/scripts/ArrestAndJail/` | Native interactions, settings, custody, police, navigation, restraints |
+| `bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail/` | Optional CET overlay, personal JSON adapter and extended diagnostics |
+| `r6/scripts/ArrestAndJail/` | Core gameplay, session commands, settings, pause menu and native diagnostics |
+| `tools/ArrestAndJail/import_legacy.py` | One-time import of legacy personal JSON for upgrades without CET |
+| `r6/tweaks/ArrestAndJail/items.yaml` | TweakXL inventory items, private slot, icons, prices and vendor items |
 | `assets/` | Original model sources, exports, textures, manifests, previews |
 | `resources/` | World layout, sleep alignment, compatibility resources |
 | `archive/pc/mod/` | Runtime archive/ArchiveXL paths |
@@ -21,7 +23,7 @@ Relevant stages require Python, `requirements-dev.txt`, Blender, WolvenKit, REDs
 
 ### Admission and save state
 
-The core and adapter separate requests, acknowledgements, arrival, charging, confinement, and release. A teleport request does not prove arrival. Confirm police clearance, physical arrival, and the locked door before charging.
+The redscript session drives admission, sentencing and checkout. Confirm police clearance, physical arrival and the locked door before charging. The CET overlay submits commands to the same session.
 
 Save-local quest facts use `arrest_jail_v1_` for sentence/debt and location snapshots. Custody has a persistent ledger and original item IDs; manual cuff intent uses `aaj_cuff_manual`. Do not replace save-local progress with global JSON or let a different character inherit memory state. Earlier saves must roll back debt, item ownership, and restraints.
 
@@ -82,24 +84,24 @@ python tools/package_vortex.py
 
 Current outputs:
 
-- `dist/Arrest-and-Jail-0.10.2.zip`: runtime files, README, and consolidated documentation; not a full source checkout.
-- `dist/Arrest-and-Jail-0.10.2-Vortex.zip`: runtime files only, for Vortex/manual installation. The deployer excludes documents and personal JSON.
+- `dist/Arrest-and-Jail-1.0.0.zip`: runtime files, README, and consolidated documentation; not a full source checkout.
+- `dist/Arrest-and-Jail-1.0.0-Vortex.zip`: runtime files only, for Vortex/manual installation. The installer includes the code license under `tools/ArrestAndJail/LICENSE`. Personal JSON stays outside the package.
 
 When bumping a version, update `tools/release.py`, runtime version strings, README, changelog, Nexus copy, and relevant diagnostic references together. Documentation cleanup alone needs no gameplay version bump or game installation.
 
 ## Public release uploads and GitHub
 
-Run `python tools/package_release.py` to prepare the public upload directory without installing anything or waiting for the game. It reuses packaging/hash validation and creates `dist/nexus/0.10.2/` with:
+Run `python tools/package_release.py` to prepare the public upload directory without installing anything or waiting for the game. It reuses packaging/hash validation and creates `dist/nexus/1.0.0/` with:
 
-- `Arrest-and-Jail-0.10.2.zip`: runtime-only installer with `bin`, `r6`, and `archive` directly at the ZIP root; compatible with Vortex and manual extraction.
-- `INSTALL.md`, `CHANGELOG.md`, Nexus BBCode/summary, and the header image as separate publication files.
+- `Arrest-and-Jail-1.0.0.zip` contains `bin`, `r6`, `archive` and the one-time JSON importer under `tools/ArrestAndJail` at their game-relative paths. Vortex and manual extraction use the same installer.
+- `INSTALL.md`, `CHANGELOG.txt`, `NEXUS-SUMMARY.txt`, `NEXUS-FILE-DESCRIPTION.txt` and `HEADER.png` accompany the installer. The live Nexus Description is managed separately.
 - `release.json` with the version and source commit, plus `SHA256SUMS.txt` covering the upload files.
 
 The public installer has the same runtime payload as the internal `-Vortex.zip`. Neither bundles frameworks, personal JSON, development tools, backups, or saves. Preserve ZIP entry metadata when packaging so identical validated inputs produce the same installer hash.
 
 Push source to the chosen GitHub repository, then attach the runtime ZIP to a release. GitHub's generated source archives are not installers. The source tree needs local toolchains/game references to build; do not present a clean checkout as a ready-to-install mod or promise a cloud build without those inputs.
 
-`dist`, `build`, `backups`, `.reference`, `.tools`, personal state, and credentials are ignored by Git. Choose the target account/repository and visibility before configuring or pushing a remote. A new remote account does not automatically change existing Git commit authors. The project has no configured remote until one is explicitly selected.
+`dist`, `build`, `backups`, `.reference`, `.tools`, personal state and credentials are ignored by Git. Prepare the public upload from the intended release commit so `release.json` identifies the packaged source.
 
 ## Authorized deployment
 

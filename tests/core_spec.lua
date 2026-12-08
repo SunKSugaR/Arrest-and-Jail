@@ -1,6 +1,25 @@
 local Core = require('modules/core')
 local config = require('config')
 local count = 0
+IsDefined = function(value) return value ~= nil end
+MaxF = math.max
+AbsF, SinF, CosF, Deg2Rad = math.abs, math.sin, math.cos, math.rad
+Vector4 = {new=function(x,y,z,w) return {X=x,Y=y,Z=z,W=w} end,
+    Distance=function(a,b) return math.sqrt((a.X-b.X)^2+(a.Y-b.Y)^2+(a.Z-b.Z)^2) end}
+GameInstance = {GetQuestsSystem=function(game) return game.quests end,
+    GetTeleportationFacility=function(game) return game end}
+EPreventionSystemInstruction={Active=1}
+EPreventionHeatStage={Heat_3=3,Heat_5=5}
+Max, FloorF = math.max, math.floor
+GameTime = {GetSeconds=function(n)return n end}
+NewObject = function(name)
+    if name=='AAJConfinement' then return setmetatable({heatRetry=0},{__index=AAJConfinement}) end
+    if name=='PreventionConsoleInstructionRequest' then return {} end
+    if name=='AAJSavedPosition' then return {} end
+    if name=='AAJSentenceClock' then return setmetatable({fraction=0},{__index=AAJSentenceClock}) end
+    assert(name=='AAJArrestTransfer')
+    return setmetatable({facilityWait=0, arrivalWait=0, entrySeen=false, clearRequests=0, clearRetry=0}, {__index=AAJArrestTransfer})
+end
 local function eq(a, b) assert(a == b, tostring(a) .. ' ~= ' .. tostring(b)) end
 local function pos(x) return {x=x, y=0, z=0, yaw=0} end
 local function copy(t)
@@ -15,7 +34,6 @@ local function fixture(stars, money)
     function a:canAct() return self.active, 'blocked' end
     function a:readState() return copy(self.state) end
     function a:writeState(s) if self.failSave then error('save failed') end; self.state=copy(s) end
-    function a:writeRemaining(n) self.state.remaining=n end
     function a:clearState() self.state={phase=0} end
     function a:stars() return self.wanted end
     function a:locations(id)
@@ -23,6 +41,20 @@ local function fixture(stars, money)
         return copy(self.cell), copy(self.exit), copy(self.prisonMeta)
     end
     function a:prisonReady() return self.prisonLoaded end
+    function a:canStageTransfer() return false end
+    function a:enterCell(p) p.kind,p.elapsed='booking',0;self:teleport(p.jail);return true end
+    function a:returnArrestOrigin(p) self:teleport(p.origin);return true end
+    function a:bookingArrived(p)
+        local near = Core.distance(self:position(), p.jail) <= 2
+        if not p.prison then return near end
+        local ready = near and self:prisonReady(p.policy.facilityId, p.prison.roomOrigin)
+            and (not self.nativePrison or self.prison:secured())
+        if not (self.prison and self.prison.fixedWorld) then return ready end
+        local landed = ready and self.stationary
+        local confirmed = landed and p.landingSeen
+        p.landingSeen = landed
+        return confirmed
+    end
     function a:openPrisonDoor() self.doorRequests=(self.doorRequests or 0)+1 end
     function a:officerNearby() return self.officer end
     function a:position() return copy(self.location) end
@@ -31,19 +63,72 @@ local function fixture(stars, money)
         self.teleports=self.teleports+1
         if not self.blockTeleport then self.location=copy(p) end
     end
-    function a:money() return self.cash end
-    function a:takeMoney(n)
-        if self.failCharge then return false end
-        self.cash=self.cash-n; self.charges=self.charges+1; return true
+    function a:commitBooking(s,free)
+        if self.failSave then error('save failed') end
+        if self.state.phase==1 then return -2 end
+        local paid=0
+        if not free then
+            paid=math.min(s.fine,self.cash)
+            if paid>0 and self.failCharge then return -1 end
+            self.cash=self.cash-paid
+            if paid>0 then self.charges=self.charges+1 end
+            self.owed=self.owed+(s.fine-paid)
+        end
+        local case=self.state.escapeCase or 0
+        s.escapeCase=0
+        s.blindfolded=(case==1 or case==2) and s.facilityId==2 and 1 or 0
+        s.paid=paid;self:writeState(s)
+        return paid
     end
-    function a:giveMoney(n) self.cash=self.cash+n end
-    function a:debt() return self.owed end
-    function a:setDebt(n) self.owed=n end
     function a:gameTime() return self.clock end
-    function a:advanceTimeTo(n)
-        if self.failTime then error('time failed') end
-        if n>self.clock then self.clock=n; self.timeChanges=self.timeChanges+1 end
+    local quests = {}
+    function quests:GetFact(key) return a.state[key:match('^arrest_jail_v1_(.+)')] or 0 end
+    function quests:SetFact(key,n) a.state[assert(key:match('^arrest_jail_v1_(.+)'))]=n end
+    local time = {}
+    function time:GetGameTime() return a.clock end
+    function time:SetGameTimeBySeconds(n)
+        if a.failTime then error('time failed') end
+        a.clock=n; a.timeChanges=a.timeChanges+1
     end
+    function a:tickSentence(clock, dt) return clock:Tick(quests,time,dt) end
+    function a:serveRest(target) return AAJSentenceClock.ServeRest(quests,time,target) end
+    function quests:GetFactStr(key)
+        local name,axis=key:match('^arrest_jail_v1_(%w+)_(%w+)$')
+        local point=a.state[({exit='release',cell='jail'})[name] or name]
+        if axis=='valid' then return point and 1 or 0 end
+        return point[axis]*1000
+    end
+    function quests:SetFactStr(key,value)
+        local axis=assert(key:match('^arrest_jail_v1_exit_(%w+)$'))
+        if axis=='valid' and value==0 then a.state.release={} end
+        if axis~='valid' then a.state.release[axis]=value/1000 end
+    end
+    a.quests=quests
+    function a:player() return self end
+    function a:GetGame() return self end
+    function a:GetWorldPosition() return Vector4.new(self.location.x,self.location.y,self.location.z,1) end
+    function a:Teleport(_,point,rotation) self:teleport({x=point.X,y=point.Y,z=point.Z,yaw=rotation.Yaw}) end
+    function a:GetPreventionSystem() return self end
+    function a:IsSystemEnabled() return not self.disabledPolice end
+    function a:GetHeatStageAsInt() return self.wanted end
+    function a:QueueRequest(request)
+        eq(request.instruction,EPreventionSystemInstruction.Active)
+        self.pursuits=(self.pursuits or 0)+1
+        self.requestedHeat=request.heatStage
+        if not self.delayHeat then self.wanted=request.heatStage end
+    end
+    a.observeConfinement=require('modules/game').observeConfinement
+    local ledger={}
+    function ledger:StartGearReturn() return not a.collectPrisonGear or a:collectPrisonGear() end
+    function ledger:GearPending() return false end
+    function ledger:Pending() return a.custody and a.custody:pending() or false end
+    function ledger:Phase() return self.returnPhase or 2 end
+    function ledger:BeginReturn() self.returnPhase=3 end
+    function ledger:Return() return a.custody:restore() and 1 or 0 end
+    function a:releaseEscapeCase() return AAJConfinement.EmergencyRelease(self,ledger) end
+    function a:beginCheckout(...) return AAJSentenceCheckout.Begin(quests,...) end
+    function a:confirmCheckoutArrival(...) return AAJSentenceCheckout.ConfirmArrival(quests,...) end
+    function a:settleCheckout() return AAJSentenceCheckout.Settle(quests,time,self,ledger) end
     return Core.new(a,config), a
 end
 local function book(c) c:surrender(); c:update(.25); c:update(.25) end
@@ -81,11 +166,9 @@ test('menu and restricted scene gate all progression', function()
     local c,a=fixture(); a.active=false; book(c); eq(a.wanted,1)
     a.active=true; book(c); a.active=false; c:update(500); eq(a.state.remaining,60)
 end)
-test('unpaid portion becomes save-local debt and can be paid later', function()
+test('unpaid portion becomes save-local debt on admission', function()
     local c,a=fixture(2,500); book(c)
     eq(a.cash,0); eq(a.owed,1500); eq(a.state.fine,2000)
-    a.cash=700; c:payDebt(); eq(a.cash,0); eq(a.owed,800)
-    a.cash=1000; c:payDebt(); eq(a.cash,200); eq(a.owed,0)
 end)
 test('zero balance does not call RemoveItem with zero', function()
     local c,a=fixture(1,0); book(c); eq(a.charges,0); eq(a.owed,1000)
@@ -133,7 +216,7 @@ test('failed deduction returns to arrest origin', function()
     local c,a=fixture(); a.failCharge=true; book(c)
     eq(a.location.x,0); eq(a.state.phase,0); eq(a.cash,5000)
 end)
-test('fact write failure refunds and clears incomplete sentence', function()
+test('fact write failure leaves wallet intact and clears incomplete sentence', function()
     local c,a=fixture(); a.failSave=true
     local ok=pcall(function() book(c) end)
     eq(ok,false); eq(a.cash,5000); eq(a.owed,0); eq(a.state.phase,0); eq(a.location.x,0)
@@ -142,6 +225,15 @@ test('load during jail preserves timer and does not deduct again', function()
     local c,a=fixture(); book(c); c:update(20)
     c=Core.new(a,config); c:update(1)
     eq(a.state.remaining,39); eq(a.charges,1)
+end)
+test('fractional serving time pauses in menus and resets on save load',function()
+    local c,a=fixture();book(c)
+    c:update(.75);eq(a.state.remaining,60)
+    a.active=false;c:update(10);a.active=true
+    c:update(.25);eq(a.state.remaining,59)
+    c:update(.75);c:reset()
+    c:update(.25);eq(a.state.remaining,59)
+    c:update(.75);eq(a.state.remaining,58);eq(a.charges,1)
 end)
 test('load during release resumes once without adding time twice', function()
     local c,a=fixture(); book(c); c:startRelease(false)
@@ -242,9 +334,8 @@ test('load during model release reopens door and waits for walk-out', function()
 end)
 test('free direct admission needs no police and never touches money or debt', function()
     local c,a=prisonFixture();a.wanted=0;a.officer=false;a.owed=789
-    function a:money() error('free admission must not read wallet') end
-    function a:takeMoney() error('free admission must not charge') end
-    function a:setDebt() error('free admission must not rewrite debt') end
+    local commit=a.commitBooking
+    function a:commitBooking(state,free) assert(free and state.fine==0);return commit(self,state,free) end
     c:directJail();c:update(.25)
     eq(a.state.phase,1);eq(a.state.remaining,60);eq(a.state.fine,0);eq(a.state.paid,0)
     eq(a.cash,5000);eq(a.owed,789);eq(a.state.returnPoint.x,0)
@@ -293,8 +384,8 @@ end)
 test('native rest requires correct sentence and skips once, then native opening and walk-out',function()
     local c,a=nativeFixture();a.secure=true;book(c)
     a.location=pos(102.5);c:interact();eq(a.state.remaining,60)
-    eq(c:completeNativeRest(a.state.releaseTime+1),false);eq(a.state.remaining,60)
-    eq(c:completeNativeRest(a.state.releaseTime),true);eq(a.state.remaining,0);eq(a.timeChanges,1)
+    eq(a:serveRest(a.state.releaseTime+1),false);eq(a.state.remaining,60)
+    eq(a:serveRest(a.state.releaseTime),true);eq(a.state.remaining,0);eq(a.timeChanges,1)
     c:update(.25);eq(a.state.phase,1)
     a.open=true;c:update(.25);eq(a.state.phase,2)
     a.location=pos(96);a.open=false;c:update(.25);eq(a.state.phase,2)
@@ -410,7 +501,8 @@ local function custodyFixture()
     function v:store()self.stores=self.stores+1;self.held=true;return self.storeResult,'custody pending' end
     function v:abort()self.aborted=self.aborted+1 end
     function v:restore()self.returns=self.returns+1;if self.returnReady then self.held=false end;return self.returnReady,'return pending' end
-    function v:notice(t)self.noticeText=t end
+    function v:checkoutNotice(t)self.noticeText=t end
+    v.notice=v.checkoutNotice
     a.custody=v
     return c,a,v
 end
@@ -488,8 +580,8 @@ test('normal prison arrival is required once, including an open native door',fun
     function v:pending()return false end
     function v:store()return 1 end
     function v:restore()self.returns=self.returns+1;return self.ready end
-    function v:notice()end
-    a.custody=v;book(c);c:completeNativeRest(a.state.releaseTime)
+    function v:checkoutNotice()end
+    a.custody=v;book(c);a:serveRest(a.state.releaseTime)
     a.open=true;c:update(.25);eq(a.state.phase,2)
     c:update(.25);eq(v.returns,0) -- still at bed
     a.location=pos(96);a.open=false;c:update(.25);eq(v.returns,0)
@@ -514,9 +606,9 @@ test('normal release removes combat restrictions before returning and equipping 
     a.restrictions={sync=function(_,state)
         eq(state.releaseArrived,1);eq(a.state.releaseArrived,1);cleaned=true
     end}
-    a.custody={pending=function()return false end,store=function()return 1 end,notice=function()end,
+    a.custody={pending=function()return false end,store=function()return 1 end,checkoutNotice=function()end,
         restore=function()assert(cleaned,'equipment restored while restricted');returns=returns+1;return returns>2 end}
-    book(c);c:completeNativeRest(a.state.releaseTime);a.open=true;c:update(.25)
+    book(c);a:serveRest(a.state.releaseTime);a.open=true;c:update(.25)
     c:update(.25);eq(cleaned,false);eq(returns,0) -- still inside, not yet authorized to restore
     a.location=pos(96);c:update(.25);eq(cleaned,true);eq(returns,1)
     eq(collections,1);c:update(.25);eq(returns,2);eq(a.state.gearCollected,1)
@@ -543,6 +635,7 @@ local function severeFixture(stars)
     function v:store()self.stores=self.stores+1;self.held=true;return 1 end
     function v:restore()self.returns=self.returns+1;self.held=false;return true end
     function v:abort()self.aborted=true end
+    function v:checkoutNotice()end
     a.custody=v
     return c,a,v
 end
@@ -577,7 +670,7 @@ test('severe sentence retains snapshot after config changes and completes native
     local releaseTime=a.state.releaseTime
     c.config.severeArrestEnabled=false;a.severeCell=pos(999);a.severeExit=pos(995)
     c:reset();a.location=pos(700);c:update(.25);eq(a.location.x,500)
-    assert(c:completeNativeRest(releaseTime));a.open=true;c:update(.25)
+    assert(a:serveRest(releaseTime));a.open=true;c:update(.25)
     eq(a.state.phase,2);eq(v.returns,0)
     a.location=pos(496);c:update(.25);eq(a.state.phase,0);eq(v.returns,1);eq(v.held,false)
 end)
@@ -596,10 +689,11 @@ end)
 
 local function stagedFixture()
     local c,a=nativeFixture();a.prisonLoaded=false;a.secure=true
-    function a:saveArrest(p)self.accepted=copy(p);self.state={phase=3}end
+    function a:saveArrest(p)self.accepted=copy(p);self.accepted.transfer=nil;self.state={phase=3}end
     function a:restoreArrest()local p=copy(self.accepted);p.kind='police';p.elapsed=0;return p end
     function a:canPreparePrison()return true end
-    function a:preparePrisonTransfer(p)
+    function a:canStageTransfer() return true end
+    function a:stageTransfer(p)
         if not p.staged then p.staged=true;self:saveArrest(p);self:teleport(pos(90)) end
         return true
     end
@@ -630,6 +724,31 @@ test('free fixed admission can load remotely and still never charge',function()
     eq(a.state.phase,1);eq(a.charges,0);eq(a.state.fine,0)
 end)
 
+test('fixed free admission samples the landing twice and rolls back a fall',function()
+    for _,fallAt in ipairs({'approach','cell','none'}) do
+        local c,a=stagedFixture()
+        a.cash=80000;a.owed=37;a.wanted=0
+        a.prison.fixedWorld=true
+        a.prison.world={approach=pos(90)}
+        a.prison.belowLanding=require('modules/prison').belowLanding
+        c:directJail();c:update(.25);eq(a.location.x,90)
+        if fallAt=='approach' then a.location.z=-3;c:update(.25)
+        else
+            a.prisonLoaded=true;c:update(.25);eq(a.location.x,90)
+            a.prisonLoaded=false;c:update(.25)
+            a.prisonLoaded=true;c:update(.25);eq(a.location.x,90)
+            c:update(.25);eq(a.location.x,100)
+            c:update(.25);eq(a.state.phase,3)
+            a.stationary=true;c:update(.25);eq(a.state.phase,3)
+            if fallAt=='cell' then a.location.z=-3 end
+            c:update(.25)
+        end
+        eq(a.state.phase,fallAt=='none' and 1 or 0)
+        eq(a.location.x,fallAt=='none' and 100 or 0)
+        eq(a.cash,80000);eq(a.owed,37);eq(a.charges,0)
+    end
+end)
+
 test('physics lost after entry cannot commit a sentence',function()
     local c,a=stagedFixture();c:surrender();c:update(.25)
     a.prisonLoaded=true;c:update(.25);eq(a.location.x,100)
@@ -656,6 +775,22 @@ test('emergency cancellation after staged reload returns without charging',funct
     c:update(.25);eq(c.pending,nil)
 end)
 
+test('reload after cell entry observes the existing teleport and settles only on arrival',function()
+    local c,a=stagedFixture()
+    c:surrender();c:update(.25);a.prisonLoaded=true;c:update(.25)
+    eq(c.pending.kind,'booking');eq(a.teleports,2)
+    function a:restoreArrest()
+        local restored=copy(self.accepted);restored.kind='booking';restored.elapsed=0
+        return restored
+    end
+    function a:clearWanted()error('Cell entry already followed police clearance')end
+    a.secure=false
+    for _=1,2 do
+        c:reset();c:update(.25);eq(c.pending.kind,'booking');eq(a.teleports,2);eq(a.charges,0)
+    end
+    a.secure=true;c:update(.25);eq(a.charges,1);eq(a.state.phase,1);eq(a.teleports,2)
+end)
+
 test('ordinary escape requires a live outward crossing; heat loss preserves confinement recapture',function()
     local Layout=require('modules/layout')
     local c,a=fixture()
@@ -667,7 +802,6 @@ test('ordinary escape requires a live outward crossing; heat loss preserves conf
     a.state.phase,a.state.profileId,a.state.remaining=1,1,60
     function a:setFact(k,v)self.state[k]=v end
     function a:clearState()self.state={phase=0,escapeCase=self.state.escapeCase}end
-    function a:startEscapePursuit()self.wanted=3;self.pursuits=(self.pursuits or 0)+1;return true end
     local function walk(y)
         a.location=Layout.world(origin,{x=0,y=y,z=.04});c:update(.25)
     end
@@ -675,7 +809,7 @@ test('ordinary escape requires a live outward crossing; heat loss preserves conf
     a.state.breached=1;walk(-3);walk(-3.4);eq(a.state.phase,1)
     c:reset();walk(-4.1);eq(a.state.phase,1) -- loading outside is not a crossing
     walk(-3.3);walk(-4.1);eq(a.state.phase,0);eq(a.state.escapeCase,2)
-    a.wanted=0;c:update(.25);c:update(.25);eq(a.pursuits,1);eq(a.state.escapeCase,1)
+    a.wanted=0;c:update(.25);c:update(.25);eq(a.pursuits,1);eq(a.requestedHeat,3);eq(a.state.escapeCase,1)
     a.wanted=0;c:reset();c:update(3);eq(a.pursuits,1)
     a.severeMeta=Layout.snapshot(origin,2)
     a.severeCell,a.severeExit=a.severeMeta.jail,a.severeMeta.release
@@ -685,7 +819,7 @@ test('ordinary escape requires a live outward crossing; heat loss preserves conf
     c:update(.25);c:update(.25);eq(a.state.phase,1);eq(a.state.escapeCase,0);eq(a.state.facilityId,2)
     eq(a.state.blindfolded,1)
     c:reset();a.state.breached=1;walk(-3);walk(-3.4);eq(a.state.phase,1)
-    assert(c:completeNativeRest(a.state.releaseTime));eq(a.state.remaining,0)
+    assert(a:serveRest(a.state.releaseTime));eq(a.state.remaining,0)
 end)
 
 test('direct confinement escape promotes to five stars and keeps the case across lost heat',function()
@@ -699,26 +833,37 @@ test('direct confinement escape promotes to five stars and keeps the case across
     a.custody={pending=function()return false end,store=function(_,recapture)assert(not recapture);return 1 end}
     function a:setFact(k,v)self.state[k]=v end
     function a:clearState()self.state={phase=0,escapeCase=self.state.escapeCase}end
-    function a:startEscapePursuit(stars)eq(stars,5);self.wanted=stars;return true end
     c:directJail(4);c:update(.25);c:update(.25)
     eq(a.state.facilityId,2);eq(a.state.blindfolded,0);a.state.breached=1
     a.location=Layout.world(origin,{x=0,y=-2.9,z=.04});c:update(.25)
     a.location=Layout.world(origin,{x=0,y=-3.4,z=.04});c:update(.25)
     eq(a.state.phase,0);eq(a.state.escapeCase,4)
-    c:reset();a.wanted=0;c:update(.25);c:update(.25);eq(a.state.escapeCase,3)
+    c:reset();a.wanted=0;c:update(.25);c:update(.25);eq(a.state.escapeCase,3);eq(a.requestedHeat,5)
     for _,heat in ipairs({5,3,1}) do a.wanted=heat;c:surrender();eq(c.pending,nil) end
     a.custody={pending=function()return true end,retry=function()eq(a.state.escapeCase,0);a.returned=true end}
     function a:collectPrisonGear()return self.canCollect==true end
     c:startRelease(true);eq(a.state.escapeCase,0);eq(a.state.gearRecovery,1);assert(a.returned)
 end)
 
+test('pending escape heat retries at two seconds and stops once observed',function()
+    local c,a=fixture();a.state={phase=0,escapeCase=4}
+    a.disabledPolice=true;c:update(3);eq(a.pursuits,nil)
+    a.disabledPolice=false;a.delayHeat=true;c:update(.25);eq(a.pursuits,1)
+    c:update(1.75);eq(a.pursuits,1);eq(a.state.escapeCase,4)
+    c:update(.25);eq(a.pursuits,2)
+    a.wanted=5;c:update(.25);eq(a.state.escapeCase,3)
+    a.wanted=0;c:reset();c:update(3);eq(a.pursuits,2)
+end)
+
 test('corridor boundary excludes sideways, vertical and teleport travel',function()
-    local layout=require('modules/layout')
-    local function p(x,y,z)return {x=x,y=y,z=z,yaw=0}end
-    local origin=p(0,0,0)
-    assert(layout.crossedExit(origin,p(0,-3,0),p(0,-4,0)))
-    assert(not layout.crossedExit(origin,p(2,-3,0),p(2,-4,0)))
-    assert(not layout.crossedExit(origin,p(0,-3,3),p(0,-4,3)))
-    assert(not layout.crossedExit(origin,p(0,1,0),p(0,-5,0)))
+    local origin={x=0,y=0,z=0,yaw=0}
+    local boundary=require('modules/layout').anchors.release.y
+    local function crossed(x1,y1,z1,x2,y2,z2)
+        return AAJConfinement.CrossedExit(origin,Vector4.new(x1,y1,z1,1),Vector4.new(x2,y2,z2,1),boundary)
+    end
+    assert(crossed(0,-3,0,0,-4,0))
+    assert(not crossed(2,-3,0,2,-4,0))
+    assert(not crossed(0,-3,3,0,-4,3))
+    assert(not crossed(0,1,0,0,-5,0))
 end)
 print(('Core: %d tests passed'):format(count))

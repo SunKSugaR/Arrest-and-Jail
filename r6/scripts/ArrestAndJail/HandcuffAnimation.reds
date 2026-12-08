@@ -1,5 +1,4 @@
-// Use an offline-built graph so the engine initializes native node IDs and links.
-// The original graph remains the base; locomotion, spine and camera stay live.
+// Keep the live player's graph path available to other first-person animation mods.
 public class AAJHandcuffAnimation extends ScriptableService {
   // Read by the entity builder, which may run off the main thread: keep it a
   // plain cached field, refreshed from the main thread on every sync.
@@ -7,6 +6,13 @@ public class AAJHandcuffAnimation extends ScriptableService {
   private let previewIDs: array<EntityID>;
   private let previewTrace: String;
   private let previewGraph: ref<ResourceToken>;
+  private let poseSource: ref<ResourceToken>;
+  private let poseTarget: ref<animAnimGraph>;
+
+  public static func LivePoseSupported() -> Bool {
+    let service = AAJHandcuffAnimation.Get();
+    return IsDefined(service) && IsDefined(service.poseTarget);
+  }
 
   public static func Get() -> ref<AAJHandcuffAnimation> {
     return GameInstance.GetScriptableServiceContainer().GetService(n"AAJHandcuffAnimation") as AAJHandcuffAnimation;
@@ -45,7 +51,6 @@ public class AAJHandcuffAnimation extends ScriptableService {
       if IsDefined(animated) {
         result += " " + NameToString(component.name) + ":graph=" + ToString(ResourceRef.GetHash(animated.graph))
           + ",loaded=" + ToString(ResourceRef.IsLoaded(animated.graph))
-          + ",aaj=" + ToString(ResourceRef.GetPath(animated.graph) == r"aaj\\restraints\\back_cuffs.animgraph")
           + ",sets=" + ToString(ArraySize(animated.animations.gameplay));
       }
       if Equals(component.name, n"aaj_cuff_left") || Equals(component.name, n"aaj_cuff_right") {
@@ -66,6 +71,9 @@ public class AAJHandcuffAnimation extends ScriptableService {
   }
 
   private cb func OnLoad() {
+    this.poseSource = GameInstance.GetResourceDepot().LoadResource(r"aaj\\restraints\\back_cuffs.animgraph");
+    GameInstance.GetCallbackSystem().RegisterCallback(n"Resource/Load", this, n"OnPlayerGraph")
+      .AddTarget(ResourceTarget.Path(r"base\\gameplay\\anim_graphs\\player_base.animgraph"));
     // Kept resident for the menu preview puppets, which spawn at save load.
     this.previewGraph = GameInstance.GetResourceDepot().LoadResource(r"aaj\\restraints\\back_cuffs_paperdoll.animgraph");
     GameInstance.GetCallbackSystem().RegisterCallback(n"Entity/Extract", this, n"OnPlayer")
@@ -75,6 +83,78 @@ public class AAJHandcuffAnimation extends ScriptableService {
       .AddTarget(EntityTarget.Template(r"base\\characters\\entities\\player\\player_ma_tpp.ent"))
       .AddTarget(EntityTarget.Type(n"gamePuppet"))
       .AddTarget(EntityTarget.Type(n"NPCPuppet"));
+  }
+
+  private cb func OnPlayerGraph(event: ref<ResourceEvent>) {
+    if !IsDefined(this.poseSource) || this.poseSource.IsFailed() { return; }
+    if this.poseSource.IsLoaded() {
+      this.AttachPose(event.GetResource());
+      return;
+    }
+    // Complete the dependency in the resource's load group, before graph finalization.
+    let group = event.GetJobGroup();
+    if !JobGroup.IsValid(group) { return; }
+    let job = new AAJAttachPoseJob();
+    job.service = this;
+    job.target = event.GetResource();
+    let queue = JobQueue.Create(group);
+    queue.DispatchWait(this.poseSource.GetJobHandle());
+    if queue.DispatchJob(job) { queue.Finalize(); }
+  }
+
+  private static func Output(graph: ref<animAnimGraph>) -> ref<animAnimNode_Output> {
+    if !IsDefined(graph) || !IsDefined(graph.rootNode) { return null; }
+    let output = graph.rootNode.outputNode.node as animAnimNode_Output;
+    if IsDefined(output) { return output; }
+    for node in graph.rootNode.nodes {
+      let candidate = node as animAnimNode_Output;
+      if IsDefined(candidate) {
+        if IsDefined(output) { return null; }
+        output = candidate;
+      }
+    }
+    return output;
+  }
+
+  public final func AttachPose(resource: ref<CResource>) {
+    if IsDefined(this.poseTarget) || !this.poseSource.IsLoaded() { return; }
+    let target = resource as animAnimGraph;
+    let source = this.poseSource.GetResource() as animAnimGraph;
+    let output = AAJHandcuffAnimation.Output(target);
+    let sourceOutput = AAJHandcuffAnimation.Output(source);
+    if !IsDefined(output) || !IsDefined(sourceOutput) || !IsDefined(output.node.node)
+      || !IsDefined(target.variables) || !IsDefined(source.variables) { return; }
+
+    // All four nodes and the shoulder mask come from the engine-loaded CR2W resource.
+    let blend = sourceOutput.node.node as animAnimNode_BlendOverride;
+    if !IsDefined(blend) || !IsDefined(blend.blendMethod) { return; }
+    let clip = blend.overrideInputNode.node as animAnimNode_SkAnim;
+    let damp = blend.weightNode.node as animAnimNode_DampFloat;
+    if !IsDefined(clip) || NotEquals(clip.animation, n"aaj_stand_cuffed_back") || !IsDefined(damp) { return; }
+    let control = damp.inputNode.node as animAnimNode_FloatVariable;
+    if !IsDefined(control) || NotEquals(control.variableName, n"aaj_back_cuffs") { return; }
+
+    let floats = target.variables.floatVariables;
+    for existing in floats {
+      if Equals(existing.name, control.variableName) { return; }
+    }
+    let weight: ref<animAnimVariableFloat>;
+    for variable in source.variables.floatVariables {
+      if Equals(variable.name, control.variableName) { weight = variable; }
+    }
+    if !IsDefined(weight) { return; }
+
+    let init = target.nodesToInit;
+    ArrayPush(init, clip);
+    ArrayPush(init, control);
+    ArrayPush(init, damp);
+    ArrayPush(init, blend);
+    ArrayPush(floats, weight);
+    blend.inputNode = output.node;
+    target.nodesToInit = init;
+    target.variables.floatVariables = floats;
+    output.node = sourceOutput.node;
+    this.poseTarget = target;
   }
 
   private final func AddEquipmentSlot(slots: ref<SlotComponent>) {
@@ -88,7 +168,7 @@ public class AAJHandcuffAnimation extends ScriptableService {
     ArrayPush(slots.slots, slot);
   }
 
-  private final func Ring(hand: CName, offset: Float, opt slots: CName) -> ref<MeshComponent> {
+  private final func Ring(hand: CName, offset: Float, female: Bool, opt slots: CName) -> ref<MeshComponent> {
     let mesh = new MeshComponent();
     let binding = new entHardTransformBinding();
     binding.bindName = n"ItemAttachmentSlots";
@@ -103,7 +183,7 @@ public class AAJHandcuffAnimation extends ScriptableService {
       mesh.mesh *= r"aaj\\restraints\\cuff_left.mesh";
     }
     mesh.SetLocalPosition(new Vector4(offset, 0.0, 0.0, 1.0));
-    mesh.SetLocalOrientation(new Quaternion(-0.5, 0.5, -0.5, 0.5));
+    mesh.SetLocalOrientation(this.RingMount(hand, female));
     mesh.meshAppearance = n"default";
     mesh.visualScale = new Vector3(1.0, 1.0, 1.0);
     mesh.chunkMask = 18446744073709551615ul;
@@ -113,23 +193,19 @@ public class AAJHandcuffAnimation extends ScriptableService {
     return mesh;
   }
 
-  private final func Hinge() -> ref<entSkinnedMeshComponent> {
-    let mesh = new entSkinnedMeshComponent();
-    let skin = new entSkinningBinding();
-    let parent = new entHardTransformBinding();
-    parent.bindName = n"root";
-    parent.enabled = true;
-    skin.bindName = n"root";
-    skin.enabled = true;
-    mesh.parentTransform = parent;
-    mesh.skinning = skin;
+  private final func RingMount(hand: CName, female: Bool) -> Quaternion {
+    if Equals(hand, n"LeftHand") {
+      if female { return new Quaternion(-0.30629746, 0.63732399, -0.30629746, 0.63732399); }
+      return new Quaternion(-0.43737106, 0.55561367, -0.43737106, 0.55561367);
+    }
+    if female { return new Quaternion(0.66088180, -0.25146620, -0.66088180, 0.25146620); }
+    return new Quaternion(0.57582922, -0.41039092, -0.57582922, 0.41039092);
+  }
+
+  private final func Hinge(female: Bool, opt slots: CName) -> ref<MeshComponent> {
+    let mesh = this.Ring(n"LeftHand", 0.008, female, slots);
     mesh.name = n"aaj_cuff_hinge";
     mesh.mesh *= r"aaj\\restraints\\cuff_hinge.mesh";
-    mesh.meshAppearance = n"default";
-    mesh.chunkMask = 18446744073709551615ul;
-    mesh.LODMode = entMeshComponentLODMode.AlwaysVisible;
-    mesh.boundingBoxLocalBoundsOverride = 2.0;
-    mesh.isEnabled = false;
     return mesh;
   }
 
@@ -158,7 +234,6 @@ public class AAJHandcuffAnimation extends ScriptableService {
       if Equals(component.name, n"aaj_cuff_hinge") { hasHinge = true; }
       animated = component as AnimatedComponent;
       if IsDefined(animated) && ResourceRef.GetPath(animated.graph) == r"base\\gameplay\\anim_graphs\\player_base.animgraph" {
-        animated.graph *= r"aaj\\restraints\\back_cuffs.animgraph";
         female = ResourceRef.GetPath(animated.rig) == r"base\\characters\\entities\\player\\player_woman_skeleton.rig";
         setup = animated.animations;
         hasAnimation = false;
@@ -174,9 +249,9 @@ public class AAJHandcuffAnimation extends ScriptableService {
         }
       }
     }
-    if !hasHinge { template.AddComponent(this.Hinge()); }
-    if !hasLeft { template.AddComponent(this.Ring(n"LeftHand", 0.008)); }
-    if !hasRight { template.AddComponent(this.Ring(n"RightHand", -0.008)); }
+    if !hasHinge { template.AddComponent(this.Hinge(female)); }
+    if !hasLeft { template.AddComponent(this.Ring(n"LeftHand", 0.008, female)); }
+    if !hasRight { template.AddComponent(this.Ring(n"RightHand", -0.008, female)); }
   }
 
   // Inventory and wardrobe preview puppet: the player TPP template running the
@@ -222,9 +297,9 @@ public class AAJHandcuffAnimation extends ScriptableService {
       }
     }
     if !preview { return; }
-    let left = this.Ring(n"LeftHand", 0.008, n"Item_Attachment_Slot");
-    let right = this.Ring(n"RightHand", -0.008, n"Item_Attachment_Slot");
-    let hinge = this.Hinge();
+    let left = this.Ring(n"LeftHand", 0.008, female, n"Item_Attachment_Slot");
+    let right = this.Ring(n"RightHand", -0.008, female, n"Item_Attachment_Slot");
+    let hinge = this.Hinge(female, n"Item_Attachment_Slot");
     left.isEnabled = this.previewCuffed;
     right.isEnabled = this.previewCuffed;
     hinge.isEnabled = this.previewCuffed;
@@ -237,13 +312,22 @@ public class AAJHandcuffAnimation extends ScriptableService {
   }
 }
 
+public class AAJAttachPoseJob {
+  public let service: wref<AAJHandcuffAnimation>;
+  public let target: ref<CResource>;
+
+  public func Handle() {
+    if IsDefined(this.service) { this.service.AttachPose(this.target); }
+  }
+}
+
 // Mirrors the player's cuffs on menu preview puppets (inventory, wardrobe).
 public abstract class AAJPreviewCuffs {
   public static func Show(puppet: ref<Entity>, cuffed: Bool) -> Bool {
     if !IsDefined(puppet) { return false; }
     let left = puppet.FindComponentByName(n"aaj_cuff_left") as MeshComponent;
     let right = puppet.FindComponentByName(n"aaj_cuff_right") as MeshComponent;
-    let hinge = puppet.FindComponentByName(n"aaj_cuff_hinge") as entSkinnedMeshComponent;
+    let hinge = puppet.FindComponentByName(n"aaj_cuff_hinge") as MeshComponent;
     if !IsDefined(left) || !IsDefined(right) { return false; }
     if NotEquals(left.isEnabled, cuffed) { left.Toggle(cuffed); }
     if NotEquals(right.isEnabled, cuffed) { right.Toggle(cuffed); }

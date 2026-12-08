@@ -1,6 +1,6 @@
 # Roadmap
 
-This roadmap tracks the next steps after 0.10.2. Current gameplay is in the [README](../README.md). Enable new workflows only after their facilities, recovery, and actual behaviour are validated.
+Phase 4 was accepted on 1.0.0-preview.4 after the upgrade from 0.10.2 without CET. Current gameplay is in the [README](../README.md).
 
 ## Release priorities
 
@@ -16,6 +16,16 @@ Validate warning/melee control per actual patrol, tactical, MaxTac, robot, and d
 
 Preserve wanted snapshots, stop participating officers attacking after acceptance, and separate acceptance from safe transfer. Test vehicle impacts, late-arriving officers, obstructions, multiple officers, death, and restricted scenes.
 
+## Integration API for other mods
+
+Document the redscript interfaces that other mods can use. An integration with AAJ installed can call `AAJHandcuffEquipment.IsEquipped(player)` before starting an action that needs free hands. It checks the equipped item and continues to report cuffs while sleep suspends the pose. The following extensions are planned.
+
+1. **Read player state.** Start with worn restraints, the sentence phase and the current facility. Add an open escape case and, once bounty gameplay exists, bounty status and the wanted level on recognition. Publish what each value means, which API version introduced it, and how a caller detects an unavailable session during loading. Keep queries free of gameplay side effects. Give authors of optional integrations an example that works with AAJ installed and absent.
+2. **Offer tags where they help optional integrations.** The vanilla query `StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"AAJ_Cuffed")` could let a mod check for cuffs without importing an AAJ script class. `AAJ_Cuffed` is a candidate tag. AAJ would apply its own marker effect after confirming equipped cuffs, remove it on unlock and reconcile it from equipment on load. Prototype the marker with no animation, stat or control changes. Test manual and sentence cuffs, pose suspension, unlock and a switch to an uncuffed save. Keep multi-valued state such as the sentence phase in the query API.
+3. **Accept requests to change state.** Start with a request to wear owned cuffs or attempt a normal key unlock. Route each request to the same equipment and custody rules used by the player controls. Return an outcome that distinguishes refusal, pending equipment work and completion. For example, a dropped key is a completed unlock attempt and the player is still cuffed. Let callers read back the resulting state. Later sentence or release requests should go through the sentence owner so retries and save switches cannot repeat charges or property transfers.
+
+Use the phone or smoking interaction as the first consumer example. Check for cuffs before spawning a prop, consuming an item or starting the animation. After unlocking, a fresh input starts the action. Publishing the query gives the action's author a way to opt in.
+
 ## Facilities and restraints
 
 Investigate a five-star special-offender facility based on the Arasaka ending's space-laboratory room, including streaming/quest dependencies, without starting or advancing that ending. Keep five-star arrest unavailable until admission and return both work.
@@ -29,6 +39,17 @@ Profiles retain stable IDs and configurable wanted ranges, facilities, fines, cu
 The ordinary-to-confinement path is part of 0.10.0. Continue checking the scanner action, corridor crossing, pursuit and both batches of stored property when updating either facility.
 
 Confinement escape now requests five stars and retains a special escape case after heat loss. Connect that case to the space laboratory once admission, safe return and property recovery work. Preserve the ledger across the transfer and prevent lower-tier bookings while the case is open.
+
+### Planned after the redscript migration
+
+The player reported crossing the open cell door to escape, immediately stepping back inside, waiting there until the NCPD search ended, and walking out again without a new pursuit. AAJ already keeps an escape case in the save after heat decays. The proposed gameplay gives that case two outcomes.
+
+- **Return to custody.** Once the outward crossing has registered an escape, detect re-entry into the cell the player escaped from, including while police are still searching. Treat a voluntary return as recapture and transfer the player to the next security tier. Ordinary escape leads to confinement. Confinement escape leads to special custody once that facility supports admission. Keep the case and stored property intact if transfer cannot finish.
+- **Bounty after evasion.** If the player evades the pursuit outside custody and heat falls to zero, keep a bounty on that save. An NCPD officer who subsequently sees and recognizes the player restarts pursuit at the escape's wanted level. The current levels are three stars for an ordinary escape and five for a confinement escape.
+
+Explore civilian reports as an optional extension. A witness could recognize the fugitive from the bounty or notice visible handcuffs on a fugitive in the street. Use the equipped-cuff query for the restraint cue and require an open bounty and a witness who can see the player. Manually worn cuffs alone should leave free play unaffected. Civilian recognition conditions and the delay before a report reaches NCPD remain design decisions.
+
+Future playtests should cover immediate re-entry, evasion followed by an officer sighting, and a civilian seeing a cuffed fugitive. Reload after heat loss and switch characters to check bounty persistence and isolation. Repeated sightings during one encounter should start one pursuit, and crossing the doorway twice should never duplicate a custody transfer.
 
 ## Blindfold and limited perception
 

@@ -61,12 +61,9 @@ public let aajPaid: Bool;
 @addMethod(DoorControllerPS)
 public final func AAJCanBreach() -> Bool {
   let q = GameInstance.GetQuestsSystem(this.GetGameInstance());
-  let facility = q.GetFactStr("arrest_jail_v1_facilityId");
-  return !AAJBlindfold.BlocksScanner(GetPlayer(this.GetGameInstance())) && this.ExposeQuickHakcsIfNotConnnectedToAP() && this.IsLocked()
-    && q.GetFactStr("arrest_jail_v1_phase") == 1 && q.GetFactStr("arrest_jail_v1_remaining") > 0
-    && q.GetFactStr("arrest_jail_v1_escapeHack") == 1 && q.GetFactStr("arrest_jail_v1_blindfolded") == 0
-    && q.GetFactStr("arrest_jail_v1_breached") == 0 && q.GetFactStr("arrest_jail_v1_profileId") == facility
-    && (facility == 2 || (facility == 1 && q.GetFactStr("arrest_jail_v1_confinementCompleted") == 1));
+  let owner = GameInstance.GetScriptableSystemsContainer(this.GetGameInstance()).Get(n"AAJFacilityDevices") as AAJFacilityDevices;
+  return IsDefined(owner) && owner.CanOfferBreach(q, this.GetMyEntityID()) && q.GetFact(n"arrest_jail_v1_escapeHack") == 1
+    && this.IsLocked() && this.ExposeQuickHakcsIfNotConnnectedToAP() && !AAJBlindfold.BlocksScanner(GetPlayer(this.GetGameInstance()));
 }
 
 @wrapMethod(DoorControllerPS)
@@ -275,6 +272,17 @@ public class AAJNativeDoorProbe extends ScriptableService {
     let ps = this.Resolve(id);
     if !IsDefined(ps) { return false; }
     return ps.AAJProbeSetSentenceLocked(locked);
+  }
+
+  public final func LockConfirmed(id: EntityID, locked: Bool) -> Bool {
+    let ps = this.Resolve(id);
+    return IsDefined(ps) && ps.IsLogicReady() && Equals(ps.IsLocked(), locked)
+      && (!locked || !ps.IsOpen());
+  }
+
+  public final func CanWalkOut(id: EntityID) -> Bool {
+    let ps = this.Resolve(id);
+    return IsDefined(ps) && ps.IsLogicReady() && !ps.IsLocked() && ps.IsOpen();
   }
 
   public final func IsLocked(id: EntityID) -> Bool {

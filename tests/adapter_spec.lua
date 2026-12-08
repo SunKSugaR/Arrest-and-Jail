@@ -1,14 +1,17 @@
 -- These are bridge contract tests, not a simulation of the REDengine ABI.
 local Adapter = require('modules/game')
 local facts, cash, clock, requests = {}, 2300, 9000, {}
+local writes = {}
 local function eq(a,b) assert(a==b,tostring(a)..' ~= '..tostring(b)) end
 local quests={}
 function quests:GetFactStr(k) return facts[k] or 0 end
-function quests:SetFactStr(k,v) facts[k]=v end
+function quests:SetFactStr(k,v) facts[k]=v; writes[#writes+1]={k,v} end
+quests.GetFact, quests.SetFact = quests.GetFactStr, quests.SetFactStr
 local prevention={}
 function prevention:GetHeatStageAsInt() return 2 end
 function prevention:QueueRequest(r) requests[#requests+1]=r end
 local player={}
+function player:GetGame() return Game end
 function player:GetPreventionSystem() return prevention end
 local transactions={}
 function transactions:GetItemQuantity() return cash end
@@ -22,11 +25,21 @@ Game={GetQuestsSystem=function() return quests end, GetPlayer=function() return 
 TweakDBID={new=function(x) return x end}; ItemID={FromTDBID=function(x) return x end}
 GameTime={GetSeconds=function(x) return x end}
 EPreventionSystemInstruction={Safe=0}; EPreventionHeatStage={Heat_0=0}
-NewObject=function() return {} end
+NewObject=function(name) return setmetatable({}, {__index=_G[name]}) end
+GameInstance={GetQuestsSystem=function(game) return game.GetQuestsSystem() end}
+IsDefined=function(value) return value~=nil end
 local a=setmetatable({points={}},Adapter)
 local state={phase=1, remaining=120, releaseTime=52200, stars=2, fine=2000, paid=2000,
     jail={x=-1234.567,y=350.1,z=10.5,yaw=-95.7},release={x=400,y=-20,z=5,yaw=10}}
 a:writeState(state)
+eq(writes[#writes][1],'arrest_jail_v1_phase')
+eq(facts.arrest_jail_v1_cell_x,-1234567); eq(facts.arrest_jail_v1_cell_yaw,-95700)
+local markers={}
+for _,write in ipairs(writes) do
+    if write[1]:match('^arrest_jail_v1_cell_') then markers[#markers+1]=write end
+end
+eq(markers[1][1],'arrest_jail_v1_cell_valid');eq(markers[1][2],0)
+eq(markers[#markers][1],'arrest_jail_v1_cell_valid');eq(markers[#markers][2],1)
 assert(#RESTRICTION_FACT_KEYS>0,'Native restriction fact reads were not found')
 for _,key in ipairs(RESTRICTION_FACT_KEYS) do
     assert(facts[key]~=nil,'Native restriction reads an unwritten save fact: '..key)
@@ -37,12 +50,37 @@ state.blindfolded=1;a:writeState(state);eq(a:readState().blindfolded,1)
 facts.arrest_jail_v1_blindfolded=nil;eq(a:readState().blindfolded,0)
 state.releaseArrived=1;a:writeState(state);eq(a:readState().releaseArrived,1)
 state.releaseArrived=nil;a:writeState(state);eq(a:readState().releaseArrived,0)
-a:writeRemaining(27); eq(a:readState().remaining,27)
-a:setDebt(700); a:clearState(); eq(a:readState().phase,0); eq(a:debt(),700)
+local timer=NewObject('AAJSentenceClock');timer.fraction=0
+eq(a:tickSentence(timer,93),27);eq(a:readState().remaining,27)
+a:setFact('debt',700); a:clearState(); eq(a:readState().phase,0); eq(a:debt(),700)
 local saved=facts; facts={}; eq(a:readState().phase,0); eq(a:debt(),0); facts=saved
-eq(a:stars(),2); a:clearWanted(); eq(#requests,1); eq(requests[1].instruction,0)
-eq(a:takeMoney(2000),true); eq(a:money(),300); a:giveMoney(2000); eq(a:money(),2300)
-a:advanceTimeTo(8000); eq(clock,9000); a:advanceTimeTo(10000); eq(clock,10000)
+eq(a:stars(),2); a:clearWanted(); eq(#requests,0)
+a:setFact('phase',3); a:clearWanted(); eq(#requests,1); eq(requests[1].instruction,0)
+-- The native entry must see all staged fields while phase 3 still protects them.
+local commits=0
+local rejectRecapture=false
+AAJDebtPayment={CommitBooking=function(who,free)
+    eq(who,player);eq(free,false);eq(a:fact('phase'),3);eq(a:fact('fine'),2000)
+    eq(a:readState().jail.x,state.jail.x)
+    if rejectRecapture then
+        eq(a:fact('escapeCase'),2);eq(a:fact('blindfolded'),1);return -1
+    end
+    commits=commits+1;a:setFact('paid',2000);a:setFact('escapeCase',0);a:setFact('phase',1);return 2000
+end}
+a:setFact('phase',3);eq(a:commitBooking(state,false),2000)
+local beforeRepeat=#writes
+eq(a:commitBooking(state,false),-2);eq(commits,1);a:clearState()
+eq(#writes,beforeRepeat+1)
+-- A failed recapture must keep the case available to the existing property ledger.
+rejectRecapture=true;state.facilityId=2;state.escapeCase=0
+a:setFact('phase',3);a:setFact('escapeCase',2)
+eq(a:commitBooking(state,false),-1);eq(a:fact('phase'),3);eq(a:fact('escapeCase'),2)
+rejectRecapture=false
+eq(a:commitBooking(state,false),2000);eq(a:fact('phase'),1);eq(a:fact('blindfolded'),1)
+eq(a:fact('escapeCase'),0);state.escapeCase=nil;state.facilityId=nil
+a:setFact('phase',2);a:setFact('releaseArrived',1)
+a:setFact('releaseTime',8000);eq(AAJSentenceClock.SettleCheckout(quests,time),true);eq(clock,9000)
+a:setFact('releaseTime',10000);eq(AAJSentenceClock.SettleCheckout(quests,time),true);eq(clock,10000);a:clearState()
 print('Adapter: fact round-trip, save isolation, money, request and time contracts passed')
 
 local policy=require('modules/profiles').resolve(require('config'),2)
@@ -88,25 +126,112 @@ a.prison=nil
 local worldLayout=require('modules/world_layout')
 a.prison=setmetatable({world=worldLayout,devicesReady=true,fixedWorld=true,facilityId=2},actualPrison)
 arrest.prison.roomOrigin=worldLayout.origins[2];arrest.staged=nil
-local moves=0
-local oldTeleport=a.teleport
-function a:teleport(target)
-    moves=moves+1;eq(target,worldLayout.approach)
-    eq(self:readState().transferStaged,1,'Stage must be durable before teleport')
+local moves={}
+Vector4={new=function(x,y,z,w)return {x=x,y=y,z=z,w=w} end}
+GameInstance.GetTeleportationFacility=function(game)
+    eq(game, Game)
+    return {Teleport=function(_,who,target,rotation)
+        eq(who,player)
+        moves[#moves+1]={target=target, yaw=rotation.Yaw, staged=a:fact('transferStaged'), entered=a:fact('transferEntered')}
+    end}
 end
 function a:notify()end
-a.prison.facilityId=1;eq(a:preparePrisonTransfer(arrest),false);eq(moves,0)
-a.prison.facilityId=2;a.prison.devicesReady=false;eq(a:preparePrisonTransfer(arrest),false)
-a.prison.devicesReady=true;eq(a:preparePrisonTransfer(arrest),true);eq(moves,1)
+a:saveArrest(arrest)
+a.prison.facilityId=1;eq(a:canStageTransfer(arrest),false)
+a.prison.facilityId=2;a.prison.devicesReady=false;eq(a:canStageTransfer(arrest),false)
+a.prison.devicesReady=true;eq(a:canStageTransfer(arrest),true)
+local oldSet=quests.SetFact
+function quests:SetFact(k,v)
+    if k=='arrest_jail_v1_transferStaged' then error('injected stage persistence failure') end
+    oldSet(self,k,v)
+end
+eq(pcall(function()a:stageTransfer(arrest)end),false);eq(#moves,0);eq(arrest.staged,nil)
+quests.SetFact=oldSet
+eq(a:stageTransfer(arrest),true);eq(#moves,1);eq(moves[1].staged,1)
+eq(moves[1].target.x,worldLayout.approach.x);eq(moves[1].yaw,worldLayout.approach.yaw)
 local staged=a:restoreArrest(a:readState());eq(staged.staged,true);eq(staged.origin.x,10)
-eq(a:preparePrisonTransfer(staged),true);eq(moves,1)
-arrest.staged=nil
-local oldSave=a.saveArrest
-function a:saveArrest()error('injected stage persistence failure')end
-local ok=pcall(function()a:preparePrisonTransfer(arrest)end)
-eq(ok,false);eq(moves,1);eq(arrest.staged,nil)
-a.saveArrest=oldSave;a.teleport=oldTeleport;a.notify=nil;a.prison=nil;a:clearState()
+eq(a:stageTransfer(staged),true);eq(#moves,1)
+eq(a:enterCell(staged),true);eq(#moves,2);eq(moves[2].entered,1)
+eq(moves[2].target.x,arrest.jail.x);eq(moves[2].yaw,arrest.jail.yaw)
+for _=1,2 do
+    local entered=a:restoreArrest(a:readState())
+    eq(entered.kind,'booking');eq(a:stageTransfer(entered),false);eq(a:enterCell(entered),true);eq(#moves,2)
+end
+eq(a:returnArrestOrigin(),true);eq(#moves,3);eq(moves[3].target.x,arrest.origin.x)
+a:clearState()
+eq(a:enterCell(staged),false);eq(a:returnArrestOrigin(),false);eq(a:stageTransfer(staged),false);eq(#moves,3)
+a.notify=nil;a.prison=nil
 print('Adapter: accepted arrest fact snapshot, recovery and invalid-data rejection passed')
+
+-- Load a checkout from legacy facts, switch saves and resume it twice.
+local legacy={arrest_jail_v1_phase=2, arrest_jail_v1_releaseArrived=1,
+    arrest_jail_v1_exit_valid=1, arrest_jail_v1_exit_x=-987654321, arrest_jail_v1_exit_yaw=-155555,
+    arrest_jail_v1_releaseTime=50001, arrest_jail_v1_paid=1200, arrest_jail_v1_debt=800,
+    arrest_jail_v1_gearRecovery=1}
+local original=facts
+local transfer={arrest_jail_v1_phase=3, arrest_jail_v1_schema=2,
+    arrest_jail_v1_profileId=1, arrest_jail_v1_facilityId=1, arrest_jail_v1_stars=2,
+    arrest_jail_v1_sentenceSeconds=120, arrest_jail_v1_sentenceHours=12, arrest_jail_v1_fine=2000,
+    arrest_jail_v1_testFree=1, arrest_jail_v1_transferStaged=1, arrest_jail_v1_escapeCase=2,
+    arrest_jail_v1_cell_valid=1, arrest_jail_v1_exit_valid=1, arrest_jail_v1_arrestOrigin_valid=1,
+    arrest_jail_v1_arrestOrigin_x=-13579, arrest_jail_v1_arrestOrigin_yaw=179125}
+for _=1,2 do
+    facts=legacy
+    local checkout=a:readState()
+    eq(checkout.phase,2);eq(checkout.releaseArrived,1);eq(checkout.jail,nil);eq(checkout.origin,nil)
+    eq(checkout.release.x,-987654.321);eq(checkout.release.yaw,-155.555)
+    local beforeResume=#writes
+    eq(a:beginCheckout(false,false,false),'arrived')
+    eq(a:confirmCheckoutArrival(-1,false),true)
+    eq(#writes,beforeResume)
+    eq(facts.arrest_jail_v1_exit_x,-987654321);eq(a:fact('releaseTime'),50001)
+    eq(a:fact('paid'),1200);eq(a:debt(),800);eq(a:fact('gearRecovery'),1)
+    facts=transfer
+    local pending=a:restoreArrest(a:readState())
+    eq(pending.testFree,true);eq(pending.staged,true);eq(pending.origin.x,-13.579);eq(pending.origin.yaw,179.125)
+    a:saveArrest(pending)
+    eq(a:fact('escapeCase'),2);eq(a:fact('arrestOrigin_x'),-13579)
+    facts={};eq(a:readState().phase,0);eq(a:readState().release,nil)
+end
+facts=transfer
+facts.arrest_jail_v1_arrestOrigin_valid=2
+eq(a:restoreArrest(a:readState()),nil)
+local beforeInvalid=#writes
+eq(pcall(function() a:writeState({phase=2}) end),false)
+eq(#writes,beforeInvalid);eq(a:fact('phase'),3)
+facts=original
+
+-- A legacy checkout with a held item and no policy flag still uses the ledger.
+-- The missing bridge and an unfinished return both preserve the checkout.
+local function checkoutRecovery()
+    facts={arrest_jail_v1_phase=1, arrest_jail_v1_prisonMode=1,
+        arrest_jail_v1_returnPoint_valid=1, arrest_jail_v1_returnPoint_x=-987654321,
+        arrest_jail_v1_returnPoint_yaw=-155555}
+    eq(a:beginCheckout(true,false,false),'teleport')
+    eq(a:fact('exit_x'),-987654321);eq(a:fact('exit_yaw'),-155555)
+    local beforeResume=#writes
+    eq(a:beginCheckout(false,false,false),'teleport');eq(#writes,beforeResume)
+    local ledger=nil
+    a.custodyBridge=function() return ledger end
+    eq(a:settleCheckout(),'inactive');eq(a:confirmCheckoutArrival(2.1,false),false)
+    eq(a:confirmCheckoutArrival(2,false),true);eq(a:settleCheckout(),'unavailable')
+    eq(a:fact('phase'),2)
+    local collections,bursts,started=0,0,false
+    ledger={
+        StartGearReturn=function() collections=collections+1;return true end,
+        GearPending=function() return false end,
+        Phase=function() return started and 3 or 2 end,
+        Pending=function() return true end,
+        BeginReturn=function() assert(not started);started=true end,
+        Return=function() bursts=bursts+1;return ({2,-1,1})[bursts] end
+    }
+    eq(a:settleCheckout(),'returning');eq(a:fact('phase'),2)
+    eq(a:settleCheckout(),'failed');eq(a:fact('phase'),2)
+    eq(a:settleCheckout(),'returned');eq(a:fact('phase'),0)
+    eq(a:settleCheckout(),'inactive');eq(collections,1);eq(bursts,3)
+    a.custodyBridge=nil;facts=original
+end
+checkoutRecovery()
 
 local flags={attached=true,highLevel=1,sceneTier=1}
 local defs={}
@@ -133,7 +258,6 @@ function player:IsDeadNoStatPool() return flags.dead end
 function player:IsReplacer() return flags.replacer end
 function player:IsJohnnyReplacer() return flags.johnny end
 function player:GetEntityID() return 1 end
-function player:GetGame() return {} end
 VehicleComponent={IsMountedToVehicle=function() error('CET must not call overloaded mount API') end}
 local arrestBridge={IsPlayerMounted=function(_,p) eq(p,player);return flags.actualMounted or false end,
     IsKnockedDown=function() return false end}
@@ -188,6 +312,11 @@ a:teleport({x=-10,y=20,z=5,yaw=-95})
 print('Adapter: gameplay gates and officer line-of-sight/distance contracts passed')
 
 local callbacks, hotkeys, observers={},{},{}
+local sessionID=0
+local prefs={selected=1}
+local session={CurrentSession=function()return sessionID end,Preferences=function()return prefs end}
+local nativeValues={}
+local settingsService={GetSettings=function()return nativeValues end,IsAvailable=function()return false end}
 -- Fixed facilities are configured immediately. Before world restoration the
 -- real adapter must safely wait, rather than relying on an unplaced cell.
 Game.GetDynamicEntitySystem=function()return{IsReady=function()return false end}end
@@ -196,6 +325,8 @@ Game.GetScriptableSystemsContainer=function()return{Get=function(_,name)
 end}end
 Game.GetScriptableServiceContainer=function() return {GetService=function(_,name)
     assert(name~='AAJHudService','Retired custom HUD must not be accessed')
+    if name=='AAJSession' then return session end
+    if name=='AAJSettingsBridge' then return settingsService end
     if name=='AAJArrestBridge' then return arrestBridge end
     return nil
 end} end
@@ -208,90 +339,116 @@ local n=0; for _ in pairs(hotkeys) do n=n+1 end; eq(n,0)
 callbacks.onInit()
 -- No ImGui access at all during normal gameplay.
 callbacks.onDraw()
-assert(observers['PlayerPuppet.OnGameAttached'] and observers['PlayerPuppet.OnTakeControl'])
-observers['LoadingScreenProgressBarController.SetProgress']({},.5)
+assert(not observers['PlayerPuppet.OnGameAttached'] and not observers['LoadingScreenProgressBarController.SetProgress'])
 callbacks.onUpdate(60)
-observers['LoadingScreenProgressBarController.SetProgress']({},1)
+sessionID=1
 callbacks.onUpdate(.25)
 print('CET entry: initialization, lifecycle, loading and no legacy hotkey registrations passed')
--- Exercise the actual observed binding entry, including menu capture and sleep recovery.
-local binding=assert(observers['AAJSettingsBridge.OnBinding'])
-local Core=require('modules/core')
-local Sleep=require('modules/native_sleep')
-local oldSurrender,oldPay,oldRelease,oldAbort=Core.surrender,Core.payDebt,Core.startRelease,Sleep.abort
-local actions={surrender=0,pay=0,release=0,abort=0}
-Core.surrender=function() actions.surrender=actions.surrender+1 end
-Core.payDebt=function() actions.pay=actions.pay+1 end
-Core.startRelease=function(_,emergency) assert(emergency);actions.release=actions.release+1 end
-Sleep.abort=function() actions.abort=actions.abort+1 end
-a:setFact('phase',1)
-binding({},1);binding({},2);binding({},3)
-eq(actions.surrender,1);eq(actions.pay,1);eq(actions.release,1)
-local function pressAll() for command=1,3 do binding({},command) end end
-for _,key in ipairs({'dead','replacer','johnny','tutorial','pregame','cyberspace','missingPSM',
-    'UI_System.IsInMenu','UI_System.CircularBlurEnabled','PhotoMode.IsActive','Braindance.IsActive','actualMounted'}) do
-    flags[key]=true;pressAll();flags[key]=nil
+-- Exercise the synchronous handoff. Gameplay gates and wallet operations run
+-- in redscript; these bridge tests cover the transient state supplied by CET.
+local contextHandler=assert(observers['AAJSession.CheckCommand'])
+local dispatch=assert(observers['AAJSession.OnControllerCommand'])
+local function check(command,origin,fromOverlay)
+    local context={}
+    contextHandler(session,context,command,origin,fromOverlay)
+    return context
 end
-flags.attached=false;pressAll();flags.attached=true
-flags.sceneTier=4;pressAll();flags.sceneTier=1
-callbacks.onOverlayOpen();pressAll();callbacks.onOverlayClose()
-observers['LoadingScreenProgressBarController.SetProgress']({},.5);pressAll()
-observers['LoadingScreenProgressBarController.SetProgress']({},1)
-eq(actions.surrender,1);eq(actions.pay,1);eq(actions.release,1);eq(actions.abort,0)
--- Our own Tier4 sleep permits only emergency abort, and still blocks menus.
-facts.aaj_lab_sleep_busy=1;flags.sceneTier=4
-pressAll();eq(actions.abort,1);eq(actions.surrender,1);eq(actions.pay,1)
-flags['UI_System.IsInMenu']=true;pressAll();eq(actions.abort,1)
-flags['UI_System.IsInMenu']=nil
-callbacks.onOverlayOpen();pressAll();callbacks.onOverlayClose();eq(actions.abort,1)
-facts.aaj_lab_sleep_busy=0;flags.sceneTier=1
--- No captured input is replayed on returning to gameplay; a new press is required.
-eq(actions.release,1);binding({},3);eq(actions.release,2)
+-- The CET observer must never start an arrest, checkout or property transfer.
+local Core=require('modules/core')
+local oldSurrender,oldRelease=Core.surrender,Core.startRelease
+Core.surrender=function()error('duplicate Lua admission')end
+Core.startRelease=function()error('duplicate Lua checkout')end
+for _,command in ipairs({'surrender','emergency','property','visit','admitFree'}) do
+    dispatch(session,command,sessionID)
+end
+eq(check('pay',sessionID,false).transferPending,nil)
+eq(check('pay',sessionID,true).releaseAttemptFinished,nil)
+callbacks.onOverlayOpen()
+eq(check('pay',sessionID,false).blocked,true)
+eq(check('pay',sessionID,true).blocked,false)
+callbacks.onOverlayClose()
+sessionID=0;callbacks.onUpdate(0);eq(check('pay',0,true).blocked,true)
+sessionID=3;eq(check('pay',2,false).blocked,true);callbacks.onUpdate(0)
+eq(nativeValues.customProfiles,true);eq(nativeValues.profiles[2].facility,2)
+Core.surrender,Core.startRelease=oldSurrender,oldRelease
 a:setFact('phase',0)
-Core.surrender,Core.payDebt,Core.startRelease,Sleep.abort=oldSurrender,oldPay,oldRelease,oldAbort
-print('Bindings: routing, menu/overlay/loading gates, no deferred actions and owned-sleep abort passed')
+print('Session handoff: configuration import, overlay capture and native command ownership passed')
 assert(package.loaded['modules/hud']==nil, 'Retired HUD must not be loaded')
 print('UI regression: normal gameplay never loads the retired HUD or calls ImGui')
--- Render the compact panel with every group closed and open. Fail on caught UI errors.
-local allOpen, begins, ends = false, 0, 0
+-- Drive one page per frame, including collapsed windows and short screens.
+local begins,ends,children,tabs,colors=0,0,0,0,0
+local selected='AAJ-UI-303'
+local expanded,screenW,screenH=true,1920,1080
+local width,height,maxWidth,maxHeight
+local buttonWidths={}
+local shown=false
+local function noop()end
 local function checkReleaseText(message)
     assert(not tostring(message):find('slotItem=',1,true),tostring(message))
     assert(not tostring(message):find('configuredCombat=',1,true),tostring(message))
     assert(message~=require('modules/localization')("AAJ-UI-265"),tostring(message))
+    if message==require('modules/localization')('AAJ-UI-298') then shown=true end
 end
-ImGui={Begin=function()begins=begins+1;return true end,End=function()ends=ends+1 end,
-    Checkbox=function(_,value)return value,false end,
-    Text=checkReleaseText,TextWrapped=checkReleaseText,
-    Button=function()return false end,CollapsingHeader=function()return allOpen end,
+GetDisplayResolution=function()return screenW,screenH end
+ImGuiCond={FirstUseEver=4}
+ImGuiCol=setmetatable({},{__index=function(_,name)return name end})
+ImGui={Begin=function(title)
+        eq(title,require('modules/localization')('AAJ-UI-253')..'  /  '..require('modules/version')..'###AAJControlPanel')
+        begins=begins+1
+        return expanded
+    end,
+    End=function()ends=ends+1 end,
+    SetNextWindowSize=function(w,h,cond)eq(cond,4);width,height=w,h end,
+    SetNextWindowSizeConstraints=function(w,h,mw,mh)assert(w<=mw and h<=mh);maxWidth,maxHeight=mw,mh end,
+    PushStyleColor=function(k)assert(k);colors=colors+1 end,PopStyleColor=function(n)colors=colors-n;assert(colors>=0)end,
+    GetContentRegionAvail=function()return width-20,220 end,
+    CalcTextSize=function(label)return #label*8,16 end,SameLine=noop,Spacing=noop,Separator=noop,
+    BeginTabBar=function()tabs=tabs+1;return true end,EndTabBar=function()tabs=tabs-1 end,
+    BeginTabItem=function(label)return label:find('###'..selected,1,true)~=nil end,EndTabItem=noop,
+    BeginChild=function()children=children+1;return true end,EndChild=function()children=children-1 end,
+    Checkbox=function(_,value)return value,false end,Text=checkReleaseText,TextWrapped=checkReleaseText,
+    Button=function(_,w)buttonWidths[#buttonWidths+1]=w or false;return false end,CollapsingHeader=function()return true end,
     SliderInt=function(_,value)return value,false end,SliderFloat=function(_,value)return value,false end}
-callbacks.onOverlayOpen();callbacks.onDraw()
-allOpen=true;callbacks.onDraw()
-assert(begins==2 and ends==2)
-AAJ_TEST_LANGUAGE='en-us';callbacks.onDraw();assert(begins==3 and ends==3)
+local panel={}
+local checkPanel=assert(observers['AAJSession.CheckPanel'])
+checkPanel(session,panel);eq(panel.available,true)
+local ui=ImGui;ImGui=nil;checkPanel(session,panel);eq(panel.available,false);ImGui=ui
+callbacks.onOverlayOpen()
+for _,page in ipairs({{'AAJ-UI-303',3},{'AAJ-UI-255',4},{'AAJ-UI-304',7},{'AAJ-UI-004',0},{'AAJ-UI-306',3}}) do
+    selected=page[1];buttonWidths={};callbacks.onDraw()
+    eq(#buttonWidths,page[2])
+    for _,w in ipairs(buttonWidths) do eq(w,width-20) end
+    eq(children,0);eq(colors,0);eq(tabs,0)
+end
+assert(shown and begins==5 and ends==5);eq(width,540);eq(height,320)
+selected='AAJ-UI-303'
+screenW,screenH=480,360;expanded=false;callbacks.onDraw()
+assert(height<=screenH*.8 and width<=screenW*.94 and maxWidth<=screenW and maxHeight<=screenH*.8)
+eq(ends,6);eq(colors,0)
+expanded=true
+local payments=0
+function session:Execute(command,origin,fromOverlay)
+    eq(command,'pay');eq(origin,sessionID);eq(fromOverlay,true)
+    eq(check(command,origin,true).blocked,false)
+    payments=payments+1
+    observers['AAJSession.OnActionNotice'](self,'AAJ-UI-068',700,800)
+end
+ImGui.Button=function(label)return label==require('modules/localization')('AAJ-UI-022') end
+callbacks.onDraw();eq(payments,1)
+ImGui.Button=function()return false end
+AAJ_TEST_LANGUAGE='en-us';callbacks.onDraw();assert(begins==8 and ends==8 and colors==0)
 AAJ_TEST_LANGUAGE='zh-cn'
-callbacks.onOverlayClose();callbacks.onDraw();assert(begins==3)
+callbacks.onOverlayClose();callbacks.onDraw();assert(begins==8)
 ImGui=nil
-print('CET panel: closed/open groups render and Begin/End stay balanced')
+print('CET panel: five pages, saved-size policy, small displays, collapsed window and balanced ImGui scopes')
 
--- Reproduce the previous gate exception: log once, pause gameplay, keep tracing,
--- then allow a normal session reset to retry. Stub tracing to avoid disk writes.
-local Trace=require('modules/arrest_trace')
-local savedSample,savedFault,savedGate,savedPrint=Trace.sample,Trace.recordFault,Adapter.canAct,print
-local gateCalls,samples,errors,faults=0,0,0,0
-Trace.sample=function(_,_,currentStage,currentFault)
-    samples=samples+1
-    if samples<=3 then assert(currentStage=='gameplay_gate' and currentFault:find('injected gate failure',1,true)) end
-end
-Trace.recordFault=function(_,currentStage,message)
-    faults=faults+1;assert(currentStage=='gameplay_gate' and message:find('injected gate failure',1,true))
-end
-print=function(message) if tostring(message):find('ERROR',1,true) then errors=errors+1 end end
-Adapter.canAct=function()gateCalls=gateCalls+1;error('injected gate failure')end
-callbacks.onUpdate(0);callbacks.onUpdate(0);callbacks.onUpdate(0)
-assert(gateCalls==1 and errors==1 and faults==1 and samples==3)
-Adapter.canAct=savedGate
-observers['PlayerPuppet.OnGameAttached']()
-callbacks.onUpdate(0)
-assert(samples==4 and faults==1)
-Trace.sample,Trace.recordFault,print=savedSample,savedFault,savedPrint
-print('CET faults: gameplay pauses after one error, diagnostics continue, session reset retries')
+-- An unavailable configuration frontend cannot acquire or stop the native loop.
+local oldGet=settingsService.GetSettings
+settingsService.GetSettings=function()error('injected settings failure')end
+callbacks.onUpdate(1)
+eq(check('surrender',sessionID,false).blocked,false)
+settingsService.GetSettings=oldGet
+sessionID=sessionID+1
+callbacks.onUpdate(1)
+eq(check('surrender',sessionID,false).blocked,false)
+print('Configuration failure leaves native command handling available')

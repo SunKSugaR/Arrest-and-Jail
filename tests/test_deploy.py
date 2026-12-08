@@ -150,6 +150,22 @@ class DeploymentTests(unittest.TestCase):
             self.run_deploy()
         self.assertEqual(before, self.snapshot())
 
+    def test_item_tweak_is_required_with_native_registration_and_respects_vortex(self):
+        self.payload[installer.SCRIPTS + 'ItemRecords.reds'] = b'native registration'
+        self.pack()
+        with self.assertRaisesRegex(ValueError, 'Incomplete'):
+            self.run_deploy()
+        self.payload[installer.ITEM_TWEAK] = b'item definitions'
+        self.pack()
+        self.write('vortex.deployment.json', json.dumps({'files': [{'relPath': installer.ITEM_TWEAK}]}).encode())
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, 'still deployed by Vortex'):
+            self.run_deploy()
+        self.assertEqual(before, self.snapshot())
+        (self.game / 'vortex.deployment.json').unlink()
+        self.run_deploy()
+        self.assertEqual((self.game / installer.ITEM_TWEAK).read_bytes(), b'item definitions')
+
     def test_hardlink_never_changes_staging(self):
         target = self.write(installer.MOD + 'init.lua', b'vortex content')
         staging = self.root / 'vortex-staging.lua'

@@ -15,6 +15,7 @@ def main():
     parser.add_argument('--no-hot', action='store_true', help='Always wait for the game to exit')
     args = parser.parse_args()
     commands = [
+        ['-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_personal_import.py'],
         ['-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_deploy.py'],
         ['-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_cell_navigation.py'],
         ['-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_localization.py'],

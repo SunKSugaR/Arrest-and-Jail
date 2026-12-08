@@ -62,6 +62,7 @@ protected cb func OnCustomAction(evt: ref<CustomDeviceAction>) -> Bool {
   quests.SetFact(n"aaj_lab_sleep_exitRequested", 0);
   quests.SetFact(n"aaj_lab_sleep_exitDone", 0);
   quests.SetFact(n"aaj_lab_sleep_settled", 0);
+  quests.SetFact(n"aaj_lab_sleep_sentenceTarget", quests.GetFact(n"arrest_jail_v1_releaseTime"));
   quests.SetFact(n"aaj_lab_sleep_request", 1);
   // Release arm IK before the bed scene starts. Combat restrictions stay owned.
   let restrictions = AAJPrisonRestrictions.Get();

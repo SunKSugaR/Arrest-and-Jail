@@ -6,9 +6,9 @@
 
 Give an NCPD pursuit a different ending. Surrender to the police, pay your fine, and serve time in a dedicated holding cell outside Night City's prison. Wait out your sentence or sleep through it, then open the door and walk free.
 
-**Version: 0.10.2 · Cyberpunk 2077 · Windows PC**
+**Version: 1.0.0 · Cyberpunk 2077 · Windows PC**
 
-AAJ includes arrest on knockdown, a separate confinement cell for higher wanted levels, optional property storage, and wearable handcuffs with keys. Fines, sentence lengths, and several restrictions are configurable.
+AAJ runs its core gameplay in redscript. Surrender, knockdown arrests, fines, custody, sentences, escape, recapture and release work without CET. The optional CET panel sends actions to the same redscript session.
 
 **Languages:** English and Chinese follow the game's text language automatically. Chinese text-language settings use the Chinese catalog; other languages fall back to English. This covers CET controls, Mod Settings, Native Settings UI, notifications, bed and inventory interactions, item descriptions, and the ripperdoc dialog.
 
@@ -16,22 +16,21 @@ AAJ includes arrest on knockdown, a separate confinement cell for higher wanted 
 
 Install versions compatible with your game:
 
-- Cyber Engine Tweaks (CET)
 - RED4ext
 - redscript
 - Codeware
 - TweakXL
 - ArchiveXL
 
-**Recommended:** Mod Settings, for in-game options and custom AAJ key bindings.
+AAJ runs with its default gameplay settings. To customize the full set of gameplay options in game, install Cyber Engine Tweaks (CET) or Mod Settings. Mod Settings also provides all three AAJ key bindings.
 
-**Optional:** Native Settings UI provides a settings fallback. **EquipmentEx is optional:** it adds the right-wrist wardrobe entry and wardrobe synchronization. Without it, arrest, jail, handcuff models/poses, native inventory equip/unlock, keys, and restrictions use AAJ's independent attachment slot. It is not needed for those features.
+**Optional:** CET adds the overlay, its JSON reader and extended diagnostics. Without CET, open Pause → Arrest and Jail. RedFileSystem enables native diagnostic text exports. Native Settings UI provides a CET settings fallback. **EquipmentEx is optional:** it adds the right-wrist wardrobe entry and wardrobe synchronization. Without it, arrest, jail, handcuff models/poses, native inventory equip/unlock, keys, and restrictions use AAJ's independent attachment slot. It is not needed for those features.
 
 Compatibility checks cover builds with and without EquipmentEx and with and without Mod Settings. Police, inventory, wardrobe, body, animation, time, and world-editing mods can affect the same systems. See the [regression guide](docs/TESTING.md) for testing and reporting.
 
 ## Installation and updates
 
-Download **`Arrest-and-Jail-0.10.2.zip` from Nexus or GitHub release assets**. This is the ready-to-install runtime package; players do not need Python or build tools. The developer package named `Arrest-and-Jail-0.10.2-Vortex.zip` contains the same runtime files. GitHub's **Code → Download ZIP** and automatic **Source code** assets are source snapshots, not installers. See [Installation](docs/INSTALL.md).
+Install **`Arrest-and-Jail-1.0.0.zip`** from the release files with Vortex or extract it manually. The accepted gameplay build was tested on Cyberpunk 2077 2.50. Compatibility with 2.51 is unverified. Python is needed only for the optional one-time JSON conversion. See [Installation](docs/INSTALL.md).
 
 ### Vortex
 
@@ -49,16 +48,16 @@ Use one installation method for AAJ. When switching away from Vortex, remove AAJ
 
 Keep your saves, CET bindings, Mod Settings configuration, and AAJ's `settings.json`, `prison.json`, and `locations.json`. The runtime ZIP does not include these personal files. If you edited `config.lua` directly, merge your changes when upgrading; it contains shipped defaults. Existing sentences retain their saved location and rules until release.
 
-The CET startup log should report `[Arrest and Jail] v0.10.2 loaded`.
+If you have personal JSON from an earlier version and are upgrading without CET, run the included importer before launch. Fresh installations can start with defaults. With CET installed, its log should report `[Arrest and Jail] v1.0.0 CET panel loaded.`. See [Updating and first use](docs/INSTALL.md#updating-and-first-use).
 
 ## Getting started
 
-1. Open CET and find **Arrest and Jail**. In **Cell and maintenance**, select the ordinary cell and use **Visit cell** or **Enter jail (no fine)** to check the facility. The building is fixed outside the vanilla prison in Santo Domingo; no placement step is needed.
-2. With Mod Settings installed, find AAJ in the game's **Mod Settings** menu. Assign separate keys for **Surrender**, **Pay outstanding fine**, and **Emergency release / Abort sleep**, then apply the settings. All three are unbound on a fresh installation. Duplicate AAJ bindings do nothing.
-3. During an eligible pursuit, surrender to a visible, valid officer within 15 metres by default. You can also use the CET surrender button. A real knockdown can trigger arrest automatically when a visible, valid officer is within 5 metres; transfer waits until you can safely get up.
+1. Load a save and open **Pause → Arrest and Jail → Cell and maintenance**. If the AAJ CET panel is available, open its **Facilities** tab instead. Select the ordinary cell and use **Visit cell** or **Enter jail (no fine)**. The building is fixed outside the vanilla prison in Santo Domingo.
+2. With Mod Settings installed, find AAJ in the game's **Mod Settings** menu. Assign separate keys for **Surrender**, **Pay outstanding fine**, and **Emergency release / Abort sleep**, then apply the settings. Fresh Mod Settings installations start with all three keys unbound. The AAJ section also controls fines, sentence length, custody and police warning and melee control. Duplicate AAJ bindings do nothing.
+3. During an eligible pursuit, surrender to a visible, valid officer within 15 metres by default. Choose **Surrender** from the AAJ panel or use the configured binding. A real knockdown can trigger arrest automatically when a visible, valid officer is within 5 metres; transfer waits until you can safely get up.
 4. In jail, wait out the sentence or look at the bed and use the game's normal interaction to sleep. Once the sentence ends, open the door and walk into the outside corridor to finish release.
 
-AAJ does not register CET hotkeys. Without Mod Settings, use the CET action buttons. Beds and doors always use the game's normal interaction binding.
+With neither CET nor Mod Settings installed, the default surrender key is **Numpad \***. Payment and emergency release start unbound. Open **Pause → Arrest and Jail → Gameplay settings** to rebind these actions or toggle police warning and melee control. Save the game to keep changes for that character. You can also select an action directly from the AAJ menu. Beds and doors use the game’s normal interaction binding.
 
 ## Arrests, fines, and sentences
 
@@ -82,7 +81,7 @@ Sentences, debt, and the property ledger follow the game save. Loading an earlie
 
 ## Escape and recapture
 
-Enable three-/four-star admission and complete one normal confinement release in the same save. The CET no-fine admission also qualifies. In the ordinary cell, use a cyberdeck to quickhack the door while serving. AAJ allows this door action while its combat restriction or handcuffs are active. You can stay inside, sleep, or let the sentence expire after opening it.
+Enable three-/four-star admission and complete one normal confinement release in the same save. **Enter jail (no fine)** in the confinement cell also qualifies. In the ordinary cell, use a cyberdeck to quickhack the door while serving. AAJ allows this door action while its combat restriction or handcuffs are active. You can stay inside, sleep, or let the sentence expire after opening it.
 
 Cross the exterior corridor directly in front of the open door before the sentence ends to trigger a three-star pursuit. Held property stays in the vault. Even after losing the stars or reloading, the next eligible one- to four-star arrest uses confinement, with at least the three-star fine and sentence under default rules. Newly acquired eligible possessions join the original ledger. Release returns both batches. While at large, the emergency release action closes the case and starts property recovery.
 
@@ -92,7 +91,7 @@ Recapture after an ordinary escape adds a blindfold for that confinement sentenc
 
 ## Settings
 
-Mod Settings is the preferred interface. Without it, gameplay options fall back to Native Settings UI, then CET. Fallback overrides are saved in `settings.json`; `config.lua` supplies defaults and advanced values.
+Use the CET panel or Mod Settings to adjust the full set of gameplay options. When both are installed, Mod Settings supplies the active gameplay values. With CET alone, the panel saves overrides in `settings.json` and reads shipped defaults from `config.lua`. With neither installed, redscript uses its defaults, imported preferences and the limited controls in the pause menu.
 
 | Option | Fresh-install default | Effect |
 |---|---|---|
@@ -110,7 +109,7 @@ Combat restriction and police suppression are separate switches and can be chang
 
 ## Handcuffs and keys
 
-Use CET's **Custody restraints** section to obtain cuffs and a key, or select **Wear blindfold** to test it outside jail. Close CET and hold the scanner control to check the blackout. Reopen the panel and select **Remove blindfold** to restore your previous face gear. You can wear cuffs independently of jail. Click the cuffs in the inventory to equip them; click again or use a key to attempt unlocking. With EquipmentEx, the right-wrist wardrobe slot follows the same wear and unlock rules.
+Use **Pause → Arrest and Jail → Custody restraints**, or the CET **Restraints** tab, to obtain cuffs and a key or try the blindfold outside jail. Return to gameplay and hold the scanner control to check the blackout. **Remove blindfold** restores your previous face gear. You can wear cuffs independently of jail. Click the cuffs in the inventory to equip them, then click again or use a key to attempt unlocking. With EquipmentEx, the right-wrist wardrobe slot follows the same rules.
 
 - Keys are reusable and droppable. Unlocking has a **50% chance of failure**: the key falls at your feet and can be picked up for another attempt.
 - General stores and junk vendors are configured to sell loose cuffs for **€$500** and keys for **€$250**. Existing saves may need vendor restocking. Loose cuffs can be dropped. At checkout, the jail records the cuffs carried out of the cell. Your deposited belongings return from the original ledger while outstanding restraints are collected.
@@ -120,16 +119,17 @@ Use CET's **Custody restraints** section to obtain cuffs and a key, or select **
 - Unlocking during a sentence does not release you. That sentence will not immediately reapply cuffs, but the independent prison combat restriction can still apply.
 - Sleep temporarily suspends the arms-behind-back pose while retaining equipped cuffs and restrictions. Normal and emergency release clear sentence restraints.
 
-The CET **Emergency remove handcuffs (test)** control is available for recovery. Manual wear state is saved independently of the automatic confinement-handcuff setting.
+Use **Emergency remove handcuffs** in either restraint menu for recovery. Manual wear state is saved independently of the automatic confinement-handcuff setting.
 
 The developer tested the 0.9.17 gameplay, including keys, wardrobe/clothing restrictions, cyberware restrictions, and ripperdoc removal. In 0.10.0-preview.3, the developer also confirmed ordinary-cell door hacking, escape and recapture in game. NPC movement around the updated walls still needs in-game testing.
 
 ## Troubleshooting and recovery
 
-- **Cell not ready:** Check ArchiveXL loading and exported support logs: `fixedWorld`, `wallNPC`, and `wallPlayer`. Both wall-query counts must reach 5. Cross-city transfers approach the prison exterior before waiting for collision readiness; a timeout returns you without charging a fine. Deleting location files does not repair the fixed building.
+- **Fine still shows €$1,000 per star after an upgrade.** €$1,000 is the fresh-install default. On a CET-free upgrade, compare `importedFinePerStar` with the effective `finePerStar` in the support export. With Mod Settings installed, check AAJ’s fine in the menu and select **Apply**. The importer fills missing menu values and preserves an existing setting. Fine changes take effect on the next admission.
+- **Cell not ready.** Check ArchiveXL loading and exported support logs for `fixedWorld`, `wallNPC` and `wallPlayer`. Both wall-query counts must reach 5. Cross-city transfers approach the prison exterior before waiting for collision readiness. A timeout returns you without charging a fine.
 - **Bed or door unavailable:** Use the maintenance retry and check dependencies, redscript logs, and AAJ diagnostics. Initialization is retried without requiring new placement.
 - **Stuck sleeping:** Use **Emergency release / Abort sleep** once and wait for control to return. Press again afterwards if emergency release is needed.
-- **Property return incomplete:** Keep the save, ledger, and container intact. Use **Recovery and support → Retry property return** or **Export support logs**. Do not clear the ledger or delete the container.
+- **Property return incomplete:** Keep the save, ledger, and container intact. Use **Recovery → Retry property return** or **Export support logs**. Do not clear the ledger or delete the container.
 - **Handcuffs stuck:** Use emergency cuff removal. This does not end a prison sentence.
 
 Emergency release returns you to the pre-arrest position without advancing world time. Paid fines and debt remain, and held property still needs to be returned. During a visit, the emergency action returns you to the pre-visit position.
@@ -140,22 +140,28 @@ For bug reports, include game/AAJ/dependency versions, installation method, repr
 
 Abort sleep, finish or emergency-release the sentence, remove cuffs, and confirm all held property has been returned. Save outside the cell and exit the game. Remove AAJ using the method that installed it.
 
-For manual removal, remove only AAJ's CET folder `bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail`, REDscript folder `r6/scripts/ArrestAndJail`, and these files from `archive/pc/mod`:
+For manual removal, back up personal JSON from `bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail` first. Remove that AAJ folder, `r6/scripts/ArrestAndJail`, `r6/tweaks/ArrestAndJail/items.yaml`, `tools/ArrestAndJail/import_legacy.py`, `tools/ArrestAndJail/LICENSE` and the following files from `archive/pc/mod`.
 
 - `arrest_and_jail_cell.archive`
 - `arrest_and_jail_native_lab.archive`
 - `arrest_and_jail_native_lab.archive.xl`
 - `arrest_and_jail_handcuffs.archive`
 
-Back up personal JSON configuration before removing the CET folder if you want to retain it. Keep saves and shared dependencies used by other mods. The `native_lab` archive name is intentional and retained for save compatibility. A small site patch disables seven nearby parking-spawn nodes to keep the annex clear; it does not alter the vanilla prison building or interior.
+If you used the importer, keep a backup of `r6/tweaks/AAJPersonal/preferences.yaml` and move it outside the game directory when uninstalling. Keep your saves, shared frameworks and the shared Mod Settings `user.ini`. The `native_lab` archive name is intentional and retained for save compatibility.
+
+## Code license and asset credits
+
+AAJ's own scripts and tools are licensed under MIT. This license does not cover models, textures, animations, icons, or other game assets. See the [MIT license](LICENSE).
+
+The handcuff meshes and inventory icon derive from Cyberpunk 2077's handcuff prop. The behind-the-back cuff pose adapts a game animation. CD PROJEKT RED retains its rights in the original game assets.
 
 ## Project documentation
 
 - [Installation](docs/INSTALL.md)
-- [Changelog](docs/CHANGELOG.md)
+- [Changelog](docs/CHANGELOG.txt)
 - [Development, packaging, and deployment](docs/DEVELOPMENT.md)
 - [Regression checklist and test record](docs/TESTING.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Online Nexus description snapshot in BBCode](docs/nexus/description-baseline.bbcode) and [short summary](docs/NEXUS-SUMMARY.txt)
 
-To prepare public release files without installing, run `python tools/package_release.py`; upload artifacts appear under `dist/nexus/0.10.2/`. The local development/deployment workflow remains `python tools/build_and_deploy.py`. See the development guide for prerequisites.
+To prepare public release files without installing, run `python tools/package_release.py`; upload artifacts appear under `dist/nexus/1.0.0/`. The local development/deployment workflow remains `python tools/build_and_deploy.py`. See the development guide for prerequisites.

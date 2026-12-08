@@ -47,9 +47,33 @@ def const_key(index, component, values):
     return struct.pack('<HH3f', bits, 0, *values)
 
 
+def cuff_rig(gender):
+    player = Pose(PLAYER_GLBS[gender])
+    if gender != 'female':
+        return player, None
+    # The player animation rig uses 17.42 cm clavicles for both bodies.
+    # A full-weight branch override also overrides the rendered body's offsets.
+    # Fit only the cuff branches to the female body's own relaxed A-pose.
+    rig = json.loads(PAPERDOLL_RIGS[gender].read_text(encoding='utf-8-sig'))['Data']['RootChunk']
+    body = dict(zip((n['$value'] for n in rig['boneNames']), rig['aPoseLS'], strict=True))
+    clavicles = {}
+    for side in ('Left', 'Right'):
+        name = side + 'Shoulder'
+        rotation = body[name]['Rotation']
+        clavicles[side] = [rotation['i'], rotation['k'], -rotation['j'], rotation['r']]
+        pending = [player.names[name]]
+        while pending:
+            node = player.g['nodes'][pending.pop()]
+            if node['name'] in body:
+                offset = body[node['name']]['Translation']
+                node['translation'] = [offset['X'], offset['Z'], -offset['Y']]
+            pending.extend(node.get('children', []))
+    return player, clavicles
+
+
 def build(gender):
     native = Pose(NATIVE_GLB)
-    player = Pose(PLAYER_GLBS[gender])
+    player, clavicles = cuff_rig(gender)
     source_bones = native.g['skins'][0]['extras']['boneNames']
     rig = player.g['skins'][0]['extras']
     target_bones = rig['boneNames']
@@ -92,7 +116,7 @@ def build(gender):
     duration = buffer['duration']
     for frame in range(503):
         tick = round(frame * 65535 / 502)
-        pose, _ = corrected_locals(native, player, duration * tick / 65535)
+        pose, _ = corrected_locals(native, player, duration * tick / 65535, clavicles)
         for name in authored_joints:
             index = target_bones.index(name)
             q = pose[player.names[name]][1]

@@ -21,12 +21,21 @@ def between(a, b):
 RING_CENTER = .084  # native prop, metres from hinge to wrist opening
 RING_SCALE = 1.12
 WRIST_OFFSET = .008  # towards the fingers from the hand bone
+# Pivot of the positive-X barrel on the vanilla int_misc_002__handcuffs_a rig.
+# The barrel runs along prop Y. Ring meshes are recentered before scaling.
+HINGE_PIN = [.00920191407, .000293579098, .000038533206]
+# Mesh-to-hand mounts (RED coordinates), clocked around each wrist so the
+# locks face each other with the ring normal along the hand's long axis.
+RING_MOUNTS = {
+    'female': {'Left': [-.30629746, .63732399, -.30629746, .63732399],
+               'Right': [.66088180, -.25146620, -.66088180, .25146620]},
+    'male': {'Left': [-.43737106, .55561367, -.43737106, .55561367],
+             'Right': [.57582922, -.41039092, -.57582922, .41039092]}}
 
 
-def hinge_from_hand(world, player, side, sign):
+def waist_pose_anchor(world, player, side, sign):
     position, rotation, _ = world[player.names[side+'Hand']]
-    # In RED the ring's +X (toward the left ring's lock) maps to wrist -Y.
-    # Convert the wrist-local offset to glTF before composing the transforms.
+    # Keep the authored elbow/palm posture as the starting pose for the pin fit.
     offset = [sign * WRIST_OFFSET, 0, sign * RING_CENTER * RING_SCALE]
     return add(position, rotate(rotation, offset))
 
@@ -52,6 +61,56 @@ def arm_twist(player, pose, side):
     return math.degrees(2 * math.atan2(dot(delta[:3], axis), delta[3])), axis
 
 
+def common_reach(centers, radii, preferred):
+    """Point on the intersection of two reach spheres nearest to preferred."""
+    span = math.dist(*centers)
+    assert abs(radii[0] - radii[1]) < span < sum(radii)
+    normal = unit(sub(centers[1], centers[0]))
+    along = (radii[0]**2 - radii[1]**2 + span**2) / (2 * span)
+    center = add(centers[0], scale(normal, along))
+    delta = sub(preferred, center)
+    radial = unit(sub(delta, scale(normal, dot(delta, normal))))
+    return add(center, scale(radial, math.sqrt(radii[0]**2 - along**2)))
+
+
+def fit_hinge(player, pose, mounts):
+    """Close the common pin by swinging the arms, preserving their elbow bends."""
+    world = player.world_transforms(pose)
+    sides = ('Left', 'Right')
+    arms = [player.names[s+'Arm'] for s in sides]
+    hands = [player.names[s+'Hand'] for s in sides]
+    wrists = [world[hand][0] for hand in hands]
+    rotations = [world[hand][1] for hand in hands]
+    barrel_axes, pin_offsets = [], []
+    for side, sign, rotation in zip(sides, (1, -1), rotations):
+        mount = qmul(axis_angle([1, 0, 0], -90), mounts[side])
+        barrel_axes.append(rotate(qmul(rotation, mount), [0, 1, 0]))
+        pin = scale(add(HINGE_PIN, [sign * RING_CENTER, 0, 0]), RING_SCALE)
+        pin_offsets.append(add([sign * WRIST_OFFSET, 0, 0], rotate(mount, pin)))
+
+    # Split the off-axis correction between wrists. Relative rotation about
+    # the common barrel axis is free, giving the hinge one degree of freedom.
+    axis = unit(add(*barrel_axes))
+    rotations = [qmul(between(barrel, axis), q) for barrel, q in zip(barrel_axes, rotations)]
+    offsets = [rotate(q, offset) for q, offset in zip(rotations, pin_offsets)]
+    # Orient the whole assembly along the original wrist span. Otherwise a
+    # small difference in the two arm pitches can drag both hands to one side.
+    aim = between(sub(offsets[0], offsets[1]), sub(wrists[1], wrists[0]))
+    rotations = [qmul(aim, q) for q in rotations]
+    offsets = [rotate(aim, v) for v in offsets]
+    centers = [add(world[arm][0], offset) for arm, offset in zip(arms, offsets)]
+    radii = [math.dist(world[arm][0], wrist) for arm, wrist in zip(arms, wrists)]
+    preferred = scale(add(add(wrists[0], offsets[0]), add(wrists[1], offsets[1])), .5)
+    pin = common_reach(centers, radii, preferred)
+    for arm, hand, wrist, rotation, offset in zip(arms, hands, wrists, rotations, offsets):
+        start = world[arm][0]
+        swing = between(sub(wrist, start), sub(sub(pin, offset), start))
+        parent = player.parents[arm]
+        pose[arm][1][:] = qmul(inverse(world[parent][1]), qmul(swing, world[arm][1]))
+        forearm = player.parents[hand]
+        pose[hand][1][:] = qmul(inverse(qmul(swing, world[forearm][1])), rotation)
+
+
 def taper_forearms(player, pose):
     # Let the forearms taper gently from the wider elbows toward the cuffs.
     world = player.world_transforms(pose)
@@ -72,7 +131,7 @@ def native_clavicles(native):
     return {side: list(source[native.names[side+'Shoulder']][1]) for side in ('Left', 'Right')}
 
 
-def corrected_locals(native, player, time):
+def corrected_locals(native, player, time, body_clavicles=None):
     source = native.local_transforms('stand__2h_cuffed_back__01', time)
     pose = {i: (list(n.get('translation', [0, 0, 0])), list(n.get('rotation', [0, 0, 0, 1])),
                 list(n.get('scale', [1, 1, 1]))) for i, n in enumerate(player.g['nodes'])}
@@ -88,7 +147,7 @@ def corrected_locals(native, player, time):
             pose[i][1][:] = source[native.names[name]][1]
     # Pull the shoulder blades back and down as in the native clip. This is a
     # constant, so running still cannot swing the wrists apart.
-    for side, rotation in native_clavicles(native).items():
+    for side, rotation in (body_clavicles or native_clavicles(native)).items():
         pose[player.names[side+'Shoulder']][1][:] = rotation
     # In this rig Shoulder is the clavicle. Arm pivots at the humeral head.
     # Each half of the hinge can swing on a sphere around its shoulder.
@@ -97,17 +156,10 @@ def corrected_locals(native, player, time):
     world = player.world_transforms(pose)
     sides = ('Left', 'Right')
     starts = [world[player.names[s+'Arm']][0] for s in sides]
-    hinges = [hinge_from_hand(world, player, s, sign) for s, sign in zip(sides, (1, -1))]
-    left_radius, right_radius = [math.dist(a, b) for a, b in zip(starts, hinges)]
-    span = math.dist(*starts)
-    assert abs(left_radius-right_radius) < span < left_radius+right_radius
-    axis = unit(sub(starts[1], starts[0]))
-    along = (left_radius**2 - right_radius**2 + span**2) / (2 * span)
-    center = add(starts[0], scale(axis, along))
+    hinges = [waist_pose_anchor(world, player, s, sign) for s, sign in zip(sides, (1, -1))]
+    radii = [math.dist(a, b) for a, b in zip(starts, hinges)]
     waist = add(world[player.names['Spine3']][0], [0, -.24, .24])
-    toward = sub(waist, center)
-    radial = unit(sub(toward, scale(axis, dot(toward, axis))))
-    target = add(center, scale(radial, math.sqrt(left_radius**2 - along**2)))
+    target = common_reach(starts, radii, waist)
     for side, start, hinge in zip(sides, starts, hinges):
         arm = player.names[side+'Arm']
         shoulder = player.parents[arm]
@@ -121,7 +173,9 @@ def corrected_locals(native, player, time):
         upper = sub(world[forearm][0], world[arm][0])
         pitch = math.atan2(upper[2], -upper[1]) - math.radians(20)
         side_sign = 1 if side == 'Left' else -1
-        lateral = math.radians(11.5 * side_sign)
+        # The shorter female clavicles put the elbow closer to the midline.
+        # Ease the inward swing to leave room between the two wrist locks.
+        lateral = math.radians((8 if body_clavicles else 11.5) * side_sign)
         direction = [math.sin(lateral), -math.cos(lateral)*math.cos(pitch),
                      math.cos(lateral)*math.sin(pitch)]
         # Retain the rearward roll that clears the fingers past the lower back.
@@ -145,6 +199,7 @@ def corrected_locals(native, player, time):
         forearm_axis = player.g['nodes'][hand]['translation']
         pose[hand][1][:] = qmul(axis_angle(forearm_axis, -excess * WRIST_TWIST_SHARE), pose[hand][1])
     taper_forearms(player, pose)
+    fit_hinge(player, pose, RING_MOUNTS['female' if body_clavicles else 'male'])
     return pose, branches
 
 

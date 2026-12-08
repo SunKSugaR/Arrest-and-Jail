@@ -15,14 +15,15 @@ function Diagnostics.collect(api)
         if not ok then report.errors[#report.errors+1]=label..': '..tostring(err) end
     end
     attempt('escapeDoor',function()
-        local prison=api.prison
+        local runtime=api.prison and api.prison.session.runtime
+        local prison=runtime and runtime.facility
         local state=api:readState()
         report.escapeDoor={phase=state.phase,remaining=state.remaining,facility=state.facilityId,
             blindfolded=api:fact('blindfolded'), escapeCase=api:fact('escapeCase'),
             confinementCompleted=api:fact('confinementCompleted'),offer=api:fact('escapeHack'),
             severeEnabled=api.config.severeArrestEnabled,ready=prison and prison.ready or false}
-        if prison and prison.bridge and prison.doorID then
-            report.escapeDoor.scanner=prison.bridge:EscapeDiagnostic(prison.doorID)
+        if prison and prison.probe and prison.owner then
+            report.escapeDoor.scanner=prison.probe:EscapeDiagnostic(prison.owner.doorID)
         end
     end)
     attempt('policeAI',function()

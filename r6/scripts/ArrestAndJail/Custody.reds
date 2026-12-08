@@ -179,7 +179,12 @@ public class AAJCustodySystem extends ScriptableSystem {
     let count = 0;
     let i = 0;
     while i < ArraySize(this.entries) {
-      if this.entries[i].attributeWarning || this.entries[i].structureWarning { count += 1; }
+      let entry = this.entries[i];
+      // Older ledgers can contain wardrobe preview instances. Their generated
+      // stats can change across a load. Keep the raw comparison in Audit().
+      if entry.structureWarning || (entry.attributeWarning && !ItemID.HasFlag(entry.item, gameEItemIDFlag.Preview)) {
+        count += 1;
+      }
       i += 1;
     }
     return count;
@@ -497,8 +502,17 @@ public class AAJCustodySystem extends ScriptableSystem {
     return false;
   }
 
-  private final func Protection(player: ref<GameObject>, data: wref<gameItemData>) -> String {
+  private final func Protection(player: ref<GameObject>, data: wref<gameItemData>, opt enrolling: Bool) -> String {
     let id = data.GetID();
+    // Apply admission policy when building the ledger. Older saves must still
+    // finish transfers they journaled before these exclusions existed.
+    if enrolling {
+      if ItemID.HasFlag(id, gameEItemIDFlag.Preview) { return "preview_instance"; }
+      let record = ItemID.GetTDBID(id);
+      // Lizzie's Braindances watches the player's inventory count for these
+      // consumables. Moving the last chip can launch its Extended Reality UI.
+      if record == t"Items.chip_LizziesBDs" || record == t"Items.braindances_LizziesBDs" { return "braindance_access_item"; }
+    }
     let category = RPGManager.GetItemCategory(id);
     let kind = data.GetItemType();
     if ItemID.GetTDBID(id) == ItemID.GetTDBID(MarketSystem.Money()) { return "money"; }
@@ -556,7 +570,7 @@ public class AAJCustodySystem extends ScriptableSystem {
       this.recaptureCollected = recapture;
       let i = 0;
       while i < ArraySize(items) {
-        let reason = this.Protection(player, items[i]);
+        let reason = this.Protection(player, items[i], true);
         if Equals(reason, "") {
           let entry = new AAJCustodyEntry();
           entry.item = items[i].GetID();

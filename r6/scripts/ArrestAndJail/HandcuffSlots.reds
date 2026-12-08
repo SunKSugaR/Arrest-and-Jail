@@ -2,12 +2,10 @@
 // slot list on a live player: the native call replaces all existing slots.
 public class AAJRegisterHandcuffSlot extends ScriptableTweak {
   protected func OnApply() -> Void {
-    let batch = TweakDBManager.StartBatch();
     if !IsDefined(TweakDBInterface.GetAttachmentSlotRecord(t"AttachmentSlots.AAJHandcuffs")) {
-      batch.CreateRecord(t"AttachmentSlots.AAJHandcuffs", n"AttachmentSlot_Record");
+      return;
     }
-    batch.SetFlat(t"AttachmentSlots.AAJHandcuffs.entitySlotName", "aaj_handcuffs");
-    batch.UpdateRecord(t"AttachmentSlots.AAJHandcuffs");
+    let batch = TweakDBManager.StartBatch();
     let templates = [
       r"base\\characters\\entities\\player\\player_wa_fpp.ent",
       r"base\\characters\\entities\\player\\player_wa_tpp.ent",
