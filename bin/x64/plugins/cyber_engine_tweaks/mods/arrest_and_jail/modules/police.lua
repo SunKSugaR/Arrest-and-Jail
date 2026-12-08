@@ -17,23 +17,19 @@ end
 function Police:update()
     if not self.api:canAct() or (self.api.nativeSleep and self.api.nativeSleep:active()) then self:reset();return end
     local state=self.api:readState()
-    local accepted=state.phase==3
+    local config=self.config
     local heat=self.api:stars()
-    local policy=heat>0 and Profiles.forPursuit(self.config,heat,state.escapeCase)
-    local jail=policy and self.api:locations(policy.facilityId)
-    local pursuit=self.config.policeControlAI and self.config.knockdownArrest and state.phase==0
-        and policy~=nil and policy~=false and Core.validPosition(jail)
-    if not accepted and not pursuit then self:reset(heat==0 and state.phase==0);return end
-    self.bridge=self.bridge or self.api:policeBridge()
-    if not self.bridge then
-        if not self.warned then self.api:notify(L("AAJ-UI-159"));self.warned=true end
-        return
-    end
-    if pursuit and not self.bridge:KnockdownReady() and not self.warned then
-        self.api:notify(L("AAJ-UI-160"))
+    local policy=config.policeControlAI and config.knockdownArrest and heat>0
+        and Profiles.forPursuit(config,heat,state.escapeCase)
+    local destination=policy and self.api:locations(policy.facilityId)
+    local bridge=self.bridge or self.api:policeBridge()
+    local result=AAJPoliceEncounter.Update(self.api:player(),bridge,self.bridge~=nil,Core.validPosition(destination),
+        config.policeApproachDistance,config.policeCommandSeconds,config.policeRetrySeconds,config.policeWarningSeconds or 8)
+    if result=='idle' then self.bridge=nil;self.warned=false;return end
+    self.bridge=bridge
+    if not self.warned and (result=='missing' or result=='unsupported') then
+        self.api:notify(result=='missing' and L("AAJ-UI-159") or L("AAJ-UI-160"))
         self.warned=true
     end
-    self.bridge:Tick(self.api:player(),pursuit,accepted,self.config.policeApproachDistance,
-        self.config.policeCommandSeconds,self.config.policeRetrySeconds,self.config.policeWarningSeconds or 8)
 end
 return Police

@@ -40,15 +40,13 @@ function Custody:endRecaptureAttempt()
 end
 function Custody:restore()
     local b=self:bridge()
-    if not b then return false,L("AAJ-UI-089") end
-    if b:Phase()~=3 and b:Pending() then b:BeginReturn() end
-    local result=b:Return(self.api:player())
-    if result==2 then result=0 end
-    if result<0 then
+    local result=AAJSentenceCheckout.ReturnProperty(self.api:player(),b)
+    if result=='unavailable' then return false,L("AAJ-UI-089") end
+    if result=='failed' then
         self:capture('return_failed',true)
         return false,L("AAJ-UI-090")..b:Problem()..L("AAJ-UI-091")
     end
-    if result==0 then return false,L("AAJ-UI-092") end
+    if result=='returning' then return false,L("AAJ-UI-092") end
     self:capture('return_complete')
     return true
 end
@@ -64,27 +62,12 @@ function Custody:checkoutNotice(result, showReturn)
         self:notice(L("AAJ-UI-092"))
     end
 end
-function Custody:update(state)
-    if (state.escapeCase or 0)>0 then return end
-    local b=self:bridge()
-    if not b then return end
-    if state.gearRecovery==1 then
-        -- Snapshot retries belong to the emergency checkout that requested them.
-        if state.phase~=0 or self.api:collectPrisonGear() then self.api:setFact('gearRecovery',0) end
-    end
-    if state.phase==0 and b:GearPending() then
-        b:RetryGearReturn(self.api:player())
-    end
-    if not b:Pending() then return end
-    if b:Phase()==3 then
-        -- Keep preview.7's existing ledger and container; repair only its known latch.
-        if b:RecoverLegacyReturn() then self:capture('legacy_return_resumed') end
-    end
-    -- Recover interrupted cancellation/booking rollback even after a save reload.
-    if state.phase==0 or (state.phase~=2 and (state.custodyPolicy or 0)==0) then
+function Custody:update()
+    local action=AAJSentenceCheckout.PrepareRecovery(Game.GetQuestsSystem(),self.api:player(),self:bridge())
+    if action=='legacy' or action=='legacy_return' then self:capture('legacy_return_resumed') end
+    if action=='return' or action=='legacy_return' then
         local done,message=self:restore()
-        if done then self:notice(self:returnNotice())
-        else self:notice(message) end
+        self:notice(done and self:returnNotice() or message)
     end
 end
 function Custody:notice(message)
@@ -93,15 +76,11 @@ function Custody:notice(message)
     if message and (message~=self.lastNotice or self.api.message~=message) then self.lastNotice=message;self.api:notify(message) end
 end
 function Custody:retry()
-    local state=self.api:readState()
-    if (state.escapeCase or 0)>0 or (state.phase~=0 and (state.phase~=2 or state.releaseArrived~=1)) then
-        return self.api:notify(L("AAJ-UI-093"))
-    end
+    local result=AAJSentenceCheckout.RetryProperty(Game.GetQuestsSystem(),self.api:player(),self:bridge())
+    if result=='blocked' then return self.api:notify(L("AAJ-UI-093")) end
     self.lastNotice=nil
-    self:abort()
-    if state.phase==2 then return self:notice(L("AAJ-UI-092")) end
-    local done,message=self:restore()
-    self:notice(done and self:returnNotice() or message)
+    if result=='unavailable' then return self:notice(L("AAJ-UI-089")) end
+    self:checkoutNotice(result,true)
 end
 function Custody:returnNotice()
     local b=self:bridge()

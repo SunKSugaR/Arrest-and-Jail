@@ -48,6 +48,11 @@ Game={GetScriptableServiceContainer=function()return {GetService=function(_,name
 end}end}
 CName={new=function(v)return v end}
 local state={phase=1}
+local originalGameInstance=GameInstance
+GameInstance={GetQuestsSystem=function()return {GetFact=function(_,key)
+    return state[assert(key:match('^arrest_jail_v1_(.+)$'))] or 0
+end}end}
+function player:GetGame()return Game end
 local api={player=function()return player end,readState=function()return state end,
     notify=function(_,message)notices[#notices+1]=message end,
     canAct=function()error('Menus and owned sleep must not interrupt the restriction lease')end}
@@ -142,6 +147,7 @@ wardrobe='已从衣柜戴上手铐，取下需要钥匙。';keyNotice=true;asser
 assert(#notices==before+2 and notices[before+1]:find('衣柜',1,true) and notices[before+2]:find('没收',1,true))
 assert(r:sync());assert(#notices==before+2)
 HandcuffItem.ready=oldItemReady;HandcuffItem.error=nil
+GameInstance=originalGameInstance
 Game,CName,TweakDB=oldGame,oldCName,oldTweakDB
 Restrictions.recordsReady,Restrictions.recordError=oldReady,oldError
 print('Restrictions: read-only record checks, independent policies, release/load cleanup, sleep/menu lease, throttling and resource failure passed; native effects/lock/watchdog require runtime verification')

@@ -1,4 +1,6 @@
 local Custody=require('modules/custody')
+local originalGame=Game
+Game={}
 local originalIO=io
 local files,writes={},0
 local failWrite=false
@@ -30,7 +32,18 @@ local function fixture()
     function a:player()return {} end
     function a:notify(t)self.notices=self.notices+1;self.message=t end
     function a:readState()return self.state end
-    return Custody.new(a),a,b
+    local quests={}
+    function quests:GetFact(key)return a.state[assert(key:match('^arrest_jail_v1_(.+)$'))] or 0 end
+    function quests:SetFact(key,value)a.state[assert(key:match('^arrest_jail_v1_(.+)$'))]=value end
+    function b:StartGearReturn()return a.ready==true end
+    local c=Custody.new(a)
+    function c:update(state)
+        a.state=state
+        Game.GetQuestsSystem=function()return quests end
+        Custody.update(self)
+    end
+    Game.GetQuestsSystem=function()return quests end
+    return c,a,b
 end
 do
     local c,a,b=fixture();b.result=2
@@ -124,8 +137,6 @@ do
     c:update({phase=2,releaseArrived=1});c:update({phase=0})
     assert(b.gearRetries==1 and b.returns==0)
     a.state.gearRecovery=1
-    function a:collectPrisonGear()return self.ready end
-    function a:setFact(k,v)self.state[k]=v end
     c:update(a.state);assert(a.state.gearRecovery==1)
     a.ready=true;c:update(a.state);assert(a.state.gearRecovery==0)
 end
@@ -137,4 +148,5 @@ do
     a:notify('second booking failed')
     c:notice('returned');assert(a.message=='returned' and a.notices==n+2)
 end
+Game=originalGame
 print('Custody: bounded batching, explicit retry, preview.7 return recovery, diagnostic snapshots/deduplication/I/O isolation and save isolation passed; native transfers require gameplay testing')

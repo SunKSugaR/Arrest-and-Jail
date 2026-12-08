@@ -38,6 +38,43 @@ public abstract class AAJSentenceCheckout {
     return true;
   }
 
+  public static func ReturnProperty(player: ref<PlayerPuppet>, custody: ref<AAJCustodySystem>) -> String {
+    if !IsDefined(custody) { return "unavailable"; }
+    if custody.Pending() && custody.Phase() != 3 { custody.BeginReturn(); }
+    let result = custody.Return(player);
+    if result < 0 { return "failed"; }
+    if result != 1 { return "returning"; }
+    return "returned";
+  }
+
+  // Preserve the legacy audit before the caller advances the same ledger.
+  public static func PrepareRecovery(quests: ref<QuestsSystem>, player: ref<PlayerPuppet>, custody: ref<AAJCustodySystem>) -> String {
+    if !IsDefined(custody) || quests.GetFact(n"arrest_jail_v1_escapeCase") > 0 { return "idle"; }
+    let phase = quests.GetFact(n"arrest_jail_v1_phase");
+    if quests.GetFact(n"arrest_jail_v1_gearRecovery") == 1 && (phase != 0 || custody.StartGearReturn(player)) {
+      quests.SetFact(n"arrest_jail_v1_gearRecovery", 0);
+    }
+    if phase == 0 && custody.GearPending() { custody.RetryGearReturn(player); }
+    if !custody.Pending() { return "idle"; }
+    let resumed = custody.Phase() == 3 && custody.RecoverLegacyReturn();
+    if phase == 0 || (phase != 2 && quests.GetFact(n"arrest_jail_v1_custodyPolicy") == 0) {
+      if resumed { return "legacy_return"; }
+      return "return";
+    }
+    if resumed { return "legacy"; }
+    return "idle";
+  }
+
+  public static func RetryProperty(quests: ref<QuestsSystem>, player: ref<PlayerPuppet>, custody: ref<AAJCustodySystem>) -> String {
+    let phase = quests.GetFact(n"arrest_jail_v1_phase");
+    if quests.GetFact(n"arrest_jail_v1_escapeCase") > 0
+      || (phase != 0 && (phase != 2 || quests.GetFact(n"arrest_jail_v1_releaseArrived") != 1)) { return "blocked"; }
+    if !IsDefined(custody) { return "unavailable"; }
+    custody.BeginReturn();
+    if phase == 2 { return "returning"; }
+    return AAJSentenceCheckout.ReturnProperty(player, custody);
+  }
+
   // Called after the restriction controller has observed the persisted arrival.
   // One native inventory burst per poll. Each retry uses the current save's ledger.
   public static func Settle(quests: ref<QuestsSystem>, time: ref<TimeSystem>, player: ref<PlayerPuppet>,
@@ -54,10 +91,8 @@ public abstract class AAJSentenceCheckout {
     if !AAJSentenceClock.SettleCheckout(quests, time) { return "inactive"; }
     let property = quests.GetFact(n"arrest_jail_v1_custodyPolicy") == 1 || custody.Pending();
     if property {
-      if custody.Pending() && custody.Phase() != 3 { custody.BeginReturn(); }
-      let result = custody.Return(player);
-      if result < 0 { return "failed"; }
-      if result != 1 { return "returning"; }
+      let result = AAJSentenceCheckout.ReturnProperty(player, custody);
+      if NotEquals(result, "returned") { return result; }
     }
     if quests.GetFact(n"arrest_jail_v1_gearCollected") != 1 { return "gear"; }
     if quests.GetFact(n"arrest_jail_v1_facilityId") == 2 && quests.GetFact(n"arrest_jail_v1_prisonMode") == 1

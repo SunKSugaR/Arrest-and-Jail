@@ -104,3 +104,28 @@ public class AAJArrestTransfer extends IScriptable {
     GameInstance.GetTeleportationFacility(player.GetGame()).Teleport(player, point, rotation);
   }
 }
+
+// Lua supplies the configured destination and command timings. Read live heat
+// and the saved acceptance marker before dispatching to the existing AI service.
+public abstract class AAJPoliceEncounter {
+  public static func Update(player: ref<PlayerPuppet>, bridge: ref<AAJPoliceAI>, wasActive: Bool, canPursue: Bool,
+                            radius: Float, duration: Float, cooldown: Float, warning: Float) -> String {
+    let quests = GameInstance.GetQuestsSystem(player.GetGame());
+    let phase = quests.GetFact(n"arrest_jail_v1_phase");
+    let heat = player.GetPreventionSystem().GetHeatStageAsInt();
+    let accepted = phase == 3;
+    let pursuit = phase == 0 && heat > 0u && canPursue;
+    if !accepted && !pursuit {
+      if IsDefined(bridge) {
+        if phase == 0 && heat == 0u { bridge.EndEncounter(); }
+        else { if wasActive { bridge.Reset(); } }
+      }
+      return "idle";
+    }
+    if !IsDefined(bridge) { return "missing"; }
+    let unsupported = pursuit && !bridge.KnockdownReady();
+    bridge.Tick(player, pursuit, accepted, radius, duration, cooldown, warning);
+    if unsupported { return "unsupported"; }
+    return "active";
+  }
+}

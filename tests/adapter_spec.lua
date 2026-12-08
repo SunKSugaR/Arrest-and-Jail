@@ -258,7 +258,6 @@ function player:IsDeadNoStatPool() return flags.dead end
 function player:IsReplacer() return flags.replacer end
 function player:IsJohnnyReplacer() return flags.johnny end
 function player:GetEntityID() return 1 end
-function player:GetGame() return {} end
 VehicleComponent={IsMountedToVehicle=function() error('CET must not call overloaded mount API') end}
 local arrestBridge={IsPlayerMounted=function(_,p) eq(p,player);return flags.actualMounted or false end,
     IsKnockedDown=function() return false end}

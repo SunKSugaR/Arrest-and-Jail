@@ -14,6 +14,10 @@ local function fixture()
     function api:locations(id) if not self.noJail and (id~=2 or self.severePlaced) then return {x=0,y=0,z=0,yaw=0} end end
     function api:policeBridge() if not self.missing then return bridge end end
     function api:player() return self end
+    function api:GetGame() return self end
+    api.quests={GetFact=function(_,key)assert(key=='arrest_jail_v1_phase');return api.phase end}
+    function api:GetPreventionSystem()return self end
+    function api:GetHeatStageAsInt()return self.heat end
     function api:notify(t) self.notices[#self.notices+1]=t end
     local config={policeControlAI=true,knockdownArrest=true,policeApproachDistance=20,policeCommandSeconds=4,policeRetrySeconds=6,
         policeWarningSeconds=8,offenderProfiles=require('modules/profiles').defaults,finePerStar=1000,secondsPerStar=60,gameHoursPerStar=6}

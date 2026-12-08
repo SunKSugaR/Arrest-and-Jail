@@ -181,7 +181,7 @@ registerForEvent('onUpdate',function(dt)
             stage='state_read'
             local state=api:readState()
             stage='custody_recovery'
-            api.custody:update(state)
+            api.custody:update()
             -- The facility update precedes restoration of the transient transfer.
             api.booking=state.phase==3 and state.prisonMode==1
             stage='prison_update'

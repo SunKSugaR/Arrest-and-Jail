@@ -111,10 +111,6 @@ function Adapter:arrestBridge()
 end
 
 function Adapter:player() return Game.GetPlayer() end
-function Adapter:collectPrisonGear()
-    local custody=self:custodyBridge()
-    return custody and custody:StartGearReturn(self:player())
-end
 function Adapter:custodyBridge()
     return Game.GetScriptableSystemsContainer():Get(CName.new('AAJCustodySystem'))
 end

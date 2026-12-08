@@ -46,7 +46,7 @@ function Restrictions:reset()
     self.elapsed=0;self.initialized=false;self.error=nil;self.warned=nil
 end
 
-function Restrictions:sync(state)
+function Restrictions:sync()
     local bridge=self:getBridge()
     if not bridge then
         self.error=L("AAJ-UI-187")
@@ -55,32 +55,20 @@ function Restrictions:sync(state)
     local player=self.api:player()
     local wardrobe=player and not self.api.loading and bridge:WardrobeSync(player) or ''
     if wardrobe~='' then self.api:notify(wardrobe) end
-    local unlocked=player and bridge:CustodyUnlocked(player) or false
-    local manual=player and bridge:ManualRequested(player) or false
-    state=state or self.api:readState()
-    local serving=(state.phase==1 or state.phase==2) and state.emergency~=1 and state.releaseArrived~=1
-    local handcuffs=serving and not unlocked and state.schema==2 and state.restraintPolicy==1 and self.config.severeHandcuffsEnabled==true
-    local combat=serving and (self.config.prisonCombatRestriction==true or handcuffs)
-    local police=serving and self.config.prisonPoliceSuppression==true
-    local blindfold=(serving and state.facilityId==2 and state.blindfolded==1) or (player and bridge:WearingBlindfold(player))
-    if self.api.loading or not player or (not combat and not police and not manual and not blindfold) then
-        bridge:Reset(player);self.error=nil;return true
-    end
-    -- Native scope also verifies save facts, player identity and distance. Menu
-    -- and AAJ sleep are intentionally not canAct gates: the lease must survive both.
-    local radius=tonumber(self.config.cellRadius)
-    if not radius or radius~=radius or radius<1 or radius>100 then
-        bridge:Reset(player);self.error=L("AAJ-UI-188");return false
-    end
-    local ready=bridge:Pulse(player,combat,police,radius+2,handcuffs and HandcuffItem.ready==true)
+    if self.api.loading or not player then bridge:Reset(player);self.error=nil;return true end
+    local result=AAJSentenceRestrictions.Sync(bridge,player,self.config.prisonCombatRestriction==true,
+        self.config.prisonPoliceSuppression==true,self.config.severeHandcuffsEnabled==true,tonumber(self.config.cellRadius) or 0,
+        Restrictions.recordsReady==true,HandcuffItem.ready==true)
+    if result=='idle' then self.error=nil;return true end
+    if result=='radius' then self.error=L("AAJ-UI-188");return false end
     if bridge:ConsumeKeyNotice() then self.api:notify(L("AAJ-UI-189")) end
     local trace=bridge.PreviewTrace and bridge:PreviewTrace() or ''
     if trace~='' then print('[Arrest and Jail] Preview: '..trace) end
-    if (combat or manual or blindfold) and not Restrictions.recordsReady then
+    if result=='records' then
         self.error=L("AAJ-UI-190")..tostring(Restrictions.recordError)
-    elseif (handcuffs or manual) and not HandcuffItem.ready then
+    elseif result=='item' then
         self.error=L("AAJ-UI-191")..tostring(HandcuffItem.error)
-    elseif not ready then self.error=L("AAJ-UI-192")
+    elseif result=='pending' then self.error=L("AAJ-UI-192")
     else self.error=nil end
     if self.error and self.warned~=self.error then
         self.warned=self.error;self.api:notify(self.error)
