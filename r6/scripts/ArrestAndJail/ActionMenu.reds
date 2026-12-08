@@ -38,13 +38,23 @@ private final func AAJPage(page: String) {
   switch page {
     case "main":
       this.AAJAdd("status", n"AAJ-UI-298");
-      this.AAJAdd("surrender", n"AAJ-UI-023");
+      let cfg = AAJSession.Get().runtime.config;
+      this.AAJAdd("surrender", n"AAJ-UI-023", " · " + AAJSettingsBridge.KeyLabel(cfg.surrenderKey));
       let debt = GameInstance.GetQuestsSystem(GetGameInstance()).GetFact(n"arrest_jail_v1_debt");
       this.AAJAdd("pay", n"AAJ-UI-022", s" (\(Max(0, debt)))");
       this.AAJAdd("emergency", n"AAJ-UI-003");
       this.AAJAdd("restraints", n"AAJ-UI-005");
       this.AAJAdd("facilities", n"AAJ-UI-006");
       this.AAJAdd("recovery", n"AAJ-UI-268");
+      let settings = GameInstance.GetScriptableServiceContainer().GetService(n"AAJSettingsBridge") as AAJSettingsBridge;
+      if !settings.IsAvailable() { this.AAJAdd("options", n"AAJ-UI-214"); }
+      break;
+    case "options":
+      let config = AAJSession.Get().runtime.config;
+      this.AAJAdd("bindSurrender", n"AAJ-UI-023", " · " + AAJSettingsBridge.KeyLabel(config.surrenderKey));
+      this.AAJAdd("bindPay", n"AAJ-UI-022", " · " + AAJSettingsBridge.KeyLabel(config.payKey));
+      this.AAJAdd("bindEmergency", n"AAJ-UI-259", " · " + AAJSettingsBridge.KeyLabel(config.emergencyKey));
+      this.AAJAdd("togglePoliceControl", n"AAJ-UI-208", " · " + GetLocalizedTextByKey(config.policeControlAI ? n"AAJ-UI-316" : n"AAJ-UI-317"));
       break;
     case "status":
       let world = GameInstance.GetScriptableServiceContainer().GetService(n"AAJPrisonWorld") as AAJPrisonWorld;
@@ -95,6 +105,7 @@ protected cb func OnMenuItemActivated(index: Int32, target: ref<ListItemControll
     case "restraints":
     case "facilities":
     case "recovery":
+    case "options":
       this.AAJPage(item.command);
       break;
     case "info": break;

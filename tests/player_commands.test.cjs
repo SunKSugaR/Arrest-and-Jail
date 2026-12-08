@@ -22,7 +22,8 @@ function method(file, name, args, globals, owner) {
   close--
   assert.ok(close > open)
   const body = source.slice(open + 1, close)
-    .replace(/\bn"/g, '"')
+    .replace(/\b[nt]"/g, '"')
+    .replace(/IntEnum<EInputKey>\(/g, '(')
     .replace(/ as \w+\b/g, '')
     .replace(/Cast<(?:Float|Int32)>\(/g, '(')
     .replace(/let (\w+): ref<\w+>;/g, 'let $1 = null;')
@@ -35,6 +36,62 @@ function method(file, name, args, globals, owner) {
     .replace(/\bif ([^{]+?) \{/g, 'if ($1) {')
   return vm.runInNewContext('(function(' + args.join(',') + '){' + body + '})', globals)
 }
+
+test('attached save reads live personal flats after early defaults and isolates control overrides', () => {
+  let flats = {}
+  let facts = new Map()
+  const read = (key, fallback) => flats[key] ?? fallback
+  const q = {GetFact: key => facts.get(key) ?? 0, SetFact: (key, value) => facts.set(key, value)}
+  const env = {TweakDBInterface: {GetInt: read, GetBool: read, GetFloat: read},
+    EInputKey: {IK_None: 0, IK_NumStar: 43}, Equals: (a,b) => a === b, NotEquals: (a,b) => a !== b,
+    EnumInt: Number}
+  const bridge = {config: {finePerStar: 1000, policeControlAI: false}, available: false,
+    EnsureSettings() {}, ReadKey: method('SettingsBridge','ReadKey',['q','fact','fallback'],env),
+    BindKey: method('SettingsBridge','BindKey',['q','slot','key'],env),
+    ForPlayer: method('SettingsBridge','ForPlayer',['q','panel'],env)}
+  flats = {'AAJPersonal.finePerStar':375, 'AAJPersonal.secondsPerStar':30, 'AAJPersonal.custodyEnabled':true,
+    'AAJPersonal.policeControlAI':true}
+  const c = bridge.ForPlayer(q, false)
+  assert.deepEqual([c.finePerStar,c.secondsPerStar,c.custodyEnabled,c.policeControlAI,c.surrenderKey], [375,30,true,true,43])
+  assert.equal(bridge.BindKey(q, 2, 43), false)
+  assert.equal(bridge.BindKey(q, 1, 27), true)
+  facts.set('arrest_jail_v1_prefPoliceControl', 1)
+  bridge.ForPlayer(q, false)
+  assert.deepEqual([c.surrenderKey,c.policeControlAI], [27,false])
+  const old = facts
+  facts = new Map()
+  bridge.ForPlayer(q, false)
+  assert.deepEqual([c.surrenderKey,c.policeControlAI], [43,true])
+  facts = old
+  assert.equal(bridge.BindKey(q, 1, 0), true)
+  bridge.ForPlayer(q, false)
+  assert.equal(c.surrenderKey, 0)
+  c.finePerStar = 710
+  bridge.ForPlayer(q, true)
+  bridge.available = true
+  bridge.ForPlayer(q, false)
+  assert.equal(c.finePerStar, 710)
+})
+
+test('capturing a key never dispatches the action being rebound', () => {
+  const saved = [], dispatched = []
+  const settings = {CommandForKey: () => 1, BindKey(q, slot, key) { saved.push([slot,key]); return true }}
+  const env = {NotEquals: (a,b) => a !== b, Equals: (a,b) => a === b, IsDefined: Boolean, IsNameValid: Boolean,
+    EInputKey: {IK_Escape: 'esc', IK_Backspace: 'back', IK_None: 'none'}, EInputAction: {IACT_Press: 'press'},
+    GameInstance: {GetScriptableServiceContainer: () => ({GetService: () => settings}), GetQuestsSystem: () => ({})}}
+  const session = {bindingSlot: 1, CurrentSession: () => 3, player: {GetGame: () => ({})},
+    Unavailable: () => '', Notice() {}, Execute(action) { dispatched.push(action) },
+    OnKey: method('Session','OnKey',['event'],env)}
+  const press = (key, action = 'press') => session.OnKey({GetKey: () => key, GetAction: () => action})
+  press('K','release'); press('K')
+  assert.deepEqual(saved, [[1,'K']]); assert.deepEqual(dispatched, [])
+  press('K')
+  assert.deepEqual(dispatched, ['surrender'])
+  session.bindingSlot = 2; press('esc')
+  session.bindingSlot = 2; press('back')
+  assert.deepEqual(saved, [[1,'K'],[2,'none']])
+  assert.deepEqual(dispatched, ['surrender'])
+})
 
 test('facility admission observes live walls, a ready locked door, and consecutive landings', () => {
   const player = {GetWorldPosition: () => feet, GetVelocity: () => ({Z: speed})}

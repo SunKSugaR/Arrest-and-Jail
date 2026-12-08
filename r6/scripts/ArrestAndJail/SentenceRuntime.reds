@@ -28,7 +28,7 @@ public class AAJSentenceRuntime extends IScriptable {
     this.confinement = new AAJConfinement();
     let services = GameInstance.GetScriptableServiceContainer();
     let settings = services.GetService(n"AAJSettingsBridge") as AAJSettingsBridge;
-    this.config = settings.GetSettings();
+    this.config = settings.ForPlayer(GameInstance.GetQuestsSystem(p.GetGame()), AAJSession.Get().HasCETPanel());
     this.arrest = services.GetService(n"AAJArrestBridge") as AAJArrestBridge;
     this.police = services.GetService(n"AAJPoliceAI") as AAJPoliceAI;
     this.custody = GameInstance.GetScriptableSystemsContainer(p.GetGame()).Get(n"AAJCustodySystem") as AAJCustodySystem;
@@ -38,6 +38,34 @@ public class AAJSentenceRuntime extends IScriptable {
     AAJPrisonNavigation.Get().Clear();
     if IsDefined(this.police) { this.police.EndEncounter(); }
     AAJPrisonRestrictions.Get().Reset(this.player);
+  }
+
+  public func ExportDiagnostics() -> CName {
+    let lines: array<String>;
+    let q = this.Quests();
+    let s = AAJSentenceSnapshot.Read(q);
+    let f = this.facility;
+    let debt = q.GetFact(n"arrest_jail_v1_debt");
+    ArrayPush(lines, s"phase=\(s.phase) facility=\(s.facilityId) selected=\(this.pref.selected) seconds=\(s.remaining) fine=\(s.fine) paid=\(s.paid) debt=\(debt) escape=\(s.escapeCase)");
+    ArrayPush(lines, s"cell=\(f.id) reason=\(f.reason) ready=\(f.ready) floor=\(f.floorReady) wallsNPC=\(f.wallNPC) wallsPlayer=\(f.wallPlayer)");
+    ArrayPush(lines, s"finePerStar=\(this.config.finePerStar) secondsPerStar=\(this.config.secondsPerStar) custody=\(this.config.custodyEnabled) severe=\(this.config.severeArrestEnabled)");
+    let importedFine = TweakDBInterface.GetInt(t"AAJPersonal.finePerStar", -1);
+    ArrayPush(lines, s"importedFinePerStar=\(importedFine) policeControlAI=\(this.config.policeControlAI) knockdownArrest=\(this.config.knockdownArrest) surrenderKey=\(this.config.surrenderKey) payKey=\(this.config.payKey) emergencyKey=\(this.config.emergencyKey)");
+    if IsDefined(this.police) { ArrayPush(lines, this.police.Diagnostic()); }
+    if IsDefined(this.arrest) { ArrayPush(lines, this.arrest.Diagnostic(this.player, this.config.knockdownDistance)); }
+    // These pre-annex placements remain available for support. New bookings
+    // use the fixed annex and serving saves carry their own coordinates.
+    let ids: array<TweakDBID> = [t"AAJPersonal.origin", t"AAJPersonal.severeOrigin", t"AAJPersonal.jail", t"AAJPersonal.release"];
+    for id in ids {
+      let p = AAJFacilityPreferences.ImportedPoint(id);
+      if IsDefined(p) { ArrayPush(lines, s"legacy \(TDBID.ToStringDEBUG(id)) x=\(p.x) y=\(p.y) z=\(p.z) yaw=\(p.yaw)"); }
+    }
+    if IsDefined(this.custody) {
+      ArrayPush(lines, this.custody.Summary());
+      for line in this.custody.Audit() { ArrayPush(lines, line); }
+    }
+    for entry in lines { ModLog(n"ArrestAndJail", entry); }
+    return AAJWriteDiagnostics(lines);
   }
 
   private func Quests() -> ref<QuestsSystem> { return GameInstance.GetQuestsSystem(this.player.GetGame()); }

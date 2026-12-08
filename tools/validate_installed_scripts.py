@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory(prefix='sources-', dir=WORK) as temporary:
             if base==GAME/'r6/scripts' and relative.parts[2].lower()=='arrestandjail':
                 continue
             if not args.all:
-                if base==GAME/'r6/scripts' and relative.parts[2] not in ('MaxTacRAM','VehicleTurretCore','EquipmentEx','immersive_third_person'):
+                if base==GAME/'r6/scripts' and relative.parts[2] not in ('MaxTacRAM','VehicleTurretCore','EquipmentEx','immersive_third_person','RedFileSystem','RedData'):
                     continue
                 if base==GAME/'red4ext/plugins' and relative.parts[2] not in ('Codeware','mod_settings','TweakXL','ArchiveXL'):
                     continue
@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix='sources-', dir=WORK) as temporary:
     passed=result.returncode==0 and output.is_file() and output.stat().st_size>0
     (WORK/'validation.json').write_text(json.dumps({'status':'passed' if passed else 'failed',
         'installed_sources':inventory,'aaj_sources':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in current.glob('*.reds')},
-        'scope':'all installed' if args.all else 'Codeware, TweakXL, ArchiveXL, Mod Settings, MaxTacRAM, VehicleTurretCore, EquipmentEx and immersive_third_person',
+        'scope':'all installed' if args.all else 'Codeware, TweakXL, ArchiveXL, Mod Settings, RedFileSystem, RedData, MaxTacRAM, VehicleTurretCore, EquipmentEx and immersive_third_person',
         'compiler':'0.5.31','staging_adjustments':staging_adjustments,'runtime_verified':False},indent=2),encoding='utf-8')
     print(f'Installed scripts: {len(inventory)}, compile: {"passed" if passed else "failed"}; {WORK / "compile.log"}')
     if not passed:

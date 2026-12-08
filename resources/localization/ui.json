@@ -1428,5 +1428,55 @@
     "key": "AAJ-UI-307",
     "en-us": "Using restraints",
     "zh-cn": "约束用具说明"
+  },
+  {
+    "key": "AAJ-UI-308",
+    "en-us": "Diagnostics sent to the ArrestAndJail game log channel. Install RedFileSystem for a text export.",
+    "zh-cn": "诊断信息已发送至 ArrestAndJail 游戏日志频道。安装 RedFileSystem 后可导出文本。"
+  },
+  {
+    "key": "AAJ-UI-309",
+    "en-us": "Diagnostics saved to r6/storages/ArrestAndJail/diagnostics.txt.",
+    "zh-cn": "诊断信息已保存至 r6/storages/ArrestAndJail/diagnostics.txt。"
+  },
+  {
+    "key": "AAJ-UI-310",
+    "en-us": "Could not write the AAJ diagnostic file. Check the RedFileSystem storage directory.",
+    "zh-cn": "无法写入 AAJ 诊断文件。请检查 RedFileSystem 存储目录。"
+  },
+  {
+    "key": "AAJ-UI-311",
+    "en-us": "Press the new key. Escape cancels. Backspace clears this binding.",
+    "zh-cn": "请按新键。Esc 取消，退格键清除绑定。"
+  },
+  {
+    "key": "AAJ-UI-312",
+    "en-us": "Unbound",
+    "zh-cn": "未绑定"
+  },
+  {
+    "key": "AAJ-UI-313",
+    "en-us": "Numpad *",
+    "zh-cn": "小键盘 *"
+  },
+  {
+    "key": "AAJ-UI-314",
+    "en-us": "Key binding updated for this save.",
+    "zh-cn": "已更新当前存档的按键绑定。"
+  },
+  {
+    "key": "AAJ-UI-315",
+    "en-us": "Another AAJ action already uses this key. Choose a different key.",
+    "zh-cn": "另一项 AAJ 操作已使用此键，请选择其他按键。"
+  },
+  {
+    "key": "AAJ-UI-316",
+    "en-us": "On",
+    "zh-cn": "开启"
+  },
+  {
+    "key": "AAJ-UI-317",
+    "en-us": "Off",
+    "zh-cn": "关闭"
   }
 ]

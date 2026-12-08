@@ -69,6 +69,36 @@ public class AAJFacilityPreferences extends IScriptable {
   public let selected: Int32 = 1;
   public let activeOrigin: ref<AAJSavedPosition>;
   public let previewReturn: ref<AAJSavedPosition>;
+
+  public static func ImportedPoint(id: TweakDBID) -> ref<AAJSavedPosition> {
+    if !TweakDBInterface.GetBool(id + t"_valid", false) { return null; }
+    let p = new AAJSavedPosition();
+    p.x = TweakDBInterface.GetInt(id + t"_x", 0);
+    p.y = TweakDBInterface.GetInt(id + t"_y", 0);
+    p.z = TweakDBInterface.GetInt(id + t"_z", 0);
+    p.yaw = TweakDBInterface.GetInt(id + t"_yaw", 0);
+    return AAJSavedPosition.Valid(p) ? p : null;
+  }
+
+  public func Restore(q: ref<QuestsSystem>) {
+    this.selected = q.GetFact(n"arrest_jail_v1_prefSelected");
+    if this.selected == 1 || this.selected == 2 {
+      this.activeOrigin = AAJSavedPosition.Read(q, "arrest_jail_v1_prefActive");
+      this.previewReturn = AAJSavedPosition.Read(q, "arrest_jail_v1_prefReturn");
+    } else {
+      this.selected = TweakDBInterface.GetInt(t"AAJPersonal.selected", 1) == 2 ? 2 : 1;
+      this.activeOrigin = AAJFacilityPreferences.ImportedPoint(t"AAJPersonal.activeOrigin");
+      this.previewReturn = AAJFacilityPreferences.ImportedPoint(t"AAJPersonal.previewReturn");
+    }
+  }
+
+  public func Save(q: ref<QuestsSystem>) {
+    q.SetFact(n"arrest_jail_v1_prefActive_valid", 0);
+    q.SetFact(n"arrest_jail_v1_prefReturn_valid", 0);
+    AAJSavedPosition.Write(q, "arrest_jail_v1_prefActive", this.activeOrigin);
+    AAJSavedPosition.Write(q, "arrest_jail_v1_prefReturn", this.previewReturn);
+    q.SetFact(n"arrest_jail_v1_prefSelected", this.selected);
+  }
 }
 
 public class AAJFacilityRuntime extends IScriptable {

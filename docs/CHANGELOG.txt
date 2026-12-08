@@ -1,5 +1,23 @@
 Arrest and Jail Changelog
 
+Version 1.0.0-preview.4 — Settings menu for CET-free upgrades
+
+• Core gameplay now runs in redscript. Arrest, jail, escape, recapture and release work without CET. Install CET or Mod Settings to customize the full set of gameplay options. CET adds its overlay, personal JSON reader and extended diagnostics.
+• The personal JSON importer fills missing AAJ menu settings and preserves existing menu values, bindings and other mods’ settings. Players who already converted their JSON can rerun the importer after installing Mod Settings.
+• The player completed the major gameplay checks on the CET-free upgrade from 0.10.2 with Mod Settings installed and confirmed Simplified Chinese and English switching.
+
+Version 1.0.0-preview.3 — Native settings and controls
+
+• Refresh imported gameplay settings when a save attaches. This fixes fallback fines and sentence lengths after early keyboard input.
+• Without CET and Mod Settings, surrender defaults to Numpad *. View or change the three bindings and toggle police warning and melee control from the pause menu. Save to keep changes for that character.
+• Native diagnostics now include the imported and effective fine, key bindings, police melee hits, knockdown requests and the observed player state.
+
+Version 1.0.0-preview.2 — Personal configuration without CET
+
+• Import the three personal JSON files from 0.10.2 for use with the native pause menu. Existing sentences continue using their saved location and admission rules.
+• Facility selection and the visit return point survive save and reload without the overlay.
+• Export native sentence, facility and custody diagnostics from Recovery. RedFileSystem adds a text file. CET remains available for its overlay and detailed JSON diagnostics.
+
 Version 1.0.0-preview.1 — Redscript migration preview
 
 This preview starts the 1.0.0 migration from CET Lua to redscript. It includes interface changes, safer prison transfers, and fixes for property custody, blindfolds, and handcuff animations.

@@ -1,6 +1,6 @@
 # Roadmap
 
-This roadmap tracks the next steps after 0.10.2. Current gameplay is in the [README](../README.md). Enable new workflows only after their facilities, recovery, and actual behaviour are validated.
+Phase 4 was accepted on 1.0.0-preview.4 after the upgrade from 0.10.2 without CET. Current gameplay is in the [README](../README.md).
 
 ## Release priorities
 
@@ -18,7 +18,7 @@ Preserve wanted snapshots, stop participating officers attacking after acceptanc
 
 ## Integration API for other mods
 
-Grow a documented redscript API as each gameplay system moves to its native owner. Today an integration with AAJ installed can call `AAJHandcuffEquipment.IsEquipped(player)` before starting an action that needs free hands. It checks the equipped item and continues to report cuffs while sleep suspends the pose. The following extensions are planned.
+Document the redscript interfaces that other mods can use. An integration with AAJ installed can call `AAJHandcuffEquipment.IsEquipped(player)` before starting an action that needs free hands. It checks the equipped item and continues to report cuffs while sleep suspends the pose. The following extensions are planned.
 
 1. **Read player state.** Start with worn restraints, the sentence phase and the current facility. Add an open escape case and, once bounty gameplay exists, bounty status and the wanted level on recognition. Publish what each value means, which API version introduced it, and how a caller detects an unavailable session during loading. Keep queries free of gameplay side effects. Give authors of optional integrations an example that works with AAJ installed and absent.
 2. **Offer tags where they help optional integrations.** The vanilla query `StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"AAJ_Cuffed")` could let a mod check for cuffs without importing an AAJ script class. `AAJ_Cuffed` is a candidate tag. AAJ would apply its own marker effect after confirming equipped cuffs, remove it on unlock and reconcile it from equipment on load. Prototype the marker with no animation, stat or control changes. Test manual and sentence cuffs, pose suspension, unlock and a switch to an uncuffed save. Keep multi-valued state such as the sentence phase in the query API.

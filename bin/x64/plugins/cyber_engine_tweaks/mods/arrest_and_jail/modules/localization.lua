@@ -288,6 +288,16 @@ local catalog = {
     ["AAJ-UI-304"]={"Restraints","约束"},
     ["AAJ-UI-306"]={"Recovery","恢复"},
     ["AAJ-UI-307"]={"Using restraints","约束用具说明"},
+    ["AAJ-UI-308"]={"Diagnostics sent to the ArrestAndJail game log channel. Install RedFileSystem for a text export.","诊断信息已发送至 ArrestAndJail 游戏日志频道。安装 RedFileSystem 后可导出文本。"},
+    ["AAJ-UI-309"]={"Diagnostics saved to r6/storages/ArrestAndJail/diagnostics.txt.","诊断信息已保存至 r6/storages/ArrestAndJail/diagnostics.txt。"},
+    ["AAJ-UI-310"]={"Could not write the AAJ diagnostic file. Check the RedFileSystem storage directory.","无法写入 AAJ 诊断文件。请检查 RedFileSystem 存储目录。"},
+    ["AAJ-UI-311"]={"Press the new key. Escape cancels. Backspace clears this binding.","请按新键。Esc 取消，退格键清除绑定。"},
+    ["AAJ-UI-312"]={"Unbound","未绑定"},
+    ["AAJ-UI-313"]={"Numpad *","小键盘 *"},
+    ["AAJ-UI-314"]={"Key binding updated for this save.","已更新当前存档的按键绑定。"},
+    ["AAJ-UI-315"]={"Another AAJ action already uses this key. Choose a different key.","另一项 AAJ 操作已使用此键，请选择其他按键。"},
+    ["AAJ-UI-316"]={"On","开启"},
+    ["AAJ-UI-317"]={"Off","关闭"},
 }
 -- Remember recent rendered messages so the CET panel can refresh its last notice
 -- after a language change, including formatted values. History is bounded.

@@ -18,7 +18,7 @@ import tempfile
 import time
 from zipfile import ZipFile
 
-from release import DEFAULT_GAME, ITEM_TWEAK, ROOT, RUNTIME_PACKAGE
+from release import DEFAULT_GAME, IMPORT_TOOL, ITEM_TWEAK, ROOT, RUNTIME_PACKAGE
 
 MOD = 'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail/'
 SCRIPTS = 'r6/scripts/ArrestAndJail/'
@@ -40,7 +40,7 @@ def runtime_path(name):
     p = PurePosixPath(name)
     if chr(92) in name or ':' in name or p.is_absolute() or '..' in p.parts or str(p) != name:
         raise ValueError(f'Unsafe package path: {name}')
-    if not (name == ITEM_TWEAK or name in ASSETS or name.startswith(MOD) and name.endswith('.lua')
+    if not (name in (IMPORT_TOOL, ITEM_TWEAK) or name in ASSETS or name.startswith(MOD) and name.endswith('.lua')
             or name.startswith(SCRIPTS) and name.endswith('.reds')):
         raise ValueError(f'Not an AAJ runtime file: {name}')
     return name
@@ -105,7 +105,7 @@ def check_vortex(game):
         raise ValueError('Unrecognized Vortex deployment manifest; cannot verify AAJ ownership')
     for row in data['files']:
         name = str(row.get('relPath', '')).replace(chr(92), '/').lower()
-        if name == ITEM_TWEAK.lower() or name.startswith((MOD.lower(), SCRIPTS.lower())) or name in {p.lower() for p in ASSETS}:
+        if name in (IMPORT_TOOL.lower(), ITEM_TWEAK.lower()) or name.startswith((MOD.lower(), SCRIPTS.lower())) or name in {p.lower() for p in ASSETS}:
             raise ValueError('AAJ is still deployed by Vortex. Remove AAJ there and click Deploy Mods once; other mods may stay enabled.')
 
 

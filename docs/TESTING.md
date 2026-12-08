@@ -1,8 +1,10 @@
 # Testing and verification limits
 
-Current version: **1.0.0-preview.1**. This is a regression guide for future changes and bug reproduction.
+Current version: **1.0.0-preview.4**. This is a regression guide for future changes and bug reproduction.
 
 ## Gameplay test record
+
+On 2026-12-08 the player reported completing the major gameplay checks for the phase 4 upgrade. The player then confirmed that switching between Simplified Chinese and English passed in the CET-free 1.0.0-preview.4 test profile with Mod Settings installed. This closed phase 4 acceptance.
 
 On 2026-12-06, the developer confirmed in game on 0.10.0-preview.3 that the scanner offered the ordinary cell door quickhack, V escaped, and police caught V again and returned V to jail.
 
@@ -11,6 +13,25 @@ On 2026-12-06, the developer reported in-game testing through 0.9.17, including 
 Known current annex issues are NPC wall clipping and visual inconsistencies from mixed assets. These remain release limitations rather than unfinished acceptance labels for every feature.
 
 For future sessions, record game/dependency versions, installation method, related mods, character/save, steps, expected/actual result, and diagnostics. Compilation, resource validation, and deployment are separate from the developer's gameplay test record.
+
+## Phase 4 upgrade acceptance
+
+The accepted upgrade used copies of the three personal JSON files, a 0.10.2 baseline, no CET loader and optional Mod Settings. The local `build/phase4-upgrade.json` records the original JSON hashes, 62 verified runtime files, 37 imported values and the player’s confirmation. `backups/phase4-accepted-preview4/` retains the local configuration and diagnostics. The test game copy was retired after acceptance.
+
+To reproduce the upgrade, use a separate installation and manual save slot. Install 0.10.2, copy the personal JSON and capture its hashes. Install Mod Settings, upgrade AAJ, run the importer twice and compare the source JSON hashes and installed files with the ZIP. Start a fresh process from that installation.
+
+1. Load a free-play save. Check Pause → Arrest and Jail, visit and return, change facilities, save and reload. Export diagnostics in Recovery. With RedFileSystem, read `r6/storages/ArrestAndJail/diagnostics.txt` for the selected facility, configured fine and sentence, imported coordinates and custody state.
+2. Press a key at the title screen before loading. Compare the imported and effective fine in diagnostics. Open Pause → Mod Settings → Arrest and Jail. Verify the imported fine, custody, sentence duration and severe arrest switches. Change a value, select Apply, export again and restore it. Rebind surrender, restart and check the displayed binding. Enable police warning and melee control, then take a real melee hit from an eligible officer during a one- or two-star pursuit after the warning. Export immediately and check melee hits, knockdown requests, actual knockdown entries and arrest status.
+3. Enter without a fine. Check the door and floor, then emergency release and remove cuffs. Compare balance and debt before and after. Surrender at one or two stars, check one charge at booking, then save and reload while serving. Use the bed, wake, leave and check the clock and the original stored items. Retry property return twice.
+4. With severe arrest enabled, test confinement at three or four stars. Escape an ordinary sentence, get caught again and verify the correct cell, restraints and eventual return. Switch between pre-arrest and serving save copies and check for duplicate debits, items or time advances.
+5. Check English and Chinese notices. In the regular CET collection, dispatch one native key and one panel action. Record one charge or state transition for each intended action.
+
+The numbered steps are the regression procedure. The recorded player confirmation covers the major gameplay checks and language switching in the CET-free profile. For a future change to the optional CET panel, check one key press and one panel action in the regular CET collection and record the observed result separately.
+
+## Targeted gameplay follow-up
+
+- In the regular CET collection, open the preview.4 panel, switch between its pages and dispatch a key action and a panel action on a save copy. Check for one state change or debit per input. The CET-free acceptance run exercised the pause menu.
+- The rare fall on distant no-fine admission has an automated rollback case. If it recurs in game, record the approach, return position, balance and debt. The annex wall-clipping and cuffed phone/smoking animation issues are tracked separately from the phase 4 upgrade.
 
 ## Offline checks
 
@@ -26,7 +47,7 @@ For changed scripts/resources, use [Development](DEVELOPMENT.md). Keep reports t
 
 ## Installation and facilities
 
-- One AAJ version installed; CET reports 1.0.0-preview.1 and no AAJ script errors. Personal data and other mods preserved.
+- One AAJ version installed. With CET, check the panel version and startup log. Without CET, check the native pause entry and redscript startup log. Personal data and other mods preserved.
 - Visit/test both cells from nearby and a distant district. For free entry, confirm the exterior loads first on a distant approach. The floor at the saved destination must support the player across consecutive polls before transfer and the player must settle before admission commits. On a fall through the entry or exterior, check the return to origin and unchanged balance and debt. Check floor, furniture, lighting, parking, and doorway clearance.
 - Both wall-query counts reach 5 before entry. Timeout returns to origin without fine or property loss.
 - Observe actual police paths along walls/doorways, distinguishing movement, animation displacement, and spawning inside. Record unit type and `fixedWorld`/`wallNPC`/`wallPlayer`.

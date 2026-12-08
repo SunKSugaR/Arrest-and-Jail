@@ -1,1 +1,1 @@
-Begins AAJ's 1.0.0 redscript migration with native session commands, sentence snapshots and fine payments. CET remains required. Fixes the reported phone and smoking animation conflict when cuffs are off.
+Core gameplay runs in redscript and works without CET. Install CET or Mod Settings to customize the full set of gameplay options. When upgrading without CET, the included importer carries forward personal JSON and fills missing AAJ menu settings.

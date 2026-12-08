@@ -1,19 +1,19 @@
 # Migrating AAJ gameplay to redscript
 
-Use the Nexus 0.10.2 release as the compatibility baseline. Move gameplay into redscript and keep Codeware, TweakXL, ArchiveXL and RED4ext as dependencies. Players can keep CET installed for other mods. Make each phase independently testable and choose the release version and date at packaging time.
+The migration used Nexus 0.10.2 as its save and personal-configuration baseline. In 1.0.0-preview.4, redscript owns core gameplay. Codeware, TweakXL, ArchiveXL and RED4ext remain required. CET supplies an optional interface, JSON configuration adapter and extended diagnostics.
 
-## Handoff for the next session (2026-12-08)
+## Accepted implementation (2026-12-08)
 
-Phase 3 is complete on `codex/pure-redscript-refactor`. The player accepted the native gameplay loop in the local 1.0.0-preview.1 build at `fd6ec32`. Resume at phase 4 with personal JSON upgrade compatibility and an end-to-end run in a clean profile without CET.
+Phase 3 is complete on `codex/pure-redscript-refactor`. The player accepted the native gameplay loop in the local 1.0.0-preview.1 build at `fd6ec32`. On preview.2 the player launched the CET-free upgrade and exported diagnostics. The selected severe cell and imported coordinates appeared, but the active fine was 1000 instead of 375 and the sentence length was 60 instead of 30. The player also reported missing key configuration and no apparent police melee knockdown. Preview.3 reads personal settings on player attachment, adds save-local controls and exposes hit and knockdown diagnostics. AAJ runs with defaults. The CET-free preview.4 acceptance profile includes optional Mod Settings to exercise gameplay configuration and key bindings. The upgrade importer seeds missing AAJ menu settings from personal JSON. The player subsequently reported completing the major gameplay checks. The player confirmed the final Simplified Chinese and English switching check on preview.4. Phase 4 acceptance is complete.
 
 | Area | Current ownership |
 |---|---|
 | Records and equipment (phase 1) | TweakXL and redscript register the restraints, vendor stock and prison effects. CET checks record readiness at startup. Custody now protects braindance access items and outfit previews. |
 | Session, input and menus (phase 2) | Redscript tracks the attached player and dispatches commands from key bindings, the CET panel and the native pause menu. Keep the CET settings/debug panel as the preferred interface when present. The native menu provides the fallback. Both display cell status. |
 | Money and sentences (phase 3) | Redscript owns sentence snapshots, transfer decisions and teleports, fine payments, the serving countdown, bed-scene acknowledgements, world-time settlement, release intent, walk-out confirmation and property checkout. The attached native session polls facility readiness and drives admission, release and restriction updates. Redscript observes confinement and escape, requests the initial pursuit and selects the recapture rank. |
-| CET independence (phase 4) | CET imports personal settings and facility preferences, presents its panel and writes diagnostic files. The eventual CET-free acceptance test must cover the full sentence lifecycle, settings and recovery controls. The optional overlay can continue to call the shared native commands. |
+| CET independence (phase 4) | Without CET, the standalone importer seeds Mod Settings gameplay options and TweakXL facility preferences. The native menu exports diagnostics. CET retains its panel and existing personal file adapter. The optional overlay can continue to call the shared native commands. |
 
-**Verification to carry forward.** The player confirmed the checkout build at `c8fa9ab` passed in game. The player also tested the confinement, escape and recapture build at `1d7585d` in game and reported no issues. The player reported successful in-game retests of the custody/restriction fixes and session/key dispatch. On the affected legacy save, selecting **Remove blindfold** once after loading cleared the stale preview and third-person appearance. The previous build at `dcbd7dc` passed the automated suite, offline script compilation and deployment verification for 48 files. The rare free-admission fall has an automated rollback case. An in-game retest of that case, the latest panel layout and an end-to-end run without CET remain open.
+**Verification to carry forward.** The player confirmed the checkout build at `c8fa9ab` passed in game. The player also tested the confinement, escape and recapture build at `1d7585d` in game and reported no issues. The player reported successful in-game retests of the custody/restriction fixes and session/key dispatch. On the affected legacy save, selecting **Remove blindfold** once after loading cleared the stale preview and third-person appearance. The previous build at `dcbd7dc` passed the automated suite, offline script compilation and deployment verification for 48 files. The rare free-admission fall has an automated rollback case. The rare fall and the latest CET panel layout were tracked separately from the CET-free acceptance run.
 
 ### Phase 3 implementation and integrated test
 
@@ -45,7 +45,9 @@ The player confirmed the restriction, police and property-recovery handoff on bu
 
 **In-game acceptance, 2026-12-08.** The player reported that both requested playthroughs passed on `fd6ec32`. The ordinary sentence covered surrender, a single fine after the cell door locked, and walking out after serving the sentence. The escape playthrough covered recapture into severe confinement, saving and loading during the sentence, and checkout with the balance and stored equipment checked.
 
-## Migration phases
+## Migration phases and historical handoffs
+
+The following entries record the implementation and acceptance criteria at each phase. The ownership table above describes preview.4.
 
 ### 0. Establish the baseline
 
@@ -75,11 +77,11 @@ Load the same save twice and confirm that one keypress invokes one action. Press
 
 **Session and key dispatch.** The player reported that the in-game session and binding retest passed on commit `f0d4f7e`. `Session.reds` listens for Codeware session boundaries, checks the attached controlled player and assigns each attachment a transient generation. A single key listener dispatches each unambiguous press with that generation. CET discards pending work when the session changes.
 
-**Manual debt payment.** The configured key and the CET panel call the same native session command. `DebtPayment.reds` reads the loaded save's debt and deducts up to the available balance. A rejected deduction leaves the debt intact. Phases 3 (accepted arrest) and 2 (release) protect transfers across loads. While Lua owns the sentence, it also supplies its pending transfer and release-timeout state at the moment of the request. The pause menu also reaches this command and shows the outstanding amount before selection.
+**Manual debt payment.** The configured key and both AAJ interfaces call the same native session command. `DebtPayment.reds` reads the loaded save’s debt and deducts up to the available balance. A rejected deduction leaves the debt intact. Phases 3 (accepted arrest) and 2 (release) protect transfers across loads. The pause menu shows the outstanding amount before selection.
 
 **Pause menu and command ownership.** The CET panel is the preferred frontend. Each pause-list rebuild asks the loaded panel whether it is available. Without a response, Pause > Arrest and Jail supplies the fallback controls. This presentation choice is independent of gameplay ownership. The menu and the CET panel share the same session dispatcher for payment, surrender, emergency recovery, all seven restraint actions, facility selection, visits, free admissions, property retries, legacy releases, support export and initialization retry. The pause list uses the game's keyboard, controller and pointer navigation. Browsing sends no gameplay command. Selecting an action resumes play and makes one attempt against the original attachment. A new pause menu, save switch or detach invalidates the selection. Regular key presses in menus are discarded.
 
-**Native and controller-backed actions.** Redscript handles the wallet, restraint requests and owned-sleep abort. At the phase 2 handoff the Lua controller still drove the restriction lease, accepted arrest, facility transfer, release checkout, property recovery and diagnostic files. The menu reports a missing controller before attempting those operations. Full CET-free play depends on moving these owners in phase 3 and the configuration and support paths in phase 4. The menu does not require Mod Settings.
+**Phase 2 controller responsibilities.** At the phase 2 handoff, redscript handled the wallet, restraint requests and owned-sleep abort. Lua still drove restrictions, arrest, transfer, checkout, property recovery and diagnostic exports. Phase 3 transferred the gameplay operations to redscript. Phase 4 added native settings import and support exports for CET-free play.
 
 **Restraint query for integrations.** Call `AAJHandcuffEquipment.IsEquipped(player)` on the attached player before starting an action that requires free hands. This public read-only redscript method checks for AAJ's cuff item in its attachment slot. It covers manual and sentence cuffs, including while the pose is suspended. An equip request or a prison combat restriction alone leaves the result false.
 
@@ -109,9 +111,9 @@ Preserve the `arrest_jail_v1_` quest facts, custody ledger, original ItemIDs, fa
 
 Keep the existing Lua tests as a behavioral reference and check the new implementation against the same examples. To roll back a test, restore the previous phase's package together with a copy of the save made before testing.
 
-## System design decisions for the next handoffs
+## Historical design decisions
 
-| Handoff | Current implementation and gap | Proposed boundary and acceptance check |
+| Handoff | Implementation at the time | Proposed boundary and acceptance check |
 |---|---|---|
 | Session and input (phase 2) | The pause menu, CET panel and configured bindings dispatch through the native session. Accepted arrest, return from a visit and release checkout reach the existing controller. | Exercise the native session with the optional panel unloaded. Run the full loop without CET once those owners move. |
 | Save format and sentence settlement (phase 3) | The native snapshot owns quest-fact persistence and native fine settlement commits the admission phase. CET converts between Lua world coordinates and integer thousandths. The native custody system owns the original-item ledger. | Verify interrupted checkout and a save switch during transfer in game. Preserve the snapshot and original ItemIDs as the transition owners move. |

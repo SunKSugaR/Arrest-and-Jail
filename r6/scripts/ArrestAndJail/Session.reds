@@ -23,6 +23,7 @@ public class AAJSession extends ScriptableService {
   private let delay: DelayID;
   private let lastTick: Float;
   private let lastNotice: String;
+  private let bindingSlot: Int32;
   private let menuBoard: ref<IBlackboard>;
   private let menuListener: ref<CallbackHandle>;
 
@@ -31,7 +32,9 @@ public class AAJSession extends ScriptableService {
     return this.preferences;
   }
 
-  public func OnFacilityPreferences(pref: ref<AAJFacilityPreferences>) {}
+  public func OnFacilityPreferences(pref: ref<AAJFacilityPreferences>) {
+    if IsDefined(this.player) { pref.Save(GameInstance.GetQuestsSystem(this.player.GetGame())); }
+  }
   public func OnGameplayText(message: String) {}
   public func OnCustodyAudit(reason: String, isError: Bool) {}
 
@@ -48,6 +51,7 @@ public class AAJSession extends ScriptableService {
   }
 
   private final func DropPlayer() {
+    this.bindingSlot = 0;
     if IsDefined(this.menuBoard) && IsDefined(this.menuListener) {
       this.menuBoard.UnregisterListenerBool(GetAllBlackboardDefs().UI_System.IsInMenu, this.menuListener);
     }
@@ -60,6 +64,7 @@ public class AAJSession extends ScriptableService {
   }
 
   private cb func OnMenuChanged(inMenu: Bool) {
+    if inMenu { this.bindingSlot = 0; }
     this.lastTick = EngineTime.ToFloat(GameInstance.GetEngineTime(GetGameInstance()));
     if inMenu && IsDefined(this.runtime) { this.runtime.Pause(); }
   }
@@ -184,6 +189,7 @@ public class AAJSession extends ScriptableService {
       this.player = player;
       this.generation += 1;
       this.runtime = new AAJSentenceRuntime();
+      if !this.HasCETPanel() { this.Preferences().Restore(GameInstance.GetQuestsSystem(player.GetGame())); }
       this.runtime.Attach(player, this.Preferences());
       this.lastTick = EngineTime.ToFloat(GameInstance.GetEngineTime(GetGameInstance()));
       this.menuBoard = GameInstance.GetBlackboardSystem(player.GetGame()).Get(GetAllBlackboardDefs().UI_System);
@@ -196,11 +202,22 @@ public class AAJSession extends ScriptableService {
 
   private cb func OnKey(event: ref<KeyInputEvent>) {
     if NotEquals(event.GetAction(), EInputAction.IACT_Press) { return; }
+    let origin = this.CurrentSession();
+    if origin == 0 { return; }
     let settings = GameInstance.GetScriptableServiceContainer().GetService(n"AAJSettingsBridge") as AAJSettingsBridge;
     if !IsDefined(settings) { return; }
+    if this.bindingSlot != 0 {
+      let slot = this.bindingSlot;
+      this.bindingSlot = 0;
+      let key = event.GetKey();
+      if Equals(key, EInputKey.IK_Escape) || IsNameValid(this.Unavailable(this.player, false)) { return; }
+      if Equals(key, EInputKey.IK_Backspace) { key = EInputKey.IK_None; }
+      let saved = settings.BindKey(GameInstance.GetQuestsSystem(this.player.GetGame()), slot, key);
+      this.Notice(this.player, saved ? n"AAJ-UI-314" : n"AAJ-UI-315");
+      return;
+    }
     let command = settings.CommandForKey(event.GetKey());
     if command == 0 { return; }
-    let origin = this.CurrentSession();
     switch command {
       case 1: this.Execute("surrender", origin, false, true); break;
       case 2: this.Execute("pay", origin, false, true); break;
@@ -270,6 +287,18 @@ public class AAJSession extends ScriptableService {
     }
     let result: CName;
     this.lastNotice = "";
+    if Equals(command, "bindSurrender") || Equals(command, "bindPay") || Equals(command, "bindEmergency") {
+      this.bindingSlot = Equals(command, "bindSurrender") ? 1 : (Equals(command, "bindPay") ? 2 : 3);
+      this.Notice(player, n"AAJ-UI-311");
+      return;
+    }
+    if Equals(command, "togglePoliceControl") {
+      let enabled = !this.runtime.config.policeControlAI;
+      this.runtime.config.policeControlAI = enabled;
+      GameInstance.GetQuestsSystem(player.GetGame()).SetFact(n"arrest_jail_v1_prefPoliceControl", enabled ? 2 : 1);
+      this.GameplayText(GetLocalizedTextByKey(n"AAJ-UI-208") + " · " + GetLocalizedTextByKey(enabled ? n"AAJ-UI-316" : n"AAJ-UI-317"));
+      return;
+    }
     if Equals(command, "pay") {
       let paid: Int32;
       let remaining: Int32;
@@ -297,8 +326,11 @@ public class AAJSession extends ScriptableService {
       if context.controllerReady { this.OnControllerCommand(command, this.generation); }
       return;
     }
-    if context.controllerReady && Equals(command, "export") {
-      this.OnControllerCommand(command, origin);
+    if Equals(command, "export") {
+      if context.controllerReady { this.OnControllerCommand(command, origin); }
+      else {
+        this.Notice(player, this.runtime.ExportDiagnostics());
+      }
     } else {
       this.Notice(player, n"AAJ-UI-297");
     }
