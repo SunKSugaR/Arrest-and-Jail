@@ -45,6 +45,10 @@ public class AAJConfinement extends IScriptable {
           this.returnOrigin = origin;
           AAJSavedPosition.Write(quests, "arrest_jail_v1_escapeRoom", origin);
         }
+        if facility == 2 && quests.GetFact(n"aaj_cuff_unlocked") != 1 && AAJHandcuffEquipment.IsEquipped(player) {
+          // Carry the worn pair into free roam before ending the sentence lease.
+          quests.SetFact(n"aaj_cuff_manual", 1);
+        }
         quests.SetFact(n"arrest_jail_v1_escapeCase", facility * 2);
         AAJSentenceSnapshot.Clear(quests);
         this.previous = position;

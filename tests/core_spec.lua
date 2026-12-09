@@ -10,6 +10,7 @@ GameInstance = {GetQuestsSystem=function(game) return game.quests end,
     GetTeleportationFacility=function(game) return game end}
 EPreventionSystemInstruction={Active=1}
 EPreventionHeatStage={Heat_3=3,Heat_5=5}
+AAJHandcuffEquipment = {IsEquipped=function(player) return player.wearingCuffs == true end}
 Max, FloorF = math.max, math.floor
 GameTime = {GetSeconds=function(n)return n end}
 NewObject = function(name)
@@ -82,8 +83,15 @@ local function fixture(stars, money)
     end
     function a:gameTime() return self.clock end
     local quests = {}
-    function quests:GetFact(key) return a.state[key:match('^arrest_jail_v1_(.+)')] or 0 end
-    function quests:SetFact(key,n) a.state[assert(key:match('^arrest_jail_v1_(.+)'))]=n end
+    a.cuffFacts = {}
+    function quests:GetFact(key)
+        if key:match('^aaj_cuff_') then return a.cuffFacts[key] or 0 end
+        return a.state[key:match('^arrest_jail_v1_(.+)')] or 0
+    end
+    function quests:SetFact(key,n)
+        if key:match('^aaj_cuff_') then a.cuffFacts[key]=n; return end
+        a.state[assert(key:match('^arrest_jail_v1_(.+)'))]=n
+    end
     local time = {}
     function time:GetGameTime() return a.clock end
     function time:SetGameTimeBySeconds(n)
@@ -824,28 +832,37 @@ test('ordinary escape requires a live outward crossing; heat loss preserves conf
     assert(a:serveRest(a.state.releaseTime));eq(a.state.remaining,0)
 end)
 
-test('direct confinement escape promotes to five stars and keeps the case across lost heat',function()
-    local Layout=require('modules/layout')
-    local c,a=fixture()
-    a.nativePrison,a.prisonLoaded=true,true
-    a.prison={isDoorOpen=function()return true end,secured=function()return true end}
-    local origin={x=20,y=30,z=2,yaw=20}
-    a.severeMeta=Layout.snapshot(origin,2)
-    a.severeCell,a.severeExit=a.severeMeta.jail,a.severeMeta.release
-    a.custody={pending=function()return false end,store=function(_,recapture)assert(not recapture);return 1 end}
-    function a:setFact(k,v)self.state[k]=v end
-    function a:clearState()self.state={phase=0,escapeCase=self.state.escapeCase}end
-    c:directJail(4);c:update(.25);c:update(.25)
-    eq(a.state.facilityId,2);eq(a.state.blindfolded,0);a.state.breached=1
-    a.location=Layout.world(origin,{x=0,y=-2.9,z=.04});c:update(.25)
-    a.location=Layout.world(origin,{x=0,y=-3.4,z=.04});c:update(.25)
-    eq(a.state.phase,0);eq(a.state.escapeCase,4)
-    c:reset();a.wanted=0;c:update(.25);c:update(.25);eq(a.state.escapeCase,3);eq(a.requestedHeat,5)
-    for _,heat in ipairs({5,3,1}) do a.wanted=heat;c:surrender();eq(c.pending,nil) end
-    a.custody={pending=function()return true end,retry=function()eq(a.state.escapeCase,0);a.returned=true end}
-    function a:collectPrisonGear()return self.canCollect==true end
-    c:startRelease(true);eq(a.state.escapeCase,0);eq(a.state.gearRecovery,1);assert(a.returned)
-end)
+for _,scenario in ipairs({
+    {name='wearing cuffs', worn=true, unlocked=0, expected=1},
+    {name='with loose cuffs', worn=false, unlocked=0, expected=0},
+    {name='after unlocking', worn=true, unlocked=1, expected=0},
+}) do
+    test('direct confinement escape ' .. scenario.name .. ' keeps five-star case across heat loss',function()
+        local Layout=require('modules/layout')
+        local c,a=fixture()
+        a.nativePrison,a.prisonLoaded=true,true
+        a.prison={isDoorOpen=function()return true end,secured=function()return true end}
+        local origin={x=20,y=30,z=2,yaw=20}
+        a.severeMeta=Layout.snapshot(origin,2)
+        a.severeCell,a.severeExit=a.severeMeta.jail,a.severeMeta.release
+        a.custody={pending=function()return false end,store=function(_,recapture)assert(not recapture);return 1 end}
+        function a:setFact(k,v)self.state[k]=v end
+        function a:clearState()self.state={phase=0,escapeCase=self.state.escapeCase}end
+        c:directJail(4);c:update(.25);c:update(.25)
+        eq(a.state.facilityId,2);eq(a.state.blindfolded,0);a.state.breached=1
+        a.wearingCuffs=scenario.worn
+        a.quests:SetFact('aaj_cuff_unlocked',scenario.unlocked)
+        a.location=Layout.world(origin,{x=0,y=-2.9,z=.04});c:update(.25)
+        a.location=Layout.world(origin,{x=0,y=-3.4,z=.04});c:update(.25)
+        eq(a.state.phase,0);eq(a.state.escapeCase,4)
+        c:reset();a.wanted=0;c:update(.25);c:update(.25);eq(a.state.escapeCase,3);eq(a.requestedHeat,5)
+        eq(a.quests:GetFact('aaj_cuff_manual'),scenario.expected)
+        for _,heat in ipairs({5,3,1}) do a.wanted=heat;c:surrender();eq(c.pending,nil) end
+        a.custody={pending=function()return true end,retry=function()eq(a.state.escapeCase,0);a.returned=true end}
+        function a:collectPrisonGear()return self.canCollect==true end
+        c:startRelease(true);eq(a.state.escapeCase,0);eq(a.state.gearRecovery,1);assert(a.returned)
+    end)
+end
 
 test('pending escape heat retries at two seconds and stops once observed',function()
     local c,a=fixture();a.state={phase=0,escapeCase=4}

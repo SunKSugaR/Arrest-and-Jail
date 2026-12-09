@@ -308,6 +308,7 @@ local catalog = {
     ["AAJ-UI-325"]={"The Nexus main file is a preview.","Nexus 主文件目前为预览版。"},
     ["AAJ-UI-326"]={"AAJ · Updates","AAJ · 更新通知"},
     ["AAJ-UI-327"]={"Hey V, a new version of Arrest and Jail is available on Nexus Mods. To stop automatic update checks, open Recovery in the AAJ overlay or Recovery and support in the AAJ pause menu, then turn off “Automatically check for updates (all saves)”.","V，Arrest and Jail 在 Nexus Mods 上发布了新版本。如果您需要停止自动检查更新，请前往 AAJ 面板的「恢复」或 AAJ 暂停菜单的「恢复与支持」，关闭「自动检查更新（所有存档）」。"},
+    ["AAJ-UI-328"]={"An NCPD officer recognized you. The jailbreak pursuit is back on.","一名 NCPD 警员认出了你。警方已恢复越狱追捕。"},
 }
 -- Remember recent rendered messages so the CET panel can refresh its last notice
 -- after a language change, including formatted values. History is bounded.

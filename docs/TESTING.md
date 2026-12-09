@@ -79,6 +79,11 @@ For changed scripts/resources, use [Development](DEVELOPMENT.md). Keep reports t
 
 ## Arrests and sentences
 
+On 2026-12-09, the player reported that fugitive recognition and handcuff retention after a confinement escape passed multiple rounds of in-game testing on the 1.0.0 build.
+
+- Escape the ordinary cell, lose all three stars outside, and save. Approach a patrol on foot from behind cover. Step into view within 15 metres and watch the native detection indicator. Break sight partway through, wait for suspicion to subside, then return to view until one officer fully detects V. Expect a single AAJ notice and three stars only after full detection. Repeat with two officers and after reloading the fugitive save. Check a civilian, a drone and a pre-escape save as controls.
+- Escape confinement with the cuffs equipped. Check the wrists and weapon restriction immediately outside, after losing five stars, and after reloading that save. Unlock the cuffs with a key or visit a ripperdoc, save and reload, and check that they stay off. Repeat the crossing with cuffs already removed. Full detection should still restore five stars in both cases. Use emergency recovery and revisit the patrol at zero stars to confirm the case is closed and the issued gear has been collected.
+
 - With ordinary property storage enabled, deposit an identifiable item. Hack the ordinary door during an eligible sentence. Step outside the door and back before reaching the exterior escape line. The ordinary sentence should continue. Cross the escape line, turn around at three stars and enter the same cell. Expect one transfer to confinement, a blindfold and one fine after the confinement door locks.
 - Repeat from an open escape case after losing heat. Pick up a second item, save outside and reload. Standing still or approaching only the corridor should leave the case open. Walk through the original door and finish confinement. Verify that both items return once and that reloading checkout preserves the balance and inventory. On a pre-escape save, walking through that door should have no recapture effect.
 

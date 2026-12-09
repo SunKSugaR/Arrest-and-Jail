@@ -45,7 +45,7 @@ Confinement escape now requests five stars and retains a special escape case aft
 In the 1.0.0 build, crossing back into the original ordinary cell with an open escape case starts confinement admission. The player confirmed the transfer in game on 2026-12-09. The escape case and property ledger survive a failed transfer in regression tests. Return after losing heat awaits in-game verification.
 
 - **Special custody.** Extend voluntary return to confinement escapees once the special facility supports admission and safe release.
-- **Bounty after evasion.** If the player evades the pursuit outside custody and heat falls to zero, keep a bounty on that save. An NCPD officer who subsequently sees and recognizes the player restarts pursuit at the escape's wanted level. The current levels are three stars for an ordinary escape and five for a confinement escape.
+- **Bounty after evasion.** With an open escape case and zero heat, human NCPD officers on foot within 15 metres can start detecting V. The game handles detection progress and decay for each officer. AAJ resumes the three- or five-star pursuit at full detection.
 
 Explore civilian reports as an optional extension. A witness could recognize the fugitive from the bounty or notice visible handcuffs on a fugitive in the street. Use the equipped-cuff query for the restraint cue and require an open bounty and a witness who can see the player. Manually worn cuffs alone should leave free play unaffected. Civilian recognition conditions and the delay before a report reaches NCPD remain design decisions.
 

@@ -3,6 +3,8 @@ Arrest and Jail Changelog
 Version 1.0.0 — Arrest and jail without CET
 
 • After an ordinary jailbreak, walking back into the original cell surrenders V to confinement, even after losing the police. Stored belongings stay in custody until release.
+• After V evades a jailbreak pursuit, nearby NCPD officers build suspicion through the game's detection system. Breaking sight before full detection gives V a chance to slip away. Full detection restores three stars after an ordinary jailbreak or five after a confinement jailbreak.
+• Handcuffs worn during a confinement jailbreak stay on when V crosses the exit, loses the police or reloads the fugitive save.
 • During confinement admission, AAJ gives the blindfold, outfit and cuff meshes time to appear before warning about equipment readiness. Missing records and persistent failures still trigger a warning.
 • With RedHttpClient and RedData installed, automatic Nexus update checks default to on and share one setting across characters and saves. The AAJ · Updates text names Arrest and Jail and explains how to turn checks off in Recovery. Manual checks remain available.
 

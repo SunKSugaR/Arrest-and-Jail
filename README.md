@@ -87,6 +87,10 @@ Cross the exterior corridor directly in front of the open door before the senten
 
 Walking back through the original cell door with an open ordinary escape case counts as surrender, even after the pursuit ends. AAJ transfers V to confinement and charges the recapture fine once the cell is secured. Returning only as far as the exterior corridor leaves V at large.
 
+After the stars clear, the escape case stays on that save. On foot, V can draw the attention of NCPD officers within 15 metres. Each officer uses the game's detection meter. Break their line of sight while suspicion is building to evade recognition. Once an officer fully detects V, AAJ reports the sighting and restores three stars for an ordinary jailbreak or five for a confinement jailbreak.
+
+If V escapes confinement wearing handcuffs, they stay on through evasion and saving and loading. V can still unlock them with a key or have a ripperdoc remove them.
+
 A direct three- or four-star admission leaves V able to scan. With a cyberdeck, the confinement door costs **6 RAM**. Cross the corridor before the sentence ends to trigger a five-star pursuit. The save keeps the special escape case and held property even if the stars disappear. Space admission is pending. Use emergency release while at large to close the case and recover property.
 
 Recapture after an ordinary escape adds a blindfold for that confinement sentence. The face-slot visor appears on the inventory and wardrobe puppets. In first person, the bed and door show dim object outlines within four metres. Nearby devices and characters can also show outlines when looked at. Entering scanner mode blacks out those contours too and displays a centred warning in the scanner UI colours. The blindfold prevents target scans, tags, scan pulses, target switching and quickhack uploads. Sleep at the bed to skip the sentence, then leave through the door. Older in-progress sentences without a recorded recapture keep their prior vision.

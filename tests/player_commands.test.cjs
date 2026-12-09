@@ -569,6 +569,89 @@ test('owned sleep bypasses only the scene tier and high-level gates', () => {
   }
 })
 
+test('bounty recognition uses each eligible officer’s native detection progress', () => {
+  const player = {GetGame() {}, GetWorldPosition: () => 0, GetEntityID: () => 1}
+  const makeOfficer = (affiliation = 'NCPD', type = 'human') => {
+    const sense = {visible: true, progress: 0, policies: [],
+      IsAgentVisible() { return this.visible }, GetDetection() { return this.progress },
+      ReevaluateDetectionOverwrite() { this.policies.push(shouldDetect.call(this, player)) }}
+    const officer = {distance: 10, GetWorldPosition() { return this.distance }, IsQuest: () => false,
+      GetRecord: () => ({Affiliation: () => ({Type: () => affiliation})}), GetSenses: () => sense,
+      IsAttached: () => true, GetNPCType: () => type, IsDeadNoStatPool: () => false, IsIncapacitated: () => false}
+    sense.GetOwner = () => officer
+    return officer
+  }
+  const candidates = [makeOfficer(), makeOfficer(), makeOfficer('Civilian'), makeOfficer('NCPD','drone')]
+  const [first, second] = candidates
+  const env = {IsDefined: Boolean, Equals: (a,b) => a === b, NotEquals: (a,b) => a !== b,
+    gamedataAffiliation: {NCPD:'NCPD'}, gamedataNPCType: {Human:'human'}, ArraySize: a => a.length,
+    ArrayPush: (a,b) => a.push(b), ArrayErase: (a,i) => a.splice(i,1), ArrayContains: (a,b) => a.includes(b),
+    MaxF: Math.max, AAJPoliceAI: {Candidates: () => candidates}, VehicleComponent: {IsMountedToVehicle: () => false},
+    ScriptedPuppet: {IsPlayerCompanion: () => false}, Vector4: {Distance: (a,b) => Math.abs(a-b)}}
+  const shouldDetect = method('BountyDetection','ShouldStartDetectingPlayer',['player'], {...env, wrappedMethod: () => false})
+  const changed = method('BountyDetection','OnPlayerDetectionChangedEvent',['evt'], {...env, wrappedMethod: () => true})
+  const bounty = {officers: [], scanDelay: 0}
+  for (const [name,args] of Object.entries({Eligible:['officer','player'], Forget:['index','player'],
+    Clear:['player'], Update:['player','atLarge','dt']})) bounty[name] = method('BountyDetection',name,args,env)
+  const tick = (atLarge = true) => bounty.Update(player,atLarge,.25)
+
+  assert.equal(tick(),false)
+  assert.deepEqual(bounty.officers,[first,second])
+  assert.deepEqual(first.GetSenses().policies,[true])
+  for (const officer of [first,second]) {
+    officer.GetSenses().progress = 65
+    assert.equal(changed.call(officer,{newDetectionValue:65}),true)
+  }
+  assert.equal(tick(),false)
+  first.GetSenses().visible = false
+  first.GetSenses().progress = 0
+  assert.equal(tick(),false)
+  second.distance = 16
+  assert.equal(tick(),false)
+  assert.deepEqual(second.GetSenses().policies,[true,false])
+  changed.call(second,{newDetectionValue:100})
+  assert.equal(tick(),false)
+  first.GetSenses().visible = true
+  changed.call(first,{newDetectionValue:100})
+  assert.equal(tick(false),true) // Vanilla raised heat before the next AAJ poll.
+  bounty.Clear(player)
+  assert.equal(first.aajBountyIdentified,false)
+  assert.deepEqual(first.GetSenses().policies,[true,false])
+  assert.equal(tick(false),false)
+  first.GetSenses().progress = 100
+  tick()
+  assert.equal(tick(),true)
+})
+
+test('only full detection resumes one saved three- or five-star pursuit after evasion', () => {
+  for (const openCase of [1,3]) {
+    let caseID=openCase, heat=0, locked=true, full=false, queries=0, clears=0
+    const target=openCase+2, requests=[], notices=[]
+    const q={GetFact: key => key.endsWith('_phase') ? 0 : caseID, SetFact: (_,n) => {caseID=n}}
+    const prevention={IsSystemEnabled:()=>true,IsSystemLocked:()=>locked,IsChasingPlayer:()=>false,
+      GetHeatStageAsInt:()=>heat,QueueRequest:r=>requests.push(r.heatStage)}
+    const player={GetPreventionSystem:()=>prevention,GetGame() {}}
+    const env={IsDefined:Boolean, MaxF:Math.max, GameInstance:{GetQuestsSystem:()=>q}, PreventionConsoleInstructionRequest:class {},
+      AAJBountyDetection:class {Update(){queries++;return full} Clear(){clears++}},
+      EPreventionSystemInstruction:{Active:1}, EPreventionHeatStage:{Heat_3:3,Heat_5:5}}
+    const runtime={player,Heat:()=>heat,Quests:()=>q,Notice:k=>notices.push(k),
+      ClearBountyDetection:method('SentenceRuntime','ClearBountyDetection',[],env),
+      confinement:{heatRetry:0,Pursue:method('Confinement','Pursue',['player','dt'],env)}}
+    const run=method('SentenceRuntime','PollFugitive',['s','dt'],env).bind(runtime)
+    const tick=()=>run({escapeCase:caseID},.25)
+    tick(); assert.equal(queries,0)
+    locked=false; heat=1; tick(); assert.equal(queries,0)
+    heat=0; tick(); tick(); assert.equal(caseID,openCase)
+    assert.deepEqual(requests,[]); assert.deepEqual(notices,[])
+    full=true; heat=1; tick(); assert.equal(caseID,openCase+1)
+    assert.deepEqual(requests,[target]); assert.deepEqual(notices,['AAJ-UI-328'])
+    assert.equal(clears,1)
+    tick(); assert.deepEqual(requests,[target])
+    heat=target; tick(); tick(); assert.equal(caseID,openCase)
+    assert.deepEqual(requests,[target]); assert.equal(notices.length,1)
+  }
+})
+
 for (const route of ['police', 'immediate return', 'legacy return after evasion', 'failed transfer and retry']) {
   test(`native poll carries ${route} across reloads through checkout`, () => exerciseRecapture(route))
 }
@@ -587,7 +670,7 @@ function exerciseRecapture(route) {
     GetLocalizedTextByKey: k => k, IntToString: String, StrReplace: (s,a,b) => s.replaceAll(a,b),
     GameTime: {GetSeconds:n=>n}, AAJSession: {Get:()=>({OnCustodyAudit(){}})},
     AAJDebtPayment: {CommitBooking:(player,free)=>f.commit(free)},
-    AAJLegacySleep: {Cleanup:()=>true},
+    AAJLegacySleep: {Cleanup:()=>true}, AAJBountyDetection: class {Update(){return false} Clear(){}},
   }
   const bind = (obj,file,names) => {
     for (const [name,args] of Object.entries(names)) obj[name]=method(file,name,args.split(',').filter(Boolean),env,
@@ -626,7 +709,7 @@ function exerciseRecapture(route) {
   bind(env.AAJSentenceCheckout,'SentenceCheckout',{Begin:'quests,emergency,ready,gateAccessible',ConfirmArrival:'quests,distance,doorOpen',
     PrepareRecovery:'quests,player,custody',ReturnProperty:'player,custody',Settle:'quests,time,player,custody'})
   const player={...f.player,GetWorldPosition:()=>position,GetWorldYaw:()=>54,
-    GetPreventionSystem:()=>({GetHeatStageAsInt:()=>heat})}
+    GetPreventionSystem:()=>({GetHeatStageAsInt:()=>heat,IsSystemEnabled:()=>true,IsSystemLocked:()=>false,IsChasingPlayer:()=>false})}
   const custody={Pending:()=>held,Store(){held=true;stores++;return 1},Phase:()=>3,RecoverLegacyReturn:()=>false,
     GearPending:()=>false,StartGearReturn:()=>true,EndRecaptureAttempt(){},BeginReturn(){},Return(){if(held){held=false;returns++}return 1}}
   const time={GetGameTime:()=>now,SetGameTimeBySeconds(n){now=n;advances++}}
@@ -642,7 +725,7 @@ function exerciseRecapture(route) {
         Update(p,s){this.id=s.facilityId;this.origin=s.roomOrigin},UpdateVisit(){}},
       Property:()=>{}, Pause(){this.confinement.PauseObservation()}}
     return bind(r,'SentenceRuntime',{Command:'command',Accept:'reason',ClearHeat:'',Poll:'allowed,dt',
-      Accepted:'s,dt',Cancel:'s,returnOrigin',Book:'s',Serving:'s,dt',StartRelease:'s,emergency,resume',Checkout:'s,dt'})
+      ClearBountyDetection:'',PollFugitive:'s,dt',Accepted:'s,dt',Cancel:'s,returnOrigin',Book:'s',Serving:'s,dt',StartRelease:'s,emergency,resume',Checkout:'s,dt'})
   }
   const phase = () => q.GetFact('arrest_jail_v1_phase')
   let r=attach()

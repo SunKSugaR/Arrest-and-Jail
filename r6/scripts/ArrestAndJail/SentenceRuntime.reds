@@ -17,6 +17,7 @@ public class AAJSentenceRuntime extends IScriptable {
   public let releaseAttempted: Bool;
   private let readyNotified: Bool;
   private let downAccepted: Bool;
+  private let bounty: ref<AAJBountyDetection>;
   public let arrestStatus: CName;
 
   public func Attach(p: ref<PlayerPuppet>, prefs: ref<AAJFacilityPreferences>) {
@@ -35,6 +36,7 @@ public class AAJSentenceRuntime extends IScriptable {
   }
 
   public func Detach() {
+    this.ClearBountyDetection();
     AAJPrisonNavigation.Get().Clear();
     if IsDefined(this.police) { this.police.EndEncounter(); }
     AAJPrisonRestrictions.Get().Reset(this.player);
@@ -104,6 +106,7 @@ public class AAJSentenceRuntime extends IScriptable {
   }
 
   public func Pause() {
+    this.ClearBountyDetection();
     this.confinement.PauseObservation();
     if this.policeActive && IsDefined(this.police) { this.police.Reset(); }
     this.policeActive = false;
@@ -406,6 +409,28 @@ public class AAJSentenceRuntime extends IScriptable {
     return false;
   }
 
+  private func ClearBountyDetection() {
+    if IsDefined(this.bounty) { this.bounty.Clear(this.player); this.bounty = null; }
+  }
+
+  private func PollFugitive(s: ref<AAJSentenceSnapshot>, dt: Float) {
+    if s.escapeCase == 1 || s.escapeCase == 3 {
+      let prevention = this.player.GetPreventionSystem();
+      if !prevention.IsSystemEnabled() || prevention.IsSystemLocked() { this.ClearBountyDetection(); return; }
+      let evaded = this.Heat() == 0 && !prevention.IsChasingPlayer();
+      if !IsDefined(this.bounty) {
+        if !evaded { return; }
+        this.bounty = new AAJBountyDetection();
+      }
+      if !this.bounty.Update(this.player, evaded, dt) { return; }
+      // Persist the same pending pursuit used at escape, before asking NCPD for heat.
+      this.Quests().SetFact(n"arrest_jail_v1_escapeCase", s.escapeCase + 1);
+      this.ClearBountyDetection();
+      this.Notice(n"AAJ-UI-328");
+    }
+    this.confinement.Pursue(this.player, dt);
+  }
+
   public func Poll(allowed: Bool, dt: Float) {
     this.SyncRestrictions();
     let quests = this.Quests();
@@ -438,13 +463,14 @@ public class AAJSentenceRuntime extends IScriptable {
     } else { this.PollKnockdown(s); }
     // Automatic acceptance publishes phase 3 synchronously.
     if s.phase == 0 && quests.GetFact(n"arrest_jail_v1_phase") == 3 { s = AAJSentenceSnapshot.Read(quests); }
+    if s.phase != 0 || (s.escapeCase != 1 && s.escapeCase != 3) { this.ClearBountyDetection(); }
     this.PoliceUpdate(s);
     let previousPhase = s.phase;
     switch s.phase {
       case 3: this.Accepted(s, dt); break;
       case 1: this.Serving(s, dt); break;
       case 2: this.Checkout(s, dt); break;
-      case 0: if s.escapeCase == 2 || s.escapeCase == 4 { this.confinement.Pursue(this.player, dt); } break;
+      case 0: if s.escapeCase > 0 { this.PollFugitive(s, dt); } break;
     }
     if quests.GetFact(n"arrest_jail_v1_phase") != previousPhase { this.SyncRestrictions(); }
   }
