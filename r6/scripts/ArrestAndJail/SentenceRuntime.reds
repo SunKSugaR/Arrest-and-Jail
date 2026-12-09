@@ -30,6 +30,8 @@ public class AAJSentenceRuntime extends IScriptable {
     let services = GameInstance.GetScriptableServiceContainer();
     let settings = services.GetService(n"AAJSettingsBridge") as AAJSettingsBridge;
     this.config = settings.ForPlayer(GameInstance.GetQuestsSystem(p.GetGame()), AAJSession.Get().HasCETPanel());
+    this.config.itemsReady = AAJHandcuffEquipment.RecordsReady();
+    this.config.recordsReady = AAJRegisterRestrictionRecords.RecordsReady();
     this.arrest = services.GetService(n"AAJArrestBridge") as AAJArrestBridge;
     this.police = services.GetService(n"AAJPoliceAI") as AAJPoliceAI;
     this.custody = GameInstance.GetScriptableSystemsContainer(p.GetGame()).Get(n"AAJCustodySystem") as AAJCustodySystem;

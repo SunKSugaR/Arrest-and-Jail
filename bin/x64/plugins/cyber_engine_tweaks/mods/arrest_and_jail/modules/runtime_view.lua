@@ -1,13 +1,20 @@
 -- JSON and diagnostics adapter for the native session. No gameplay polling.
 local L = require('modules/localization')
-local Prison = require('modules/prison')
-local Core = require('modules/core')
 local Settings = require('modules/settings')
 local View = {}
 View.__index = View
 
+local function validPosition(p)
+    if type(p) ~= 'table' then return false end
+    for _, key in ipairs({'x', 'y', 'z', 'yaw'}) do
+        local n = p[key]
+        if type(n) ~= 'number' or n ~= n or math.abs(n) > 1000000 then return false end
+    end
+    return true
+end
+
 local function saved(point)
-    if not Core.validPosition(point) then return nil end
+    if not validPosition(point) then return nil end
     local p = NewObject('AAJSavedPosition')
     for _,k in ipairs({'x','y','z','yaw'}) do
         local n = point[k]*1000
@@ -20,25 +27,48 @@ local function unpackPosition(p)
     if p then return {x=p.x/1000,y=p.y/1000,z=p.z/1000,yaw=p.yaw/1000} end
 end
 
-function View.new(api,session)
-    return setmetatable({storage=Prison.new(api),session=session},View)
+function View.new(session)
+    local layout = {}
+    local file = io.open('prison.json','r')
+    if file then
+        local text = file:read('*a'); file:close()
+        local ok, data = pcall(json.decode,text)
+        if not ok or type(data) ~= 'table' or (data.origin~=nil and not validPosition(data.origin))
+            or (data.severeOrigin~=nil and not validPosition(data.severeOrigin)) then
+            error('Invalid prison.json: restore a backup or remove this file and place the cell again')
+        end
+        layout = data
+    end
+    return setmetatable({layout=layout,session=session},View)
 end
 
 function View:import()
-    local layout = self.storage.layout
+    local layout = self.layout
     local p = self.session:Preferences()
-    p.selected = self.storage:selectedFacility()
+    p.selected = layout.selectedFacility==2 and 2 or 1
     local active = layout.activeFacility
     p.activeOrigin = active and active.id==p.selected and saved(active.origin) or nil
     p.previewReturn = saved(layout.previewReturn)
 end
 
 function View:persist(p)
-    local layout = self.storage.layout
+    local layout = self.layout
     layout.selectedFacility = p.selected
     layout.activeFacility = p.activeOrigin and {id=p.selected,origin=unpackPosition(p.activeOrigin)} or nil
     layout.previewReturn = unpackPosition(p.previewReturn)
-    self.storage:save()
+    local text = json.encode(layout)
+    local file, err = io.open('prison.json.tmp','w')
+    if not file then error(err) end
+    local ok, writeErr = file:write(text); file:close()
+    if not ok then error(writeErr) end
+    -- Keep a recoverable prior placement; never ship this local file in the mod.
+    os.remove('prison.json.bak')
+    local old = io.open('prison.json','r')
+    if old then
+        old:close()
+        assert(os.rename('prison.json','prison.json.bak'))
+    end
+    assert(os.rename('prison.json.tmp','prison.json'))
 end
 
 function View:selectedFacility() return self.session:Preferences().selected end
@@ -61,16 +91,14 @@ function View:diagnostic()
         doorLogic=f.owner and f.owner.doorLogic,bedInteraction=f.owner and f.owner.bedInteraction}}
 end
 
-function View.configure(service,config,recordsReady,itemsReady)
+function View.configure(service,config)
     local native=service:GetSettings()
-    native.recordsReady=recordsReady
-    native.itemsReady=itemsReady
     for _,k in ipairs({'cellRadius','pollInterval','policeTimeout','transferTimeout','interactionDistance',
         'knockdownDistance','policeApproachDistance','policeWarningSeconds','policeCommandSeconds','policeRetrySeconds'}) do
         native[k]=config[k]
     end
     local profiles={}
-    for _,source in ipairs(config.offenderProfiles or require('modules/profiles').defaults) do
+    for _,source in ipairs(config.offenderProfiles or {}) do
         local p=NewObject('AAJOffenderProfile')
         p.id=type(source.id)=='number' and source.id%1==0 and source.id or 0
         local stars={}
@@ -88,7 +116,7 @@ function View.configure(service,config,recordsReady,itemsReady)
         profiles[#profiles+1]=p
     end
     native.profiles=profiles
-    native.customProfiles=true
+    native.customProfiles=config.offenderProfiles~=nil
     if not service:IsAvailable() then
         for _,opt in ipairs(Settings.options) do native[opt.key]=config[opt.key] end
     end

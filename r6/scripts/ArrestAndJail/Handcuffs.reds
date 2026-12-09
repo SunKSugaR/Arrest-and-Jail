@@ -8,6 +8,22 @@ public class AAJHandcuffEquipment extends IScriptable {
   private let failed: Bool;
   public let status: String;
 
+  public static func HasWardrobeSlot() -> Bool {
+    return IsDefined(TweakDBInterface.GetAttachmentSlotRecord(t"OutfitSlots.WristRight"));
+  }
+
+  public static func RecordsReady() -> Bool {
+    let required: array<TweakDBID> = [t"Items.AAJHandcuffs", t"Items.AAJHandcuffKey", t"Items.AAJBlindfold",
+      t"AttachmentSlots.AAJHandcuffs", t"UIIcon.AAJHandcuffs", t"UIIcon.AAJHandcuffKey",
+      t"AAJ.HandcuffKeyVendorItem", t"AAJ.HandcuffVendorItem"];
+    for id in required {
+      if !IsDefined(TweakDBInterface.GetRecord(id)) { return false; }
+    }
+    let slots = TweakDBInterface.GetForeignKeyArray(t"Items.AAJHandcuffs.placementSlots");
+    return ArraySize(slots) > 0 && slots[0] == t"AttachmentSlots.AAJHandcuffs"
+      && (!AAJHandcuffEquipment.HasWardrobeSlot() || ArrayLast(slots) == t"OutfitSlots.WristRight");
+  }
+
   public static func SlotState(player: ref<PlayerPuppet>) -> String {
     let ts = GameInstance.GetTransactionSystem(player.GetGame());
     if !IsDefined(TweakDBInterface.GetAttachmentSlotRecord(t"AttachmentSlots.AAJHandcuffs")) {

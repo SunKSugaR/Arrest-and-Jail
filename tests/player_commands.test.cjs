@@ -29,6 +29,7 @@ function method(file, name, args, globals, owner) {
     .replace(/Cast<(?:Float|Int32|Uint32)>\(/g, '(')
     .replace(/let (\w+): ref<\w+>;/g, 'let $1 = null;')
     .replace(/let (\w+): array<\w+>;/g, 'let $1 = [];')
+    .replace(/let (\w+): array<TweakDBID> = /g, 'let $1 = ')
     .replace(/for (\w+) in ([^{]+) \{/g, 'for (let $1 of $2) {')
     .replace(/\b(\d+)u\b/g, '$1')
     .replace(/let (\w+): Int32;/g, 'let $1 = 0;')
@@ -64,6 +65,29 @@ test('legacy bed cleanup waits for the scene and device retirement before cleari
   assert.equal(f.q.GetFact('aaj_lab_sleep_settled'),1)
   assert.equal(tick(),true)
   assert.deepEqual(notices,['AAJ-UI-157','AAJ-UI-158'])
+})
+
+test('native restraint checks cover slot order, missing records and combat tags without CET', () => {
+  const slot = 'AttachmentSlots.AAJHandcuffs', wrist = 'OutfitSlots.WristRight'
+  let slots = [slot], wardrobe = false, missing, savable, tagged
+  const env = {IsDefined:Boolean, ArraySize:a=>a.length, ArrayLast:a=>a.at(-1), ArrayContains:(a,v)=>a.includes(v),
+    TweakDBInterface:{
+      GetRecord:id=>id!==missing, GetAttachmentSlotRecord:()=>wardrobe, GetForeignKeyArray:()=>slots,
+      GetStatusEffectRecord:id=>id===missing ? null : {Savable:()=>id===savable,GameplayTags:()=>id===tagged?['NoQuickHacks']:[]}
+    }, AAJHandcuffEquipment:{}}
+  env.AAJHandcuffEquipment.HasWardrobeSlot=method('Handcuffs','HasWardrobeSlot',[],env)
+  const items=method('Handcuffs','RecordsReady',[],env)
+  const effects=method('RestrictionRecords','RecordsReady',[],env)
+  assert.ok(items() && effects())
+  wardrobe=true; assert.equal(items(),false)
+  slots=[slot,wrist]; assert.equal(items(),true)
+  slots=[wrist,slot]; assert.equal(items(),false)
+  slots=[]; assert.equal(items(),false)
+  slots=[slot,wrist]; missing='Items.AAJHandcuffKey'; assert.equal(items(),false)
+  missing='AAJ.PrisonNoWeapons'; assert.equal(effects(),false)
+  missing=null; savable='AAJ.PrisonNoCombat'; assert.equal(effects(),false)
+  savable=null; tagged='AAJ.PrisonNoCyberware'; assert.equal(effects(),false)
+  tagged='AAJ.PrisonNoScanning'; assert.equal(effects(),true)
 })
 
 test('booking tolerates asynchronous combat effects and still reports persistent failures', () => {
@@ -515,7 +539,7 @@ test('menu selections, session switches, recovery and controller availability', 
     {...f.env, AAJPrisonRestrictions: {Get: () => cuffs}})
   const handlers = {
     player: f.player, origin: 4, ready: true, blocked: false, reason: '',
-    runtime: {Command(command) { if (command === 'surrender') {log.push(command); return true} return false }, SyncRestrictions() {}},
+    runtime: {config:{itemsReady:true}, Command(command) { if (command === 'surrender') {log.push(command); return true} return false }, SyncRestrictions() {}},
     CurrentSession() { return this.origin },
     CheckCommand(context) { context.controllerReady = this.ready; context.blocked = this.blocked },
     Unavailable(player, allowSleep) { return allowSleep ? '' : this.reason },
@@ -566,7 +590,7 @@ test('owned sleep bypasses only the scene tier and high-level gates', () => {
     get: (_, key) => name + '.' + key,
   })]))
   const board = {GetBool: key => Boolean(flags[key]), GetInt: key => flags[key] ?? 0}
-  const player = {...f.player, IsDeadNoStatPool: () => flags.dead, IsReplacer: () => flags.replacer,
+  const player = {...f.player, IsAttached: () => true, IsDeadNoStatPool: () => flags.dead, IsReplacer: () => flags.replacer,
     IsJohnnyReplacer: () => flags.johnny, GetEntityID: () => 1}
   const gate = method('Session', 'Unavailable', ['player','allowSleep'], {
     ...f.env, GetAllBlackboardDefs: () => defs,

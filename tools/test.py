@@ -1,7 +1,5 @@
 """Run LuaJIT syntax and behavioural checks without a Cyberpunk installation."""
 import sys
-import re
-import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,13 +12,6 @@ except ImportError:
 MOD = ROOT / 'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail'
 lua = LuaRuntime(unpack_returned_tuples=True)
 lua.globals().MOD_PATH = MOD.as_posix()
-severe=json.loads((ROOT/'assets/severe_cell/manifest.json').read_text())
-lua.globals().SEVERE_BED_ANCHOR=lua.table_from(severe['native_bed_anchor'])
-lua.globals().SEVERE_DOOR_ANCHOR=lua.table_from(severe['native_door_anchor'])
-# Validate the restriction consumer against the facts written by the snapshot.
-restriction_source = (ROOT / 'r6/scripts/ArrestAndJail/PrisonRestrictions.reds').read_text(encoding='utf-8')
-lua.globals().RESTRICTION_FACT_KEYS = lua.table_from(sorted(set(
-    re.findall(r'GetFactStr\("(arrest_jail_v1_[^"]+)"\)', restriction_source))))
 lua.execute('package.path = MOD_PATH .. "/?.lua;" .. package.path')
 from localization import validate_runtime
 from localization import onscreen_rows
@@ -37,12 +28,21 @@ for file in sorted(MOD.rglob('*.lua')):
     lua.execute('assert(loadfile(...))', file.as_posix())
 print('LuaJIT 2.1: all mod files parse', flush=True)
 lua.execute((ROOT / 'tests/settings_spec.lua').read_text(encoding='utf-8'))
-lua.execute((ROOT / 'tests/handcuff_item_spec.lua').read_text(encoding='utf-8'))
-lua.execute((ROOT / 'tests/handcuff_actions_spec.lua').read_text(encoding='utf-8'))
 from snapshot_contract import load_snapshot_methods
 for script in ('SentenceSnapshot', 'ArrestTransfer', 'OwnedSleep', 'SentenceClock', 'SentenceCheckout', 'Confinement', 'FacilityDevices', 'SentenceRestrictions'):
     load_snapshot_methods(lua, (ROOT / f'r6/scripts/ArrestAndJail/{script}.reds').read_text(encoding='utf-8'))
-lua.execute('NotEquals=function(a,b)return a~=b end')
+lua.execute('''
+IsDefined=function(v) return v~=nil end
+NotEquals=function(a,b) return a~=b end
+GameInstance={GetQuestsSystem=function(game) return game.quests end}
+GameTime={GetSeconds=function(value) return value end}
+Max,MaxF,FloorF=math.max,math.max,math.floor
+AAJHandcuffEquipment={RecordsReady=function() return true end,HasWardrobeSlot=function() return false end}
+ArrayPush=table.insert
+ArraySize=function(items) return #items end
+ArrayClear=function(items) for i=#items,1,-1 do items[i]=nil end end
+''')
+lua.execute((ROOT / 'tests/handcuff_actions_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/restrictions_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/core_spec.lua').read_text(encoding='utf-8'))
 lua.execute((ROOT / 'tests/custody_spec.lua').read_text(encoding='utf-8'))

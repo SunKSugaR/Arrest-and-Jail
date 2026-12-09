@@ -248,7 +248,8 @@ public class AAJSession extends ScriptableService {
     this.OnActionNotice(NameToString(key), paid, remaining);
   }
 
-  private final func Unavailable(player: ref<PlayerPuppet>, allowSleep: Bool) -> CName {
+  public final func Unavailable(player: ref<PlayerPuppet>, allowSleep: Bool) -> CName {
+    if !IsDefined(player) || !player.IsAttached() { return n"AAJ-UI-102"; }
     if player.IsDeadNoStatPool() { return n"AAJ-UI-103"; }
     if player.IsReplacer() || player.IsJohnnyReplacer() { return n"AAJ-UI-104"; }
     let game = player.GetGame();
@@ -318,7 +319,7 @@ public class AAJSession extends ScriptableService {
       this.Notice(player, n"AAJ-UI-157");
       return;
     }
-    result = AAJRestraintCommands.Apply(player, command, context.itemsUnavailable);
+    result = AAJRestraintCommands.Apply(player, command, !this.runtime.config.itemsReady);
     if IsNameValid(result) {
       this.runtime.SyncRestrictions();
       this.OnRestraintChange();

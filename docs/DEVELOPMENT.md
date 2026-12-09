@@ -17,7 +17,7 @@
 | `build/`, `dist/`, `backups/` | Ignored local outputs, packages, backups |
 | `.tools/`, `.reference/` | Ignored toolchains and game/reference inputs |
 
-The `lua-archive` branch preserves the 1.0.0 source before removal of the retired CET police and sleep controllers.
+The `lua-archive` branch preserves the original Lua gameplay controllers and their tests. The CET panel reads native session state, submits commands, exchanges settings and facility preferences, and exports diagnostics. The redscript runtime validates restraint records at player attachment and selects admission profiles. Older personal configurations can still supply custom profiles through CET.
 
 Relevant stages require Python, `requirements-dev.txt`, Blender, WolvenKit, REDscript CLI tools, and local game templates. Inspect tool sources for configured paths; this is not a self-contained build from a clean checkout. Do not distribute local references, credentials, personal configuration, logs, or saves. Validation reports record SHA-256 hashes; `.gitattributes` avoids automatic line-ending conversion.
 

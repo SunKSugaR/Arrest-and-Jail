@@ -1,5 +1,5 @@
 local L = require('modules/localization')
--- Lifecycle orchestration only. The authoritative inventory ledger is save-local REDscript.
+-- CET reports on the native inventory ledger for the current save.
 local Custody={}
 Custody.__index=Custody
 function Custody.new(api) return setmetatable({api=api},Custody) end
@@ -7,91 +7,9 @@ function Custody:bridge()
     -- Never cache a save-local ScriptableSystem across player/session changes.
     return self.api:custodyBridge()
 end
-function Custody:pending()
-    local b=self:bridge()
-    return b and b:Pending() or false
-end
 function Custody:status()
     local b=self:bridge()
     return b and (b:Summary()..' checkout='..b:GearStatus()) or 'custody_bridge_unavailable'
-end
-function Custody:store(recapture)
-    local b=self:bridge()
-    if not b then return -1,L("AAJ-UI-085") end
-    -- The native bridge owns the bounded burst and per-item journal.
-    local result=b:Store(self.api:player())
-    if result==2 then result=0 end
-    if result<0 then
-        self:capture('store_failed',true)
-        local nextStep=recapture and (' '..L("AAJ-UI-278")) or L("AAJ-UI-087")
-        return -1,L("AAJ-UI-086")..b:Problem()..nextStep
-    end
-    if result==0 then return 0,L("AAJ-UI-088") end
-    self:capture('store_complete')
-    return 1
-end
-function Custody:abort()
-    local b=self:bridge()
-    if b then b:BeginReturn() end
-end
-function Custody:endRecaptureAttempt()
-    local bridge=self:bridge()
-    if bridge then bridge:EndRecaptureAttempt() end
-end
-function Custody:restore()
-    local b=self:bridge()
-    local result=AAJSentenceCheckout.ReturnProperty(self.api:player(),b)
-    if result=='unavailable' then return false,L("AAJ-UI-089") end
-    if result=='failed' then
-        self:capture('return_failed',true)
-        return false,L("AAJ-UI-090")..b:Problem()..L("AAJ-UI-091")
-    end
-    if result=='returning' then return false,L("AAJ-UI-092") end
-    self:capture('return_complete')
-    return true
-end
-function Custody:checkoutNotice(result, showReturn)
-    if result=='returned' then
-        self:capture('return_complete')
-        if showReturn then self:notice(self:returnNotice()) end
-    elseif result=='failed' then
-        self:capture('return_failed',true)
-        local bridge=self:bridge()
-        self:notice(bridge and L("AAJ-UI-090")..bridge:Problem()..L("AAJ-UI-091") or L("AAJ-UI-089"))
-    else
-        self:notice(L("AAJ-UI-092"))
-    end
-end
-function Custody:update()
-    local action=AAJSentenceCheckout.PrepareRecovery(Game.GetQuestsSystem(),self.api:player(),self:bridge())
-    if action=='legacy' or action=='legacy_return' then self:capture('legacy_return_resumed') end
-    if action=='return' or action=='legacy_return' then
-        local done,message=self:restore()
-        self:notice(done and self:returnNotice() or message)
-    end
-end
-function Custody:notice(message)
-    -- A different gameplay notice may have replaced our last message between
-    -- transactions. Always show the current return outcome in that case.
-    if message and (message~=self.lastNotice or self.api.message~=message) then self.lastNotice=message;self.api:notify(message) end
-end
-function Custody:retry()
-    local result=AAJSentenceCheckout.RetryProperty(Game.GetQuestsSystem(),self.api:player(),self:bridge())
-    if result=='blocked' then return self.api:notify(L("AAJ-UI-093")) end
-    self.lastNotice=nil
-    if result=='unavailable' then return self:notice(L("AAJ-UI-089")) end
-    self:checkoutNotice(result,true)
-end
-function Custody:returnNotice()
-    local b=self:bridge()
-    local message=L("AAJ-UI-094")
-    if b and b:WarningCount()>0 then
-        message=L("AAJ-UI-095",b:WarningCount())
-    end
-    if b and b:HotkeyWarningCount()>0 then
-        message=message..L("AAJ-UI-096",b:HotkeyWarningCount())
-    end
-    return message
 end
 function Custody:capture(reason,isError,force)
     local b=self:bridge()

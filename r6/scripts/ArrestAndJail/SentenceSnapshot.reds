@@ -5,7 +5,7 @@ public class AAJSavedPosition extends IScriptable {
   public let z: Int32;
   public let yaw: Int32;
 
-  // Same world-coordinate and yaw limits as Core.validPosition, in thousandths.
+  // Coordinates and yaw use signed thousandths.
   private static func InBounds(value: Int32) -> Bool {
     return value >= -1000000000 && value <= 1000000000;
   }

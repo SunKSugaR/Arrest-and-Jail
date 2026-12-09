@@ -45,7 +45,6 @@ chunks=anchor['compiledData']['Data']['Chunks']
 assert [c['$type'] for c in chunks]==['entEntity','entLightComponent']
 
 bridge=(ROOT/'r6/scripts/ArrestAndJail/PrisonWorld.reds').read_text()
-lua=(ROOT/'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail/modules/world_layout.lua').read_text()
 native=(ROOT/'r6/scripts/ArrestAndJail/FacilityRuntime.reds').read_text()
 origin_method=native.split('func Origin(',1)[1].split('\n  }',1)[0]
 native_origins=re.findall(r'AAJCellLayout.Point\(([-.\d, ]+)\)',origin_method)
@@ -61,8 +60,6 @@ for index,facility in enumerate(layout['facilities']):
     origin=facility['origin'];offset=index*4
     # Compare against runtime coordinates, rather than assuming the generator
     # and adapter interpret a frame/rotation in the same way.
-    match=re.search(r'\['+str(facility['id'])+r'\]=\{x=([^,]+),y=([^,]+),z=([^,]+),yaw=([^}]+)\}',lua)
-    assert match and [float(v) for v in match.groups()]==[origin[a] for a in ('x','y','z','yaw')]
     assert [float(v) for v in native_origins[2-facility['id']].split(',')]==[origin[a] for a in ('x','y','z','yaw')]
     assert str(fnv1a(facility['nodeRef']))+'ul' in bridge
     assert setups[offset+3]['globalNodeId']['hash']==str(fnv1a(facility['nodeRef']))
@@ -120,7 +117,6 @@ for name in ('prison_world.streamingsector','prison_world.streamingblock','world
     assert (unpack/'arrest_jail/cell'/name).read_bytes()==(WORK/'archive/arrest_jail/cell'/name).read_bytes()
 sources=['tools/build_prison_world.py','tools/validate_prison_world.py','resources/fixed-world/layout.json',
     'resources/fixed-world/site-parking.json','resources/fixed-world/collision-channels.json',
-    'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail/modules/world_layout.lua',
     'r6/scripts/ArrestAndJail/PrisonWorld.reds','r6/scripts/ArrestAndJail/FacilityRuntime.reds',
     'archive/pc/mod/arrest_and_jail_native_lab.archive.xl']
 report={'status':'passed','sector_version':68,'nodes':len(nodes),'collision_shapes':counts,

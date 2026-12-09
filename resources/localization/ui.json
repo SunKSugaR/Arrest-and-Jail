@@ -120,11 +120,6 @@
     "zh-cn": "收押设施坐标不可用，请检查安装并在“牢房与维护”中选择设施。"
   },
   {
-    "key": "AAJ-UI-033",
-    "en-us": "Invalid release location. Reconfigure the location.",
-    "zh-cn": "释放点无效，请重新标定。"
-  },
-  {
     "key": "AAJ-UI-034",
     "en-us": "Face a living NCPD officer within %g metres to surrender.",
     "zh-cn": "请面向 %g 米内的一名活着的 NCPD 警员后投降。"
@@ -165,16 +160,6 @@
     "zh-cn": "5 米内没有符合资格且可见的下车警员"
   },
   {
-    "key": "AAJ-UI-042",
-    "en-us": "Accepted",
-    "zh-cn": "已受理"
-  },
-  {
-    "key": "AAJ-UI-043",
-    "en-us": "Admission requirements not met",
-    "zh-cn": "收监前置条件未通过"
-  },
-  {
     "key": "AAJ-UI-044",
     "en-us": "An arrest or sentence is already in progress. Cannot start another admission.",
     "zh-cn": "已有逮捕或服刑流程，不能重复测试入狱。"
@@ -185,24 +170,9 @@
     "zh-cn": "请先领回上次暂管财物。"
   },
   {
-    "key": "AAJ-UI-046",
-    "en-us": "The facility location is unavailable. Check the installation and select a facility.",
-    "zh-cn": "收押设施坐标不可用，请检查安装并选择设施。"
-  },
-  {
-    "key": "AAJ-UI-047",
-    "en-us": "The target cell is not ready. Select the matching facility and wait for initialization.",
-    "zh-cn": "目标牢房尚未就绪，请选择对应设施并等待初始化。"
-  },
-  {
     "key": "AAJ-UI-048",
     "en-us": "Free admission started: %d-star sentence, no fine or additional debt.",
     "zh-cn": "测试入狱已开始：%d 星时长，不罚款、不新增欠款。"
-  },
-  {
-    "key": "AAJ-UI-049",
-    "en-us": "Transfer in progress. Please wait.",
-    "zh-cn": "正在处理转移，请稍候。"
   },
   {
     "key": "AAJ-UI-050",
@@ -213,16 +183,6 @@
     "key": "AAJ-UI-051",
     "en-us": "Pending arrest cancelled; no fine charged. Any held property will still be returned.",
     "zh-cn": "已取消待转移逮捕；未扣款。若有暂管财物，将继续办理归还。"
-  },
-  {
-    "key": "AAJ-UI-052",
-    "en-us": "Transfer cancelled. Return to the pre-arrest position requested.",
-    "zh-cn": "已取消转移并请求返回被捕前的位置。"
-  },
-  {
-    "key": "AAJ-UI-053",
-    "en-us": "You have no active sentence.",
-    "zh-cn": "当前没有刑期。"
   },
   {
     "key": "AAJ-UI-054",
@@ -248,36 +208,6 @@
     "key": "AAJ-UI-058",
     "en-us": "The door is unlocked. Open it normally and walk into the outside corridor.",
     "zh-cn": "牢门已解锁，请使用原版交互开门，再走到门外走廊。"
-  },
-  {
-    "key": "AAJ-UI-059",
-    "en-us": "The door is open. Walk into the outside corridor to complete release.",
-    "zh-cn": "牢门已打开，请走到门外走廊完成释放。"
-  },
-  {
-    "key": "AAJ-UI-060",
-    "en-us": "Look at the bed and use the normal Sleep interaction.",
-    "zh-cn": "请看向床，使用游戏原版“睡觉”交互。"
-  },
-  {
-    "key": "AAJ-UI-061",
-    "en-us": "Sentence complete. Open the door normally and walk outside.",
-    "zh-cn": "刑期已满，请使用原版交互打开牢门并走到门外。"
-  },
-  {
-    "key": "AAJ-UI-062",
-    "en-us": "The cell is not ready yet.",
-    "zh-cn": "牢房实体尚未就绪。"
-  },
-  {
-    "key": "AAJ-UI-063",
-    "en-us": "Move closer to the bedside rest point, then interact to serve the remaining sentence.",
-    "zh-cn": "请靠近床边休息点，再按交互键跳过剩余刑期。"
-  },
-  {
-    "key": "AAJ-UI-064",
-    "en-us": "Rest complete. Go to the inside of the door to complete release.",
-    "zh-cn": "休息结束，刑期已满。请走到牢门内侧办理释放。"
   },
   {
     "key": "AAJ-UI-065",
@@ -378,11 +308,6 @@
     "key": "AAJ-UI-084",
     "en-us": "Sentence complete. Open the door normally and walk into the outside corridor.",
     "zh-cn": "刑期已满，请到牢门使用交互开门，再走到门外走廊。"
-  },
-  {
-    "key": "AAJ-UI-085",
-    "en-us": "Property storage is not loaded. Admission stopped.",
-    "zh-cn": "财物保管系统未加载，已停止收监。"
   },
   {
     "key": "AAJ-UI-086",
@@ -495,11 +420,6 @@
     "zh-cn": "受限剧情中暂停逮捕和转移。"
   },
   {
-    "key": "AAJ-UI-108",
-    "en-us": "AAJ state bridge is not loaded. Check redscript.",
-    "zh-cn": "AAJ 状态桥接未加载，请检查 REDscript。"
-  },
-  {
     "key": "AAJ-UI-109",
     "en-us": "Exit the vehicle first.",
     "zh-cn": "请先下车。"
@@ -518,16 +438,6 @@
     "key": "AAJ-UI-112",
     "en-us": "Approaching the prison exterior. Formal confinement starts after scene loading and checks.",
     "zh-cn": "已前往监狱外，等待场景加载；检查通过后正式收押。"
-  },
-  {
-    "key": "AAJ-UI-113",
-    "en-us": "Locations cannot be changed during a sentence.",
-    "zh-cn": "服刑时不能修改地点。"
-  },
-  {
-    "key": "AAJ-UI-114",
-    "en-us": "Saved location: ",
-    "zh-cn": "已保存地点："
   },
   {
     "key": "AAJ-UI-115",
@@ -733,26 +643,6 @@
     "key": "AAJ-UI-165",
     "en-us": "Cell devices are not ready yet. Retrying at their existing position; the cell will not move.",
     "zh-cn": "牢房床门暂未就绪，正在原位置继续检查；不会移动牢房。"
-  },
-  {
-    "key": "AAJ-UI-166",
-    "en-us": "The prison is now fixed in place. Visit it or try admission directly.",
-    "zh-cn": "牢房已迁移为固定监狱，可直接参观或测试入狱。"
-  },
-  {
-    "key": "AAJ-UI-167",
-    "en-us": "Complete the current sentence first.",
-    "zh-cn": "请先完成当前刑期。"
-  },
-  {
-    "key": "AAJ-UI-168",
-    "en-us": "Leave the cell area before moving the building.",
-    "zh-cn": "请先离开牢房范围再移动建筑。"
-  },
-  {
-    "key": "AAJ-UI-169",
-    "en-us": "Cell placed 12 metres ahead. Wait for it to appear; check the site before entry. An 8 x 8 metre flat area is needed.",
-    "zh-cn": "已将牢房固定在前方 12 米；请等待实体出现后进入检查。需要约 8×8 米的平坦空地。"
   },
   {
     "key": "AAJ-UI-170",

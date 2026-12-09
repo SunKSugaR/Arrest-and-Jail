@@ -1,7 +1,6 @@
 // Temporary handoff for the overlay and the Lua controller's unsaved transfer.
 public class AAJCommandContext extends IScriptable {
   public let controllerReady: Bool;
-  public let itemsUnavailable: Bool;
   public let blocked: Bool;
   public let transferPending: Bool;
   public let releaseAttemptFinished: Bool;

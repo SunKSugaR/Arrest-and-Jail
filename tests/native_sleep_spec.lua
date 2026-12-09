@@ -23,6 +23,7 @@ GetPlayer=function()return controlled end
 local time={now=10000}
 function time:GetGameTime()return self.now end
 function time:SetGameTimeBySeconds(n)self.now=n;settlements=settlements+1 end
+GameInstance.GetQuestsSystem=function()return quests end
 GameInstance.GetTimeSystem=function()return time end
 ClampF=function(v,min,max)return math.min(max,math.max(v,min))end
 NewObject=function(name)return setmetatable({wait=0},{__index=assert(_G[name])})end

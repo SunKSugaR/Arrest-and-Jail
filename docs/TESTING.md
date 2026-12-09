@@ -143,7 +143,7 @@ On 2026-12-08, the player confirmed that the deployed 0.10.2 refactor build star
 
 ## Session commands and fine settlement
 
-Run `node --test tests/player_commands.test.cjs` from the project root for the isolated command and wallet checks. The harness executes the decision bodies with mock engine services and synthetic quest facts. It covers an 80,000 balance, full and partial payment, rejected debits, transfer guards, free admission, duplicate commits, menu selection invalidation, restraint routing and owned-sleep recovery. No game process or save is involved. The existing Lua tests exercise the controller, custody, failed snapshot writes and the CET integration.
+Run `node --test tests/player_commands.test.cjs` from the project root for the isolated command and wallet checks. The harness executes the decision bodies with mock engine services and synthetic quest facts. It covers an 80,000 balance, full and partial payment, rejected debits, transfer guards, free admission, duplicate commits, menu selection invalidation, restraint records and owned-sleep recovery. Run `python tools/test.py` for CET menu, preference and diagnostic checks and for native confinement, facility, restriction and sleep contracts.
 
 With the AAJ CET module loaded, check Cell status in the overlay and verify the pause list has no AAJ entry. With the panel unavailable, open Pause > Arrest and Jail, check the physical status of both cells, browse the restraint and recovery pages and return to gameplay. Browsing is sufficient to check labels, navigation and cancellation. A paid transaction is unnecessary for this check. Offline tests do not exercise the game's Ink navigation or callback timing.
 

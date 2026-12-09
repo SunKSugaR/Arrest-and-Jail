@@ -4,7 +4,6 @@ local Settings = require('modules/settings')
 local Trace = require('modules/arrest_trace')
 local Custody = require('modules/custody')
 local Restrictions = require('modules/restrictions')
-local HandcuffItem = require('modules/handcuff_item')
 local View = require('modules/runtime_view')
 local Panel = require('modules/panel')
 local config = require('config')
@@ -41,20 +40,18 @@ local function connect()
     service=services:GetService(CName.new('AAJSettingsBridge'))
     if not session or not service then return false end
     if not api.prison then
-        api.prison=View.new(api,session)
+        api.prison=View.new(session)
         api.prison:import()
     end
-    View.configure(service,config,Restrictions.recordsReady==true,HandcuffItem.ready==true)
+    View.configure(service,config)
     return true
 end
 
 registerForEvent('onInit',function()
-    Restrictions.checkRecords()
-    HandcuffItem.checkRecords()
     settings=Settings.new(config)
     api=Adapter.new()
-    api.config,api.loading,api.nativePrison=config,true,true
-    api.restrictions=Restrictions.new(api,config)
+    api.config,api.loading=config,true
+    api.restrictions=Restrictions.new(api)
     api.custody=Custody.new(api)
     api.trace=Trace.new(api,status,config)
     settings:registerNative()
@@ -62,7 +59,6 @@ registerForEvent('onInit',function()
     Observe('AAJSession','CheckCommand',function(owner,context,command,origin,fromOverlay)
         context.blocked=origin==0 or owner:CurrentSession()~=origin or (overlay and not fromOverlay)
         context.controllerReady=true
-        context.itemsUnavailable=not HandcuffItem.ready
     end)
     Observe('AAJSession','OnControllerCommand',function(_,command,origin)
         if session:CurrentSession()~=origin then return end

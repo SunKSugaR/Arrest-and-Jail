@@ -16,7 +16,7 @@ return {
     policeWarningSeconds = 8, -- One aim/hold warning window per eligible pursuit; 0 disables warnings.
     policeCommandSeconds = 4,
     policeRetrySeconds = 6,
-    offenderProfiles = require('modules/profiles').defaults,
+    -- Set offenderProfiles here only to override the native admission profiles.
     cellRadius = 8,
     transferTimeout = 12,
     policeTimeout = 12, -- Observe acknowledgement; at most five clear requests, one second apart.

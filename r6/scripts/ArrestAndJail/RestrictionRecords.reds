@@ -1,6 +1,18 @@
 // TweakXL applies these records before gameplay. The restriction lease can
 // then apply and remove AAJ effects without touching their vanilla sources.
 public class AAJRegisterRestrictionRecords extends ScriptableTweak {
+  public static func RecordsReady() -> Bool {
+    let effects: array<TweakDBID> = [t"AAJ.PrisonNoCombat", t"AAJ.PrisonNoWeapons", t"AAJ.PrisonNoCyberware",
+      t"AAJ.PrisonNoGrenadeOrGadget", t"AAJ.PrisonNoScanning"];
+    for id in effects {
+      let record = TweakDBInterface.GetStatusEffectRecord(id);
+      if !IsDefined(record) || record.Savable() { return false; }
+      let tags = record.GameplayTags();
+      if id != t"AAJ.PrisonNoScanning" && ArrayContains(tags, n"NoQuickHacks") { return false; }
+    }
+    return true;
+  }
+
   protected func OnApply() -> Void {
     this.Configure(t"AAJ.PrisonNoCombat", t"GameplayRestriction.NoCombat");
     this.Configure(t"AAJ.PrisonNoWeapons", t"GameplayRestriction.NoWeapons");
