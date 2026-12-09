@@ -1486,8 +1486,8 @@
   },
   {
     "key": "AAJ-UI-319",
-    "en-us": "Auto-check and text V (this save)",
-    "zh-cn": "自动检查并短信提醒 V（当前存档）"
+    "en-us": "Automatically check for updates (all saves)",
+    "zh-cn": "自动检查更新（所有存档）"
   },
   {
     "key": "AAJ-UI-320",
@@ -1521,12 +1521,12 @@
   },
   {
     "key": "AAJ-UI-326",
-    "en-us": "Arrest and Jail · Updates",
-    "zh-cn": "Arrest and Jail · 更新通知"
+    "en-us": "AAJ · Updates",
+    "zh-cn": "AAJ · 更新通知"
   },
   {
     "key": "AAJ-UI-327",
-    "en-us": "Hey V, a new release of Arrest and Jail is up on Nexus Mods. You can check the version in the mod’s Recovery menu whenever you like.",
-    "zh-cn": "V，Arrest and Jail 在 Nexus Mods 上有新的正式版了。有空的时候，去模组的「恢复与支持」里看看版本号吧。"
+    "en-us": "Hey V, a new version of Arrest and Jail is available on Nexus Mods. To stop automatic update checks, open Recovery in the AAJ overlay or Recovery and support in the AAJ pause menu, then turn off “Automatically check for updates (all saves)”.",
+    "zh-cn": "V，Arrest and Jail 在 Nexus Mods 上发布了新版本。如果您需要停止自动检查更新，请前往 AAJ 面板的「恢复」或 AAJ 暂停菜单的「恢复与支持」，关闭「自动检查更新（所有存档）」。"
   }
 ]

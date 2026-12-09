@@ -4,6 +4,10 @@ Current version: **1.0.0**. This is a regression guide for future changes and bu
 
 ## Gameplay test record
 
+On 2026-12-09 the player reported normal behavior after restarting the game with the global update setting and revised bulletin installed. Hot reload alone was inconclusive in that mod collection.
+
+On 2026-12-09 the player confirmed that walking back into the ordinary cell after a jailbreak led to confinement on 1.0.0. At admission the player saw a restriction warning. The trace showed all four combat effects active and cuffs equipped, with the blindfold appearing in the outfit eye attachment about half a second later. Retest the warning fix on a fresh recapture with EquipmentEx active. Check the blindfold on V and in the wardrobe, the scanner blackout, and the cuff pose.
+
 On 2026-12-08 the player reported completing the major gameplay checks for the phase 4 upgrade. The player then confirmed that switching between Simplified Chinese and English passed in the CET-free 1.0.0-preview.4 test profile with Mod Settings installed. This closed phase 4 acceptance.
 
 On 2026-12-06, the developer confirmed in game on 0.10.0-preview.3 that the scanner offered the ordinary cell door quickhack, V escaped, and police caught V again and returned V to jail.
@@ -31,7 +35,8 @@ The numbered steps are the regression procedure. The recorded player confirmatio
 ## Targeted gameplay follow-up
 
 - Check manually from Recovery in each AAJ menu with RedHttpClient and RedData installed. With automatic checks off, verify the result appears only in Recovery. With either plugin absent, verify the dependency hint and normal gameplay.
-- With a newer stable Nexus main file, enable **Auto-check and text V**, close Recovery, and return to free roam. Open the phone and read the **Arrest and Jail · Updates** bulletin in English and Simplified Chinese. Save, reload, and check again. The same release should leave the read bulletin alone. A later stable release should mark it unread again. Switch saves during a request and verify the other character’s preference and inbox. A preview, current version, or failed request should produce no text.
+- On first use, confirm **Automatically check for updates (all saves)** is on. Turn it off in save B, load the earlier save A without saving B, switch characters, then quit normally and relaunch. Each should show the switch off. Turn it on again and repeat.
+- With a newer stable Nexus main file, close Recovery and return to free roam. Read the **AAJ · Updates** bulletin in English and Simplified Chinese. Check the full mod name and opt-out instructions against both menus. Once read and saved, another check for the same release should leave the bulletin read. A later stable release should mark it unread again. Switch saves during a request and verify each inbox retains its own history. A preview, current version, or failed request should produce no text.
 - To preview the phone UI before a newer public release exists, load a disposable save in free roam with CET. Paste the following into its console once, close the overlay, then check V’s messages. Reload the original save afterward. This activates the journal entries directly and tests their presentation independently of the network check.
 
   ```lua
@@ -73,6 +78,9 @@ For changed scripts/resources, use [Development](DEVELOPMENT.md). Keep reports t
 - Wear face gear and an EquipmentEx eye-slot appearance before recapture. Save/load in confinement and during release. Check both previews during confinement, and verify the original face gear and outfit appearance after release.
 
 ## Arrests and sentences
+
+- With ordinary property storage enabled, deposit an identifiable item. Hack the ordinary door during an eligible sentence. Step outside the door and back before reaching the exterior escape line. The ordinary sentence should continue. Cross the escape line, turn around at three stars and enter the same cell. Expect one transfer to confinement, a blindfold and one fine after the confinement door locks.
+- Repeat from an open escape case after losing heat. Pick up a second item, save outside and reload. Standing still or approaching only the corridor should leave the case open. Walk through the original door and finish confinement. Verify that both items return once and that reloading checkout preserves the balance and inventory. On a pre-escape save, walking through that door should have no recapture effect.
 
 On 2026-12-07 the tester reported that the in-game retest passed on the 0.10.2 refactor build deployed at 18:17. The three reported issues were Lizzie's Extended Reality UI opening on admission, combat restrictions after loading a serving save, and a checkout warning for three outfit preview items.
 

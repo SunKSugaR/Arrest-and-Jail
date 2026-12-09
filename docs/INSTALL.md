@@ -10,7 +10,7 @@ Install versions compatible with your game: RED4ext, redscript, Codeware, TweakX
 
 Core gameplay runs in redscript with default settings. To customize the full set of gameplay options in game, install CET or Mod Settings. With the CET panel available, use its overlay. Otherwise load a save and open **Pause → Arrest and Jail** for gameplay and recovery. Mod Settings supplies the active gameplay values when present and provides all three key bindings. Native Settings UI offers an additional settings interface for CET users. RedFileSystem enables native text-file diagnostics. EquipmentEx adds optional wardrobe integration.
 
-For optional update checks, install RedHttpClient and RedData. Open Recovery in either AAJ interface for a manual check. To receive an in-game text from Arrest and Jail when a newer stable release appears, turn on **Auto-check and text V** and save. Leave it off for a pinned mod list.
+For optional update checks, install RedHttpClient and RedData. Automatic checks start enabled, including on upgrade. The switch applies to all saves and characters. To disable it for a pinned mod list, turn off **Automatically check for updates (all saves)** in Recovery in either AAJ interface. Manual checks remain available there.
 
 ## Vortex
 

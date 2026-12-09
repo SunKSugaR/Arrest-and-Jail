@@ -114,7 +114,10 @@ public class AAJSentenceRuntime extends IScriptable {
     AAJArrestTransfer.ClearPursuit(this.player);
   }
 
-  private func Accept(free: Bool, automatic: Bool) -> CName {
+  private func Accept(reason: CName) -> CName {
+    let free = Equals(reason, n"free");
+    let automatic = Equals(reason, n"knockdown");
+    let returned = Equals(reason, n"return");
     let s = AAJSentenceSnapshot.Read(this.Quests());
     if free && s.escapeCase > 0 { return s.escapeCase >= 3 ? n"AAJ-UI-280" : n"AAJ-UI-278"; }
     if this.facility.visiting { return n"AAJ-UI-028"; }
@@ -122,9 +125,12 @@ public class AAJSentenceRuntime extends IScriptable {
     if s.phase != 0 { return free ? n"AAJ-UI-044" : n"AAJ-UI-030"; }
     if s.escapeCase == 0 && IsDefined(this.custody) && this.custody.Pending() { return free ? n"AAJ-UI-045" : n"AAJ-UI-031"; }
     let stars = free ? (this.pref.selected == 2 ? 3 : 1) : this.Heat();
-    let problem = AAJAdmissionPolicy.Resolve(this.config, stars, s.escapeCase, free, s);
+    // An ordinary escape carries at least a three-star sentence after heat decays.
+    // Keep the actual heat for escalation checks while selecting a confinement tier.
+    let rank = returned ? Max(3, Min(stars, 4)) : stars;
+    let problem = AAJAdmissionPolicy.Resolve(this.config, rank, s.escapeCase, free, s);
     if IsNameValid(problem) { return problem; }
-    if !free && !automatic && !(IsDefined(this.police) && this.police.WarningActive() && this.arrest.OfficerNearby(this.player, 20.0)) {
+    if Equals(reason, n"surrender") && !(IsDefined(this.police) && this.police.WarningActive() && this.arrest.OfficerNearby(this.player, 20.0)) {
       let officer = GameInstance.GetTargetingSystem(this.player.GetGame()).GetLookAtObject(this.player, true, false) as NPCPuppet;
       if !IsDefined(officer) || !officer.IsCharacterPolice() || officer.IsDeadNoStatPool() || officer.IsIncapacitated()
         || Vector4.Distance(this.player.GetWorldPosition(), officer.GetWorldPosition()) > this.config.officerDistance {
@@ -132,12 +138,14 @@ public class AAJSentenceRuntime extends IScriptable {
         return n"";
       }
     }
+    if returned { s.stars = Max(stars, rank); }
     s.origin = AAJCellLayout.Here(this.player);
     AAJCellLayout.Place(s);
     s.phase = 3;
     s.automatic = automatic ? 1 : 0;
     s.testFree = free ? 1 : 0;
     if !AAJAdmissionPolicy.Restorable(s) || !s.Save(this.Quests()) { return n"AAJ-UI-073"; }
+    this.confinement.PauseObservation();
     if !this.facility.ready { this.facility.Reset(); }
     this.transfer = new AAJArrestTransfer();
     this.elapsed = 0.0;
@@ -148,6 +156,7 @@ public class AAJSentenceRuntime extends IScriptable {
       this.Text(StrReplace(GetLocalizedTextByKey(n"AAJ-UI-048"), "%d", IntToString(stars)));
       return n"";
     }
+    if returned { return n"AAJ-UI-000"; }
     return automatic ? n"AAJ-UI-035" : n"AAJ-UI-036";
   }
 
@@ -159,7 +168,7 @@ public class AAJSentenceRuntime extends IScriptable {
     this.arrestStatus = AAJAdmissionPolicy.Resolve(this.config, this.Heat(), s.escapeCase, false, new AAJSentenceSnapshot());
     if IsNameValid(this.arrestStatus) { return; }
     if !this.arrest.OfficerNearby(this.player, this.config.knockdownDistance) { this.arrestStatus = n"AAJ-UI-041"; return; }
-    this.arrestStatus = this.Accept(false, true);
+    this.arrestStatus = this.Accept(n"knockdown");
     this.Notice(this.arrestStatus);
   }
 
@@ -373,12 +382,13 @@ public class AAJSentenceRuntime extends IScriptable {
   public func Command(command: String) -> Bool {
     let s = AAJSentenceSnapshot.Read(this.Quests());
     switch command {
-      case "surrender": this.Notice(this.Accept(false, false)); return true;
-      case "admitFree": this.Notice(this.Accept(true, false)); return true;
+      case "surrender": this.Notice(this.Accept(n"surrender")); return true;
+      case "admitFree": this.Notice(this.Accept(n"free")); return true;
       case "emergency": this.StartRelease(s, true, false); return true;
       case "legacyRelease": if s.phase != 0 && s.prisonMode != 1 { this.StartRelease(s, false, false); } return true;
       case "property": this.Property(AAJSentenceCheckout.RetryProperty(this.Quests(), this.player, this.custody), true); return true;
       case "visit":
+        this.confinement.PauseObservation();
         if s.phase != 0 { this.Notice(n"AAJ-UI-175"); } else { this.Notice(this.facility.Visit(this.player, this.pref)); }
         return true;
       case "ordinary":
@@ -419,8 +429,13 @@ public class AAJSentenceRuntime extends IScriptable {
     let recapture = s.phase == 1 && s.facilityId == 1 && this.config.severeArrestEnabled
       && !IsNameValid(AAJAdmissionPolicy.Resolve(this.config, 3, 1, false, new AAJSentenceSnapshot()));
     this.facility.Update(this.player, s, this.pref, recapture, dt);
+    let visiting = this.facility.visiting;
     this.facility.UpdateVisit(this.player, this.pref, s.phase, dt);
-    this.PollKnockdown(s);
+    if visiting { this.confinement.PauseObservation(); }
+    if s.phase == 0 && (s.escapeCase == 1 || s.escapeCase == 2) && !visiting
+      && this.confinement.ReturnedToCell(quests, this.player.GetWorldPosition()) {
+      this.Notice(this.Accept(n"return"));
+    } else { this.PollKnockdown(s); }
     // Automatic acceptance publishes phase 3 synchronously.
     if s.phase == 0 && quests.GetFact(n"arrest_jail_v1_phase") == 3 { s = AAJSentenceSnapshot.Read(quests); }
     this.PoliceUpdate(s);

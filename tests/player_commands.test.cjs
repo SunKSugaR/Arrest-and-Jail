@@ -22,6 +22,7 @@ function method(file, name, args, globals, owner) {
   close--
   assert.ok(close > open)
   const body = source.slice(open + 1, close)
+    .replace(/^\s*\/\/.*$/gm, '')
     .replace(/\b[nt]"/g, '"')
     .replace(/IntEnum<EInputKey>\(/g, '(')
     .replace(/ as \w+\b/g, '')
@@ -36,6 +37,102 @@ function method(file, name, args, globals, owner) {
     .replace(/\b(if|while) ([^{]+?) \{/g, '$1 ($2) {')
   return vm.runInNewContext('(function(' + args.join(',') + '){' + body + '})', globals)
 }
+
+test('booking tolerates asynchronous combat effects and still reports persistent failures', () => {
+  const effects = ['combat', 'weapons', 'cyberware', 'gadgets']
+  const active = new Set(['combat'])
+  const requests = []
+  let now = 0, missingRecord
+  const env = {
+    IsDefined: Boolean,
+    TweakDBInterface: {GetStatusEffectRecord: effect => effect !== missingRecord},
+    StatusEffectSystem: {ObjectHasStatusEffect: (_, effect) => active.has(effect)},
+    StatusEffectHelper: {ApplyStatusEffect: (_, effect) => requests.push(effect)},
+  }
+  const bridge = {combat: true, effectDeadline: 0, Effects: () => effects, Now: () => now,
+    RemoveEffects: () => active.clear()}
+  const sync = method('PrisonRestrictions', 'SyncCombatEffects', [], env).bind(bridge)
+  assert.equal(sync(), true)
+  assert.equal(bridge.ready, false)
+  assert.deepEqual(requests, effects.slice(1))
+  assert.equal(active.has('combat'), true)
+  for (const effect of requests) active.add(effect)
+  now = 0.5
+  assert.equal(sync(), true)
+  assert.equal(bridge.ready, true)
+  active.delete('weapons')
+  now = 5
+  assert.equal(sync(), true)
+  now = 6
+  assert.equal(sync(), false)
+  assert.equal(active.size, 3)
+  active.add('weapons')
+  assert.equal(sync(), true)
+  missingRecord = 'gadgets'
+  assert.equal(sync(), false)
+  assert.equal(active.size, 0)
+  bridge.combat = false
+  assert.equal(sync(), true)
+})
+
+test('recapture waits for blindfold, outfit and HUD attachment, then reports a lasting failure', () => {
+  let now = 10, fitted = false, hud = true, required = true, record = true
+  const env = {
+    IsDefined: Boolean, Equals: (a,b) => a === b, NotEquals: (a,b) => a !== b,
+    GameInstance: {GetScriptableSystemsContainer: () => ({Get: () => ({FitBlindfold: () => fitted})})},
+    TweakDBInterface: {GetItemRecord: () => record},
+    AAJBlindfoldWorn: () => false,
+    AAJBlindfold: class {Update() {return hud} Remove() {}},
+  }
+  const bridge = {player: {GetGame() {}}, BlindfoldRequired: () => required, PoseSuspended: () => false,
+    Now: () => now, blindfoldDeadline: 0}
+  const sync = method('PrisonRestrictions', 'SyncBlindfold', [], env).bind(bridge)
+  assert.equal(sync(), true)
+  assert.equal(bridge.blindfoldStatus, 'equipping')
+  now += 0.5
+  fitted = true
+  assert.equal(sync(), true)
+  assert.equal(bridge.blindfoldDeadline, 0)
+  hud = false
+  assert.equal(sync(), true)
+  assert.equal(bridge.blindfoldStatus, 'waiting_for_hud')
+  now += 2
+  assert.equal(sync(), false)
+  hud = true
+  assert.equal(sync(), true)
+  fitted = false
+  assert.equal(sync(), true)
+  now += 2
+  assert.equal(sync(), false)
+  required = false
+  assert.equal(sync(), true)
+  assert.equal(bridge.blindfoldDeadline, 0)
+  required = true
+  record = false
+  assert.equal(sync(), false)
+  assert.equal(bridge.blindfoldStatus, 'unavailable')
+})
+
+test('a pending cuff mesh waits for its spawn deadline without masking other failures', () => {
+  let status = 'equipped_mesh_pending', combat = true, mask = true
+  const cuff = {Update() { this.status = status; return false }, Failed: () => status === 'spawn_failed'}
+  const bridge = {handcuffs: true, cuffs: cuff, cuffError: '', player: {GetGame() {}},
+    SyncCombatEffects: () => combat, SyncBlindfold: () => mask, SetPolice() {}, PoseSuspended: () => false,
+    EnforceEmptyHands() {}, InScope: () => true}
+  const env = {IsDefined: Boolean, NotEquals: (a,b) => a !== b,
+    GameInstance: {GetQuestsSystem: () => ({SetFactStr() {}})}}
+  const sync = method('PrisonRestrictions', 'Reconcile', [], env).bind(bridge)
+  assert.equal(sync(), true)
+  combat = false
+  assert.equal(sync(), false)
+  combat = true; mask = false
+  assert.equal(sync(), false)
+  mask = true; status = 'equip_failed'
+  assert.equal(sync(), false)
+  status = 'spawn_failed'
+  assert.equal(sync(), false)
+  assert.equal(bridge.cuffError, 'spawn_failed')
+})
 
 test('update checks compare numeric releases and ignore previews and malformed responses', () => {
   const env = {
@@ -73,6 +170,31 @@ test('RedHttpClient delivers the Nexus main file to the registered callback with
   receive.call(request, {GetStatusCode: () => 503})
   receive.call(request, null)
   assert.deepEqual(replies, [['1.0.0-preview.1', 'HTTP 200'], ['', 'HTTP 200'], ['', 'HTTP 503'], ['', 'network']])
+})
+
+test('automatic checks default on and keep the global choice across older saves and relaunch', () => {
+  const source = fs.readFileSync(path.join(root, 'UpdateCheck.reds'), 'utf8')
+  assert.match(source, /private persistent let autoCheckDisabled: Bool;/)
+  let sends = 0
+  const service = {Available: () => true, Check() { this.attempted = true; sends++ }}
+  for (const name of ['Enabled', 'Toggle', 'Reset', 'OnAttach']) {
+    service[name] = method('UpdateCheck', name, [], {})
+  }
+  const attach = () => { service.Reset(); service.OnAttach() }
+  attach()
+  assert.equal(service.Enabled(), true)
+  assert.equal(sends, 1)
+  service.Toggle()
+  attach()
+  assert.equal(service.Enabled(), false)
+  assert.equal(sends, 1)
+  const relaunched = {...service, autoCheckDisabled: service.autoCheckDisabled}
+  relaunched.Reset(); relaunched.OnAttach()
+  assert.equal(relaunched.Enabled(), false)
+  relaunched.Toggle()
+  relaunched.Reset(); relaunched.OnAttach()
+  assert.equal(relaunched.Enabled(), true)
+  assert.equal(sends, 3)
 })
 
 test('manual update checks work with automatic checks off and ignore stale replies', () => {
@@ -447,7 +569,11 @@ test('owned sleep bypasses only the scene tier and high-level gates', () => {
   }
 })
 
-test('native poll carries an arrest and severe recapture across reloads through checkout', () => {
+for (const route of ['police', 'immediate return', 'legacy return after evasion', 'failed transfer and retry']) {
+  test(`native poll carries ${route} across reloads through checkout`, () => exerciseRecapture(route))
+}
+
+function exerciseRecapture(route) {
   const f = fixture(9000, 100)
   const notices = [], q = f.q
   q.SetFactStr = q.SetFact
@@ -482,7 +608,8 @@ test('native poll carries an arrest and severe recapture across reloads through 
   bind(env.AAJAdmissionPolicy,'AdmissionPolicy',{Default:'rank',Resolve:'config,heat,escapeCase,free,state',Restorable:'s'})
   env.AAJConfinement = class {}
   bind(env.AAJConfinement,'Confinement',{RecaptureRank:'escapeCase,stars',CrossedExit:'origin,before,after,boundary'})
-  bind(env.AAJConfinement.prototype,'Confinement',{PauseObservation:'',Observe:'player,radius,doorOpen,boundary'})
+  bind(env.AAJConfinement.prototype,'Confinement',{PauseObservation:'',Observe:'player,radius,doorOpen,boundary',
+    ReturnedToCell:'quests,position',Pursue:'player,dt'})
   env.AAJArrestTransfer = class {constructor(){this.facilityWait=this.clearRequests=this.clearRetry=this.arrivalWait=0}}
   bind(env.AAJArrestTransfer.prototype,'ArrestTransfer',{RecordClear:'',Pursuit:'heat,acceptedHeat,free,dt,elapsed,timeout',Entry:'ready,fixedWorld,staged,canStage,dt',
     Arrival:'arrived,dt,timeout',EntryExpired:'staged,timeout'})
@@ -498,12 +625,14 @@ test('native poll carries an arrest and severe recapture across reloads through 
   env.AAJSentenceCheckout = {}
   bind(env.AAJSentenceCheckout,'SentenceCheckout',{Begin:'quests,emergency,ready,gateAccessible',ConfirmArrival:'quests,distance,doorOpen',
     PrepareRecovery:'quests,player,custody',ReturnProperty:'player,custody',Settle:'quests,time,player,custody'})
-  const player={...f.player,GetWorldPosition:()=>position,GetWorldYaw:()=>54}
+  const player={...f.player,GetWorldPosition:()=>position,GetWorldYaw:()=>54,
+    GetPreventionSystem:()=>({GetHeatStageAsInt:()=>heat})}
   const custody={Pending:()=>held,Store(){held=true;stores++;return 1},Phase:()=>3,RecoverLegacyReturn:()=>false,
-    GearPending:()=>false,StartGearReturn:()=>true,BeginReturn(){},Return(){if(held){held=false;returns++}return 1}}
+    GearPending:()=>false,StartGearReturn:()=>true,EndRecaptureAttempt(){},BeginReturn(){},Return(){if(held){held=false;returns++}return 1}}
   const time={GetGameTime:()=>now,SetGameTimeBySeconds(n){now=n;advances++}}
   const config={severeArrestEnabled:true,finePerStar:1000,secondsPerStar:60,gameHoursPerStar:6,cellRadius:8,transferTimeout:12,policeTimeout:12}
   const pref={selected:1}
+  config.custodyEnabled=true
   env.AAJSentenceRuntime={Number:s=>s}
   function attach() {
     const r={player,config,pref,custody,clock:new env.AAJSentenceClock(),confinement:new env.AAJConfinement(),elapsed:0,
@@ -512,8 +641,8 @@ test('native poll carries an arrest and severe recapture across reloads through 
       facility:{ready:true,Open:()=>open,EntryReady:()=>true,owner:{UnlockForCheckout:()=>true},
         Update(p,s){this.id=s.facilityId;this.origin=s.roomOrigin},UpdateVisit(){}},
       Property:()=>{}, Pause(){this.confinement.PauseObservation()}}
-    return bind(r,'SentenceRuntime',{Command:'command',Accept:'free,automatic',ClearHeat:'',Poll:'allowed,dt',
-      Accepted:'s,dt',Book:'s',Serving:'s,dt',StartRelease:'s,emergency,resume',Checkout:'s,dt'})
+    return bind(r,'SentenceRuntime',{Command:'command',Accept:'reason',ClearHeat:'',Poll:'allowed,dt',
+      Accepted:'s,dt',Cancel:'s,returnOrigin',Book:'s',Serving:'s,dt',StartRelease:'s,emergency,resume',Checkout:'s,dt'})
   }
   const phase = () => q.GetFact('arrest_jail_v1_phase')
   let r=attach()
@@ -527,7 +656,7 @@ test('native poll carries an arrest and severe recapture across reloads through 
     assert.equal(teleports,count)
     assert.equal(phase(),1)
   }
-  assert.equal(r.Accept(false,true),'AAJ-UI-035')
+  assert.equal(r.Accept('knockdown'),'AAJ-UI-035')
   book()
   assert.deepEqual(f.totals(),[8000,100,1])
   r.Poll(false,120)
@@ -536,14 +665,44 @@ test('native poll carries an arrest and severe recapture across reloads through 
   const origin=env.AAJSavedPosition.Read(q,'arrest_jail_v1_roomOrigin')
   const localY = y => env.AAJCellLayout.Vector(env.AAJCellLayout.Offset(origin,0,y,180))
   f.set('breached',1);open=true
-  position=localY(-3.6);poll();position=localY(-3.95);poll()
+  position=localY(-3.6);poll();position=localY(-2.3);poll()
+  assert.equal(phase(),1)
+  position=localY(-3.95);poll()
   assert.equal(phase(),0);assert.equal(q.GetFact('arrest_jail_v1_escapeCase'),2)
-  heat=1;open=false
-  assert.equal(r.Accept(false,true),'AAJ-UI-035')
+  if (route === 'police') {
+    heat=1
+    assert.equal(r.Accept('knockdown'),'AAJ-UI-035')
+  } else {
+    heat=3
+    if (route === 'legacy return after evasion') {
+      f.set('escapeRoom_valid',0)
+      r=attach();position=localY(-2);poll()
+      assert.equal(phase(),0)
+      assert.equal(q.GetFact('arrest_jail_v1_escapeCase'),1)
+      heat=0;position=localY(-3.9);poll()
+      r.Poll(false,2);position=localY(-2);poll()
+      assert.equal(phase(),0)
+      position=localY(-3.1);poll()
+    }
+    position=localY(-2.4);poll()
+    assert.equal(phase(),3)
+    assert.equal(q.GetFact('arrest_jail_v1_stars'),3)
+    if (route === 'failed transfer and retry') {
+      r.facility.EntryReady=()=>false
+      poll(15)
+      assert.equal(phase(),0);assert.equal(held,true);assert.equal(returns,0)
+      assert.deepEqual(f.totals(),[8000,100,1])
+      assert.equal(q.GetFact('arrest_jail_v1_escapeCase'),2)
+      heat=3;r=attach();poll();assert.equal(phase(),0)
+      position=localY(-3.2);poll();position=localY(-2.4);poll()
+      assert.equal(phase(),3)
+    }
+  }
+  open=false
   assert.equal(q.GetFact('arrest_jail_v1_facilityId'),2)
   book()
   assert.equal(q.GetFact('arrest_jail_v1_blindfolded'),1)
-  assert.deepEqual(f.totals(),[5000,100,2]);assert.equal(stores,1)
+  assert.deepEqual(f.totals(),[5000,100,2]);assert.equal(stores,2)
   r=attach();poll(180)
   assert.equal(advances,1);assert.equal(phase(),1)
   open=true;poll()
@@ -561,7 +720,7 @@ test('native poll carries an arrest and severe recapture across reloads through 
   r.Command('emergency');poll()
   assert.equal(phase(),0);assert.equal(returns,2);assert.equal(advances,1)
   assert.deepEqual(f.totals(),[5000,100,2])
-})
+}
 
 test('a cancelled session callback cannot tick or schedule work against the next save', () => {
   const log=[]

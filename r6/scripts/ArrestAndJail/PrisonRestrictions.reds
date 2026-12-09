@@ -19,8 +19,11 @@ public class AAJPrisonRestrictions extends ScriptableService {
   private let pending: Bool;
   private let delay: DelayID;
   private let ready: Bool;
+  private let effectDeadline: Float;
   private let lastScopeReason: String;
   private let blindfold: ref<AAJBlindfold>;
+  private let blindfoldDeadline: Float;
+  private let blindfoldStatus: CName;
   private let handcuffs: Bool;
   private let manualCuffs: Bool;
   private let cuffs: ref<AAJHandcuffEquipment>;
@@ -187,6 +190,8 @@ public class AAJPrisonRestrictions extends ScriptableService {
 
   public final func Reset(player: ref<PlayerPuppet>) {
     if IsDefined(this.blindfold) { this.blindfold.Remove(); this.blindfold = null; }
+    this.blindfoldDeadline = 0.0;
+    this.blindfoldStatus = n"inactive";
     this.handcuffs = false;
     this.manualCuffs = false;
     if IsDefined(this.cuffs) { this.cuffs.Reset(); }
@@ -195,6 +200,7 @@ public class AAJPrisonRestrictions extends ScriptableService {
     this.combat = false;
     this.police = false;
     this.ready = false;
+    this.effectDeadline = 0.0;
     this.pulseUntil = -1.0;
     this.generation += 1;
     // A snapshot from the previous session would strip the new one's torso.
@@ -216,49 +222,77 @@ public class AAJPrisonRestrictions extends ScriptableService {
     this.player = null;
   }
 
-  private final func Reconcile() -> Bool {
-    let effects = this.Effects();
-    let i = 0;
-    let valid = true;
+  private final func SyncCombatEffects() -> Bool {
     if !this.combat {
       this.RemoveEffects(this.player);
       this.ready = false;
-    } else {
-      while i < ArraySize(effects) {
-        if !IsDefined(TweakDBInterface.GetStatusEffectRecord(effects[i])) { valid = false; }
-        i += 1;
-      }
-      if valid {
-        i = 0;
-        while i < ArraySize(effects) {
-          if !StatusEffectSystem.ObjectHasStatusEffect(this.player, effects[i]) {
-            StatusEffectHelper.ApplyStatusEffect(this.player, effects[i]);
-          }
-          if !StatusEffectSystem.ObjectHasStatusEffect(this.player, effects[i]) { valid = false; }
-          i += 1;
-        }
-      }
-      this.ready = valid;
-      if !valid { this.RemoveEffects(this.player); }
+      this.effectDeadline = 0.0;
+      return true;
     }
+    let effects = this.Effects();
+    for effect in effects {
+      if !IsDefined(TweakDBInterface.GetStatusEffectRecord(effect)) {
+        this.RemoveEffects(this.player);
+        this.ready = false;
+        this.effectDeadline = 0.0;
+        return false;
+      }
+    }
+    this.ready = true;
+    for effect in effects {
+      if !StatusEffectSystem.ObjectHasStatusEffect(this.player, effect) {
+        StatusEffectHelper.ApplyStatusEffect(this.player, effect);
+        this.ready = false;
+      }
+    }
+    if this.ready { this.effectDeadline = 0.0; return true; }
+    // Applications become visible on later ticks. Leave active effects in
+    // place and report a fault only if the set stays incomplete.
+    let now = this.Now();
+    if this.effectDeadline == 0.0 { this.effectDeadline = now + 1.0; }
+    return now < this.effectDeadline;
+  }
+
+  private final func SyncBlindfold() -> Bool {
     let forcedMask = this.BlindfoldRequired();
+    this.blindfoldStatus = n"ready";
     if forcedMask {
       let custody = GameInstance.GetScriptableSystemsContainer(this.player.GetGame()).Get(n"AAJPrisonGear") as AAJPrisonGear;
-      if !IsDefined(custody) || !custody.FitBlindfold(this.player) { valid = false; }
+      if !IsDefined(custody) || !IsDefined(TweakDBInterface.GetItemRecord(t"Items.AAJBlindfold")) {
+        this.blindfoldStatus = n"unavailable";
+      } else if !custody.FitBlindfold(this.player) {
+        this.blindfoldStatus = n"equipping";
+      }
     }
     if forcedMask || AAJBlindfoldWorn(this.player) {
       if !IsDefined(this.blindfold) { this.blindfold = new AAJBlindfold(); }
-      if !this.blindfold.Update(this.player, !this.PoseSuspended()) { valid = false; }
+      if !this.blindfold.Update(this.player, !this.PoseSuspended()) && Equals(this.blindfoldStatus, n"ready") {
+        this.blindfoldStatus = n"waiting_for_hud";
+      }
     } else {
       if IsDefined(this.blindfold) { this.blindfold.Remove(); this.blindfold = null; }
+      this.blindfoldStatus = n"inactive";
     }
+    if Equals(this.blindfoldStatus, n"equipping") || Equals(this.blindfoldStatus, n"waiting_for_hud") {
+      // Face, outfit and HUD attachments can settle on different frames.
+      let now = this.Now();
+      if this.blindfoldDeadline == 0.0 { this.blindfoldDeadline = now + 2.0; }
+      return now < this.blindfoldDeadline;
+    }
+    this.blindfoldDeadline = 0.0;
+    return NotEquals(this.blindfoldStatus, n"unavailable");
+  }
+
+  private final func Reconcile() -> Bool {
+    let valid = this.SyncCombatEffects();
+    if !this.SyncBlindfold() { valid = false; }
     this.SetPolice(this.player, this.police);
     if this.handcuffs {
       if !IsDefined(this.cuffs) { this.cuffs = new AAJHandcuffEquipment(); }
       if NotEquals(this.cuffError, "") {
         valid = false;
       } else {
-        if !this.cuffs.Update(this.player, this.PoseSuspended()) { valid = false; }
+        if !this.cuffs.Update(this.player, this.PoseSuspended()) && NotEquals(this.cuffs.status, "equipped_mesh_pending") { valid = false; }
         if this.cuffs.Failed() {
           this.cuffError = "spawn_failed";
           GameInstance.GetQuestsSystem(this.player.GetGame()).SetFactStr("aaj_cuff_manual", 0);
@@ -508,7 +542,7 @@ public class AAJPrisonRestrictions extends ScriptableService {
     }
     let cuffStatus = "inactive";
     if IsDefined(this.cuffs) { cuffStatus = this.cuffs.status; }
-    return s"scope=\(this.InScope()) lastScope=\(this.lastScopeReason) combat=\(this.combat) effectsReady=\(this.ready) effectCount=\(count) police=\(this.police) policeLockOwned=\(owned) policeSystemEnabled=\(policeEnabled) chasing=\(chasing) leaseLive=\(this.Now() <= this.pulseUntil) handcuffs=\(this.handcuffs) manualCuffs=\(this.manualCuffs) cuffVisual=\(cuffStatus)" + AAJMaskDiagnostic(player);
+    return s"scope=\(this.InScope()) lastScope=\(this.lastScopeReason) combat=\(this.combat) effectsReady=\(this.ready) effectCount=\(count) police=\(this.police) policeLockOwned=\(owned) policeSystemEnabled=\(policeEnabled) chasing=\(chasing) leaseLive=\(this.Now() <= this.pulseUntil) handcuffs=\(this.handcuffs) manualCuffs=\(this.manualCuffs) cuffVisual=\(cuffStatus) blindfoldSync=\(this.blindfoldStatus)" + AAJMaskDiagnostic(player);
   }
 }
 

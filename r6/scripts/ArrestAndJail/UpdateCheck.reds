@@ -42,6 +42,8 @@ public class AAJUpdateRequest extends DelayCallback {
 }
 
 public class AAJUpdateCheck extends ScriptableService {
+  // Codeware persists service fields globally, outside the character save.
+  private persistent let autoCheckDisabled: Bool;
   public let menu: wref<PauseMenuGameController>;
   private let pending: ref<AAJUpdateRequest>;
   private let status: CName;
@@ -61,14 +63,13 @@ public class AAJUpdateCheck extends ScriptableService {
   public func Available() -> Bool { return false; }
 
   public func Enabled() -> Bool {
-    return GameInstance.GetQuestsSystem(GetGameInstance()).GetFact(n"aaj_auto_update_check") == 1;
+    return !this.autoCheckDisabled;
   }
 
   public func Toggle() {
     if !this.Available() { return; }
-    let on = !this.Enabled();
-    GameInstance.GetQuestsSystem(GetGameInstance()).SetFact(n"aaj_auto_update_check", on ? 1 : 0);
-    if on { this.Check(); } else { this.Reset(); }
+    this.autoCheckDisabled = !this.autoCheckDisabled;
+    if this.Enabled() { this.Check(); } else { this.Reset(); }
   }
 
   public func Reset() {

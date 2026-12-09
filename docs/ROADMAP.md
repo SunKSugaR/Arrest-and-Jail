@@ -40,11 +40,11 @@ The ordinary-to-confinement path is part of 0.10.0. Continue checking the scanne
 
 Confinement escape now requests five stars and retains a special escape case after heat loss. Connect that case to the space laboratory once admission, safe return and property recovery work. Preserve the ledger across the transfer and prevent lower-tier bookings while the case is open.
 
-### Planned after the redscript migration
+### Return to custody and bounty after evasion
 
-The player reported crossing the open cell door to escape, immediately stepping back inside, waiting there until the NCPD search ended, and walking out again without a new pursuit. AAJ already keeps an escape case in the save after heat decays. The proposed gameplay gives that case two outcomes.
+In the 1.0.0 build, crossing back into the original ordinary cell with an open escape case starts confinement admission. The player confirmed the transfer in game on 2026-12-09. The escape case and property ledger survive a failed transfer in regression tests. Return after losing heat awaits in-game verification.
 
-- **Return to custody.** Once the outward crossing has registered an escape, detect re-entry into the cell the player escaped from, including while police are still searching. Treat a voluntary return as recapture and transfer the player to the next security tier. Ordinary escape leads to confinement. Confinement escape leads to special custody once that facility supports admission. Keep the case and stored property intact if transfer cannot finish.
+- **Special custody.** Extend voluntary return to confinement escapees once the special facility supports admission and safe release.
 - **Bounty after evasion.** If the player evades the pursuit outside custody and heat falls to zero, keep a bounty on that save. An NCPD officer who subsequently sees and recognizes the player restarts pursuit at the escape's wanted level. The current levels are three stars for an ordinary escape and five for a confinement escape.
 
 Explore civilian reports as an optional extension. A witness could recognize the fugitive from the bounty or notice visible handcuffs on a fugitive in the street. Use the equipped-cuff query for the restraint cue and require an open bounty and a witness who can see the player. Manually worn cuffs alone should leave free play unaffected. Civilian recognition conditions and the delay before a report reaches NCPD remain design decisions.

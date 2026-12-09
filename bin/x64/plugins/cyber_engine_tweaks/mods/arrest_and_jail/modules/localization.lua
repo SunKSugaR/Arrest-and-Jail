@@ -299,15 +299,15 @@ local catalog = {
     ["AAJ-UI-316"]={"On","开启"},
     ["AAJ-UI-317"]={"Off","关闭"},
     ["AAJ-UI-318"]={"Check for updates on Nexus Mods","在 Nexus Mods 检查更新"},
-    ["AAJ-UI-319"]={"Auto-check and text V (this save)","自动检查并短信提醒 V（当前存档）"},
+    ["AAJ-UI-319"]={"Automatically check for updates (all saves)","自动检查更新（所有存档）"},
     ["AAJ-UI-320"]={"Checking Nexus Mods…","正在检查 Nexus Mods…"},
     ["AAJ-UI-321"]={"New version available on Nexus Mods:","Nexus Mods 有新版本："},
     ["AAJ-UI-322"]={"No newer release found on Nexus Mods.","Nexus Mods 上未发现更新版本。"},
     ["AAJ-UI-323"]={"Update check failed. Try again later.","检查更新失败，请稍后重试。"},
     ["AAJ-UI-324"]={"To check for updates, install RedHttpClient and RedData.","安装 RedHttpClient 和 RedData 后即可检查更新。"},
     ["AAJ-UI-325"]={"The Nexus main file is a preview.","Nexus 主文件目前为预览版。"},
-    ["AAJ-UI-326"]={"Arrest and Jail · Updates","Arrest and Jail · 更新通知"},
-    ["AAJ-UI-327"]={"Hey V, a new release of Arrest and Jail is up on Nexus Mods. You can check the version in the mod’s Recovery menu whenever you like.","V，Arrest and Jail 在 Nexus Mods 上有新的正式版了。有空的时候，去模组的「恢复与支持」里看看版本号吧。"},
+    ["AAJ-UI-326"]={"AAJ · Updates","AAJ · 更新通知"},
+    ["AAJ-UI-327"]={"Hey V, a new version of Arrest and Jail is available on Nexus Mods. To stop automatic update checks, open Recovery in the AAJ overlay or Recovery and support in the AAJ pause menu, then turn off “Automatically check for updates (all saves)”.","V，Arrest and Jail 在 Nexus Mods 上发布了新版本。如果您需要停止自动检查更新，请前往 AAJ 面板的「恢复」或 AAJ 暂停菜单的「恢复与支持」，关闭「自动检查更新（所有存档）」。"},
 }
 -- Remember recent rendered messages so the CET panel can refresh its last notice
 -- after a language change, including formatted values. History is bounded.

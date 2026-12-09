@@ -99,9 +99,11 @@ local function fixture(stars, money)
         return point[axis]*1000
     end
     function quests:SetFactStr(key,value)
-        local axis=assert(key:match('^arrest_jail_v1_exit_(%w+)$'))
-        if axis=='valid' and value==0 then a.state.release={} end
-        if axis~='valid' then a.state.release[axis]=value/1000 end
+        local name,axis=key:match('^arrest_jail_v1_(%w+)_(%w+)$')
+        name=({exit='release',escapeRoom='escapeRoom'})[name]
+        assert(name)
+        if axis=='valid' and value==0 then a.state[name]={} end
+        if axis~='valid' then a.state[name][axis]=value/1000 end
     end
     a.quests=quests
     function a:player() return self end

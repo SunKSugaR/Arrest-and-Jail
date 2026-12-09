@@ -1,8 +1,9 @@
-// One observation sequence per attached player and sentence. Only the case is saved.
+// Movement samples belong to the attached player. The escaped room belongs to the save.
 public class AAJConfinement extends IScriptable {
   private let previous: Vector4;
   private let sampled: Bool;
   private let heatRetry: Float;
+  private let returnOrigin: ref<AAJSavedPosition>;
 
   public func PauseObservation() {
     this.sampled = false;
@@ -40,9 +41,13 @@ public class AAJConfinement extends IScriptable {
     if eligible && this.sampled && doorOpen && quests.GetFact(n"arrest_jail_v1_breached") == 1 {
       let origin = AAJSavedPosition.Read(quests, "arrest_jail_v1_roomOrigin");
       if AAJSavedPosition.Valid(origin) && AAJConfinement.CrossedExit(origin, this.previous, position, boundary) {
+        if facility == 1 {
+          this.returnOrigin = origin;
+          AAJSavedPosition.Write(quests, "arrest_jail_v1_escapeRoom", origin);
+        }
         quests.SetFact(n"arrest_jail_v1_escapeCase", facility * 2);
         AAJSentenceSnapshot.Clear(quests);
-        this.PauseObservation();
+        this.previous = position;
         return facility;
       }
     }
@@ -54,6 +59,23 @@ public class AAJConfinement extends IScriptable {
       AAJArrestTransfer.TeleportSaved(player, cell);
     }
     return 0;
+  }
+
+  public func ReturnedToCell(quests: ref<QuestsSystem>, position: Vector4) -> Bool {
+    if !IsDefined(this.returnOrigin) {
+      this.returnOrigin = AAJSavedPosition.Read(quests, "arrest_jail_v1_escapeRoom");
+      // Older escapes retained the last sentence placement until the next arrest.
+      if !IsDefined(this.returnOrigin) && quests.GetFact(n"arrest_jail_v1_facilityId") == 1 {
+        this.returnOrigin = AAJSavedPosition.Read(quests, "arrest_jail_v1_roomOrigin");
+        AAJSavedPosition.Write(quests, "arrest_jail_v1_escapeRoom", this.returnOrigin);
+      }
+    }
+    // Reverse the segment to test inward travel through the ordinary door itself.
+    let crossed = this.sampled && AAJSavedPosition.Valid(this.returnOrigin)
+      && AAJConfinement.CrossedExit(this.returnOrigin, position, this.previous, -2.67);
+    this.previous = position;
+    this.sampled = true;
+    return crossed;
   }
 
   public func Pursue(player: ref<PlayerPuppet>, dt: Float) {

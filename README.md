@@ -85,13 +85,15 @@ Enable three-/four-star admission and complete one normal confinement release in
 
 Cross the exterior corridor directly in front of the open door before the sentence ends to trigger a three-star pursuit. Held property stays in the vault. Even after losing the stars or reloading, the next eligible one- to four-star arrest uses confinement, with at least the three-star fine and sentence under default rules. Newly acquired eligible possessions join the original ledger. Release returns both batches. While at large, the emergency release action closes the case and starts property recovery.
 
+Walking back through the original cell door with an open ordinary escape case counts as surrender, even after the pursuit ends. AAJ transfers V to confinement and charges the recapture fine once the cell is secured. Returning only as far as the exterior corridor leaves V at large.
+
 A direct three- or four-star admission leaves V able to scan. With a cyberdeck, the confinement door costs **6 RAM**. Cross the corridor before the sentence ends to trigger a five-star pursuit. The save keeps the special escape case and held property even if the stars disappear. Space admission is pending. Use emergency release while at large to close the case and recover property.
 
 Recapture after an ordinary escape adds a blindfold for that confinement sentence. The face-slot visor appears on the inventory and wardrobe puppets. In first person, the bed and door show dim object outlines within four metres. Nearby devices and characters can also show outlines when looked at. Entering scanner mode blacks out those contours too and displays a centred warning in the scanner UI colours. The blindfold prevents target scans, tags, scan pulses, target switching and quickhack uploads. Sleep at the bed to skip the sentence, then leave through the door. Older in-progress sentences without a recorded recapture keep their prior vision.
 
 ## Settings
 
-Open **Recovery and support** in the AAJ pause menu or **Recovery** in the CET overlay to check the public Nexus main file with the optional RedHttpClient and RedData plugins. Manual checks show the version on that page. To receive a text on V’s phone when a newer stable release is available, enable **Auto-check and text V** and save. The switch defaults to off. The **Arrest and Jail · Updates** contact refreshes one bulletin per release in that save, once V is free to read it. You choose when to download and install the update.
+With the optional RedHttpClient and RedData plugins installed, AAJ checks Nexus Mods automatically by default. To turn this off for every character and save, open **Recovery** in the CET overlay or **Recovery and support** in the AAJ pause menu and turn off **Automatically check for updates (all saves)**. You can still check manually there. When a newer stable release is available and V can use the phone, **AAJ · Updates** sends one bulletin per release in that save.
 
 Use the CET panel or Mod Settings to adjust the full set of gameplay options. When both are installed, Mod Settings supplies the active gameplay values. With CET alone, the panel saves overrides in `settings.json` and reads shipped defaults from `config.lua`. With neither installed, redscript uses its defaults, imported preferences and the limited controls in the pause menu.
 
