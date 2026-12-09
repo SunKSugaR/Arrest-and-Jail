@@ -1,6 +1,9 @@
 factories:
   - aaj\restraints\items.csv
 
+journal:
+  - aaj\journal\updates.journal
+
 localization:
   onscreens:
     en-us:

@@ -1486,8 +1486,8 @@
   },
   {
     "key": "AAJ-UI-319",
-    "en-us": "Automatically check for updates (this save)",
-    "zh-cn": "自动检查更新（当前存档）"
+    "en-us": "Auto-check and text V (this save)",
+    "zh-cn": "自动检查并短信提醒 V（当前存档）"
   },
   {
     "key": "AAJ-UI-320",
@@ -1518,5 +1518,15 @@
     "key": "AAJ-UI-325",
     "en-us": "The Nexus main file is a preview.",
     "zh-cn": "Nexus 主文件目前为预览版。"
+  },
+  {
+    "key": "AAJ-UI-326",
+    "en-us": "Arrest and Jail · Updates",
+    "zh-cn": "Arrest and Jail · 更新通知"
+  },
+  {
+    "key": "AAJ-UI-327",
+    "en-us": "Hey V, a new release of Arrest and Jail is up on Nexus Mods. You can check the version in the mod’s Recovery menu whenever you like.",
+    "zh-cn": "V，Arrest and Jail 在 Nexus Mods 上有新的正式版了。有空的时候，去模组的「恢复与支持」里看看版本号吧。"
   }
 ]

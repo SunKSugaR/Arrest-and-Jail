@@ -17,7 +17,8 @@ class LocalizationTests(unittest.TestCase):
         keys = {entry['key'] for entry in entries}
         mod = ROOT/'bin/x64/plugins/cyber_engine_tweaks/mods/arrest_and_jail'
         references = set()
-        for path in [*mod.rglob('*.lua'), *(ROOT/'r6/scripts/ArrestAndJail').glob('*.reds')]:
+        for path in [*mod.rglob('*.lua'), *(ROOT/'r6/scripts/ArrestAndJail').glob('*.reds'),
+                     ROOT/'resources/journal/updates.json']:
             if path == localization.LUA_SOURCE:
                 continue
             for line in path.read_text(encoding='utf-8').splitlines():

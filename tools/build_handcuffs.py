@@ -29,6 +29,29 @@ ITEM_SOURCE = ROOT / '.reference/restraints/json/handcuffs_a_closed.ent.json'
 TEXT_SOURCE = ROOT / 'resources/handcuffs/text.json'
 ITEM_RECORDS = ROOT / ITEM_TWEAK
 XL_CONFIG = ROOT / 'archive/pc/mod/arrest_and_jail_native_lab.archive.xl'
+UPDATE_JOURNAL = ROOT / 'resources/journal/updates.json'
+
+
+def build_update_journal(header):
+    relative = Path('aaj/journal/updates.journal')
+    source = json.loads(UPDATE_JOURNAL.read_text(encoding='utf-8'))
+    document = {'Header': header, 'Data': {'Version': 195, 'BuildVersion': 0, 'EmbeddedFiles': [],
+                'RootChunk': {'$type': 'gameJournalResource', 'entry': {'HandleId': '0', 'Data': source}}}}
+    path = WORK/'json/updates.journal.json'
+    path.write_text(json.dumps(document), encoding='utf-8')
+    binary = WORK/'archive'/relative
+    binary.parent.mkdir(parents=True, exist_ok=True)
+    run('journal-build', 'convert', 'deserialize', path, '-o', binary.parent)
+    run('journal-verify', 'convert', 'serialize', binary, '-o', WORK/'verify')
+    checked = json.loads((WORK/'verify'/path.name).read_text(encoding='utf-8-sig'))
+    entry = checked['Data']['RootChunk']['entry']['Data']
+    for ident, kind in [('contacts', 'FolderEntry'), ('aaj_updates', 'Contact'),
+                        ('releases', 'PhoneConversation'), ('bulletin', 'PhoneMessage')]:
+        entry = entry['entries'][0]['Data']
+        assert (entry['id'], entry['$type']) == (ident, 'gameJournal' + kind)
+    assert entry['sender'] == 'NPC' and entry['text']['value'] == 'AAJ-UI-327'
+    assert relative.as_posix().replace('/', chr(92)) in XL_CONFIG.read_text(encoding='utf-8')
+    return relative
 
 
 def localization():
@@ -322,10 +345,12 @@ def main():
     graph_report['paperdoll'] = graph_overlay(PAPERDOLL_GRAPH_SOURCE, 'back_cuffs_paperdoll')
     item_report = item_entity()
     text_report = localization()
+    journal_path = build_update_journal(source['Header'])
     icon_report = handcuff_icons.build(WORK, source['Header'], run)
     run('pack', 'pack', WORK / 'archive', '-o', WORK / 'packed')
     archive = WORK / 'packed/archive.archive'
     run('extract', 'unbundle', archive, '-o', WORK / 'extract')
+    assert (WORK/'extract'/journal_path).read_bytes() == (WORK/'archive'/journal_path).read_bytes()
     for side in records:
         relative = Path(f'aaj/restraints/cuff_{side}.mesh')
         assert (WORK / 'extract' / relative).read_bytes() == (WORK / 'archive' / relative).read_bytes()
@@ -344,7 +369,7 @@ def main():
               'sources': {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                           for p in (SOURCE, GRAPH_SOURCE, PAPERDOLL_GRAPH_SOURCE, *retarget_handcuffs.PAPERDOLL_RIGS.values(), ITEM_SOURCE, TEXT_SOURCE, ITEM_RECORDS, XL_CONFIG, ui_localization.UI_SOURCE, ui_localization.LUA_SOURCE, Path(ui_localization.__file__), Path(__file__), Path(retarget_handcuffs.__file__),
                                     Path(handcuff_pose.__file__), Path(sleep_pose.__file__), Path(handcuff_icons.__file__), Path(handcuff_icons.render_icons.__file__),
-                                    retarget_handcuffs.SOURCE, retarget_handcuffs.NATIVE_GLB,
+                                    UPDATE_JOURNAL, retarget_handcuffs.SOURCE, retarget_handcuffs.NATIVE_GLB,
                                     *retarget_handcuffs.PLAYER_GLBS.values())}}
     (WORK / 'validation.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     print(json.dumps(report, indent=2))

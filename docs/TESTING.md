@@ -30,7 +30,18 @@ The numbered steps are the regression procedure. The recorded player confirmatio
 
 ## Targeted gameplay follow-up
 
-- Open Recovery in the CET overlay and in a profile with the native pause menu. With RedHttpClient and RedData installed, check manually with automatic checks off and leave the page open for the result. Enable automatic checks, save and restart. Switch to a save with checks disabled. Verify the displayed preference, no HUD notices, and a usable manual check after a network failure. With either optional plugin absent, Recovery should show the dependency hint and all gameplay actions should remain available.
+- Check manually from Recovery in each AAJ menu with RedHttpClient and RedData installed. With automatic checks off, verify the result appears only in Recovery. With either plugin absent, verify the dependency hint and normal gameplay.
+- With a newer stable Nexus main file, enable **Auto-check and text V**, close Recovery, and return to free roam. Open the phone and read the **Arrest and Jail · Updates** bulletin in English and Simplified Chinese. Save, reload, and check again. The same release should leave the read bulletin alone. A later stable release should mark it unread again. Switch saves during a request and verify the other character’s preference and inbox. A preview, current version, or failed request should produce no text.
+- To preview the phone UI before a newer public release exists, load a disposable save in free roam with CET. Paste the following into its console once, close the overlay, then check V’s messages. Reload the original save afterward. This activates the journal entries directly and tests their presentation independently of the network check.
+
+  ```lua
+  local j = Game.GetJournalManager()
+  local contact = "contacts/aaj_updates"
+  local active = gameJournalEntryState.Active
+  j:ChangeEntryState(contact, "gameJournalContact", active, gameJournalNotifyOption.DoNotNotify)
+  j:ChangeEntryState(contact .. "/releases", "gameJournalPhoneConversation", active, gameJournalNotifyOption.DoNotNotify)
+  j:ChangeEntryState(contact .. "/releases/bulletin", "gameJournalPhoneMessage", active, gameJournalNotifyOption.Notify)
+  ```
 
 - In the regular CET collection, open the preview.4 panel, switch between its pages and dispatch a key action and a panel action on a save copy. Check for one state change or debit per input. The CET-free acceptance run exercised the pause menu.
 - The rare fall on distant no-fine admission has an automated rollback case. If it recurs in game, record the approach, return position, balance and debt. The annex wall-clipping and cuffed phone/smoking animation issues are tracked separately from the phase 4 upgrade.

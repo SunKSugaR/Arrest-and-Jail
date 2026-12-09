@@ -2,7 +2,7 @@ Arrest and Jail Changelog
 
 Version 1.0.0 — Arrest and jail without CET
 
-• Check the public Nexus release from Recovery in either AAJ menu with optional RedHttpClient and RedData. Automatic checks are off by default and can be enabled per save. Results appear in Recovery only.
+• Check the public Nexus release from Recovery in either AAJ menu with optional RedHttpClient and RedData. Enable automatic checks to have Arrest and Jail text V once per newer stable release. This setting defaults to off and is saved with the character.
 
 • The complete arrest and sentence loop runs in redscript. Surrender, knockdown arrests, fines, sleep, escape, recapture and property return work with the required frameworks and default settings.
 • When the optional CET overlay is unavailable, open Pause → Arrest and Jail for facility visits, restraint controls and recovery. Install CET or Mod Settings for full gameplay configuration. With neither installed, surrender defaults to Numpad * and the pause menu lets you rebind the three actions for the current save.

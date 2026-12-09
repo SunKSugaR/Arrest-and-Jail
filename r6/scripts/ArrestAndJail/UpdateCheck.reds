@@ -46,6 +46,7 @@ public class AAJUpdateCheck extends ScriptableService {
   private let pending: ref<AAJUpdateRequest>;
   private let status: CName;
   private let latest: String;
+  private let phoneVersion: String;
   private let attempted: Bool;
 
   public static func Get() -> ref<AAJUpdateCheck> {
@@ -75,6 +76,7 @@ public class AAJUpdateCheck extends ScriptableService {
     this.pending = null;
     this.status = n"";
     this.latest = "";
+    this.phoneVersion = "";
     this.menu = null;
   }
 
@@ -137,8 +139,48 @@ public class AAJUpdateCheck extends ScriptableService {
     if Equals(this.status, n"AAJ-UI-323") {
       ModLog(n"ArrestAndJail", "Update check failed: " + source);
     }
-    if Equals(this.status, n"AAJ-UI-321") { this.latest = version; }
+    if Equals(this.status, n"AAJ-UI-321") {
+      this.latest = version;
+      if this.Enabled() { this.phoneVersion = version; }
+    }
     if IsDefined(this.menu) { this.menu.QueueEvent(new AAJUpdateChanged()); }
+  }
+
+  public func DeliverPhoneNotice(player: ref<PlayerPuppet>) {
+    if Equals(this.phoneVersion, "") { return; }
+    let game = player.GetGame();
+    let facts = GameInstance.GetQuestsSystem(game);
+    let receipt = "aaj_update_sms_" + StrReplace(this.phoneVersion, ".", "_");
+    if !this.Enabled() || facts.GetFactStr(receipt) == 1 {
+      this.phoneVersion = "";
+      return;
+    }
+    let phone = GameInstance.GetScriptableSystemsContainer(game).Get(n"PhoneSystem") as PhoneSystem;
+    if !IsDefined(phone) || !phone.IsPhoneEnabled() || !phone.IsPhoneAvailable() || player.IsInCombat() { return; }
+    // A single bulletin stays in the inbox. A later release marks it unread again.
+    this.phoneVersion = "";
+    if this.PostBulletin(GameInstance.GetJournalManager(game)) {
+      facts.SetFactStr(receipt, 1);
+    } else {
+      ModLog(n"ArrestAndJail", "Update available, but the phone bulletin could not be activated.");
+    }
+  }
+
+  private func PostBulletin(journal: ref<JournalManager>) -> Bool {
+    let thread = "contacts/aaj_updates/releases";
+    if !IsDefined(journal) { return false; }
+    let message = journal.GetEntryByString(thread + "/bulletin", "gameJournalPhoneMessage");
+    if !IsDefined(message) { return false; }
+    journal.ChangeEntryState("contacts/aaj_updates", "gameJournalContact", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
+    journal.ChangeEntryState(thread, "gameJournalPhoneConversation", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
+    let hash = Cast<Uint32>(journal.GetEntryHash(message));
+    if Equals(journal.GetEntryState(message), gameJournalEntryState.Active) {
+      journal.ChangeEntryStateByHash(hash, gameJournalEntryState.Inactive, JournalNotifyOption.DoNotNotify);
+      if Equals(journal.GetEntryState(message), gameJournalEntryState.Active) { return false; }
+    }
+    journal.SetEntryVisited(message, false);
+    journal.ChangeEntryStateByHash(hash, gameJournalEntryState.Active, JournalNotifyOption.Notify);
+    return Equals(journal.GetEntryState(message), gameJournalEntryState.Active);
   }
 
   public func StatusText() -> String {

@@ -14,6 +14,7 @@ public class AAJGameplayPoll extends DelayCallback {
 public class AAJSession extends ScriptableService {
   private let ready: Bool;
   private let player: wref<PlayerPuppet>;
+  private let updates: ref<AAJUpdateCheck>;
   private let generation: Int32;
   private let handlers: array<ref<CallbackSystemHandler>>;
   private let selection: ref<AAJMenuSelection>;
@@ -51,6 +52,8 @@ public class AAJSession extends ScriptableService {
   }
 
   private final func DropPlayer() {
+    if IsDefined(this.updates) { this.updates.Reset(); }
+    this.updates = null;
     this.bindingSlot = 0;
     if IsDefined(this.menuBoard) && IsDefined(this.menuListener) {
       this.menuBoard.UnregisterListenerBool(GetAllBlackboardDefs().UI_System.IsInMenu, this.menuListener);
@@ -85,7 +88,9 @@ public class AAJSession extends ScriptableService {
       let now = EngineTime.ToFloat(GameInstance.GetEngineTime(GetGameInstance()));
       let dt = MaxF(0.0, now - this.lastTick);
       this.lastTick = now;
-      this.runtime.Poll(!IsNameValid(this.Unavailable(this.player, false)), dt);
+      let playable = !IsNameValid(this.Unavailable(this.player, false));
+      if playable { this.updates.DeliverPhoneNotice(this.player); }
+      this.runtime.Poll(playable, dt);
     }
     this.Schedule();
   }
@@ -191,7 +196,8 @@ public class AAJSession extends ScriptableService {
       this.runtime = new AAJSentenceRuntime();
       if !this.HasCETPanel() { this.Preferences().Restore(GameInstance.GetQuestsSystem(player.GetGame())); }
       this.runtime.Attach(player, this.Preferences());
-      AAJUpdateCheck.Get().OnAttach();
+      this.updates = AAJUpdateCheck.Get();
+      this.updates.OnAttach();
       this.lastTick = EngineTime.ToFloat(GameInstance.GetEngineTime(GetGameInstance()));
       this.menuBoard = GameInstance.GetBlackboardSystem(player.GetGame()).Get(GetAllBlackboardDefs().UI_System);
       if IsDefined(this.menuBoard) {

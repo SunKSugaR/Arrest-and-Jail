@@ -1,0 +1,40 @@
+{
+  "$type": "gameJournalRootFolderEntry",
+  "entries": [{
+    "HandleId": "1",
+    "Data": {
+      "$type": "gameJournalFolderEntry",
+      "id": "contacts",
+      "entries": [{
+        "HandleId": "2",
+        "Data": {
+          "$type": "gameJournalContact",
+          "id": "aaj_updates",
+          "type": "Texter",
+          "isCallableDefault": 0,
+          "useFlatMessageLayout": 1,
+          "name": {"unk1": "0", "value": "AAJ-UI-326"},
+          "avatarID": {"$type": "TweakDBID", "$storage": "string", "$value": "PhoneAvatars.Avatar_Unknown"},
+          "entries": [{
+            "HandleId": "3",
+            "Data": {
+              "$type": "gameJournalPhoneConversation",
+              "id": "releases",
+              "title": {"unk1": "0", "value": "AAJ-UI-326"},
+              "entries": [{
+                "HandleId": "4",
+                "Data": {
+                  "$type": "gameJournalPhoneMessage",
+                  "id": "bulletin",
+                  "delay": 0,
+                  "sender": "NPC",
+                  "text": {"unk1": "0", "value": "AAJ-UI-327"}
+                }
+              }]
+            }
+          }]
+        }
+      }]
+    }
+  }]
+}

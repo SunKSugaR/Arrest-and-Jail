@@ -91,7 +91,7 @@ Recapture after an ordinary escape adds a blindfold for that confinement sentenc
 
 ## Settings
 
-Open **Recovery and support** in the AAJ pause menu or **Recovery** in the CET overlay to check the public Nexus main file. Version checks require the optional RedHttpClient and RedData plugins. Automatic checks start off. Enable them and save to remember the choice for that character. Manual checks work with the switch off. Results appear on this page only. AAJ checks release numbers and leaves installation to the player or mod manager.
+Open **Recovery and support** in the AAJ pause menu or **Recovery** in the CET overlay to check the public Nexus main file with the optional RedHttpClient and RedData plugins. Manual checks show the version on that page. To receive a text on V’s phone when a newer stable release is available, enable **Auto-check and text V** and save. The switch defaults to off. The **Arrest and Jail · Updates** contact refreshes one bulletin per release in that save, once V is free to read it. You choose when to download and install the update.
 
 Use the CET panel or Mod Settings to adjust the full set of gameplay options. When both are installed, Mod Settings supplies the active gameplay values. With CET alone, the panel saves overrides in `settings.json` and reads shipped defaults from `config.lua`. With neither installed, redscript uses its defaults, imported preferences and the limited controls in the pause menu.
 

@@ -25,7 +25,7 @@ function method(file, name, args, globals, owner) {
     .replace(/\b[nt]"/g, '"')
     .replace(/IntEnum<EInputKey>\(/g, '(')
     .replace(/ as \w+\b/g, '')
-    .replace(/Cast<(?:Float|Int32)>\(/g, '(')
+    .replace(/Cast<(?:Float|Int32|Uint32)>\(/g, '(')
     .replace(/let (\w+): ref<\w+>;/g, 'let $1 = null;')
     .replace(/let (\w+): array<\w+>;/g, 'let $1 = [];')
     .replace(/for (\w+) in ([^{]+) \{/g, 'for (let $1 of $2) {')
@@ -102,6 +102,70 @@ test('manual update checks work with automatic checks off and ignore stale repli
   service.OnAttach()
   assert.equal(sends, 2)
   assert.equal(service.latest, '1.1.0')
+  assert.equal(service.phoneVersion, '1.1.0')
+  service.Reset()
+  service.Enabled = () => false
+  service.Check()
+  service.Finish(service.pending, '1.1.0')
+  assert.equal(service.latest, '1.1.0')
+  assert.equal(service.phoneVersion, '')
+})
+
+test('the update bulletin waits for the phone and becomes unread once per release and save', () => {
+  let facts = new Map(), enabled = true, combat = true, present = true
+  let state = 'inactive', visited = true, delivered = 0
+  const options = {DoNotNotify: 'silent', Notify: 'notify'}
+  const journal = {
+    GetEntryByString: (path, kind) => present && path === 'contacts/aaj_updates/releases/bulletin' && kind === 'gameJournalPhoneMessage' && {},
+    ChangeEntryState() {}, GetEntryHash: () => 7, GetEntryState: () => state,
+    SetEntryVisited: (_, value) => { visited = value },
+    ChangeEntryStateByHash(hash, value, notify) {
+      assert.equal(hash, 7)
+      if (notify === options.Notify) {
+        assert.equal(state, 'inactive')
+        assert.equal(visited, false)
+        delivered++
+      }
+      state = value
+    },
+  }
+  const env = {IsDefined: Boolean, Equals: (a,b) => a === b, StrReplace: (s,a,b) => s.replaceAll(a,b),
+    gameJournalEntryState: {Active: 'active', Inactive: 'inactive'}, JournalNotifyOption: options, ModLog() {},
+    GameInstance: {
+      GetQuestsSystem: () => ({GetFactStr: k => facts.get(k) ?? 0, SetFactStr: (k,v) => facts.set(k,v)}),
+      GetJournalManager: () => journal,
+      GetScriptableSystemsContainer: () => ({Get: () => ({IsPhoneEnabled: () => true, IsPhoneAvailable: () => true})}),
+    }}
+  const service = {Enabled: () => enabled, PostBulletin: method('UpdateCheck', 'PostBulletin', ['journal'], env)}
+  const poll = method('UpdateCheck', 'DeliverPhoneNotice', ['player'], env)
+    .bind(service, {GetGame: () => ({}), IsInCombat: () => combat})
+  service.phoneVersion = '1.1.0'
+  poll()
+  assert.equal(delivered, 0)
+  combat = false
+  poll()
+  visited = true
+  service.phoneVersion = '1.1.0'
+  poll()
+  assert.equal(visited, true)
+  assert.equal(delivered, 1)
+  service.phoneVersion = '1.2.0'
+  poll()
+  assert.equal(delivered, 2)
+  facts = new Map()
+  enabled = false
+  service.phoneVersion = '1.2.0'
+  poll()
+  assert.equal(delivered, 2)
+  enabled = true
+  present = false
+  service.phoneVersion = '1.2.0'
+  poll()
+  assert.equal(facts.size, 0)
+  present = true
+  service.phoneVersion = '1.2.0'
+  poll()
+  assert.equal(delivered, 3)
 })
 
 test('attached save reads live personal flats after early defaults and isolates control overrides', () => {
@@ -502,6 +566,7 @@ test('native poll carries an arrest and severe recapture across reloads through 
 test('a cancelled session callback cannot tick or schedule work against the next save', () => {
   const log=[]
   const session={callback:{},CurrentSession:()=>2,Unavailable:()=>'',lastTick:9.75,
+    updates:{DeliverPhoneNotice(){log.push('phone')}},
     runtime:{Poll(allowed,dt){log.push([allowed,dt])}},Schedule(){log.push('schedule')}}
   const poll=method('Session','Poll',['poll'],{MaxF:Math.max,IsNameValid:Boolean,
     EngineTime:{ToFloat:Number},GameInstance:{GetEngineTime:()=>10},GetGameInstance:()=>({})})
@@ -509,5 +574,5 @@ test('a cancelled session callback cannot tick or schedule work against the next
   assert.deepEqual(log,[])
   const current=session.callback
   poll.call(session,current);poll.call(session,current)
-  assert.deepEqual(log,[[true,.25],'schedule'])
+  assert.deepEqual(log,['phone',[true,.25],'schedule'])
 })
