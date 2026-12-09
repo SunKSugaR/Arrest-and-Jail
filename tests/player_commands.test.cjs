@@ -38,6 +38,34 @@ function method(file, name, args, globals, owner) {
   return vm.runInNewContext('(function(' + args.join(',') + '){' + body + '})', globals)
 }
 
+test('legacy bed cleanup waits for the scene and device retirement before clearing the save', () => {
+  const f = fixture()
+  const notices = []
+  let retired = false
+  const owner = {RetireLegacyLab: () => retired}
+  const env = {...f.env, GameInstance: {GetScriptableSystemsContainer: () => ({Get: () => owner})},
+    AAJOwnedSleep: {Abort: q => q.SetFact('aaj_lab_sleep_abort',1)},
+    AAJSession: {Get: () => ({GameplayNotice: key => notices.push(key)})}}
+  const cleanup = method('SentenceRuntime','Cleanup',['player','q','allowed'],env,'AAJLegacySleep')
+  const tick = (allowed = true) => cleanup(f.player,f.q,allowed)
+  f.set('lab_enabled',1)
+  f.q.SetFact('aaj_lab_sleep_request',1)
+  assert.equal(tick(),false)
+  assert.equal(tick(),false)
+  assert.deepEqual(notices,['AAJ-UI-157'])
+  f.q.SetFact('aaj_lab_sleep_abort',0)
+  f.q.SetFact('aaj_lab_sleep_request',0)
+  assert.equal(tick(),false)
+  retired = true
+  assert.equal(tick(false),false)
+  assert.equal(f.q.GetFact('arrest_jail_v1_lab_enabled'),1)
+  assert.equal(tick(),true)
+  assert.equal(f.q.GetFact('arrest_jail_v1_lab_enabled'),0)
+  assert.equal(f.q.GetFact('aaj_lab_sleep_settled'),1)
+  assert.equal(tick(),true)
+  assert.deepEqual(notices,['AAJ-UI-157','AAJ-UI-158'])
+})
+
 test('booking tolerates asynchronous combat effects and still reports persistent failures', () => {
   const effects = ['combat', 'weapons', 'cyberware', 'gadgets']
   const active = new Set(['combat'])

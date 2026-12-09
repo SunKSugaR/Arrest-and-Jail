@@ -17,6 +17,8 @@
 | `build/`, `dist/`, `backups/` | Ignored local outputs, packages, backups |
 | `.tools/`, `.reference/` | Ignored toolchains and game/reference inputs |
 
+The `lua-archive` branch preserves the 1.0.0 source before removal of the retired CET police and sleep controllers.
+
 Relevant stages require Python, `requirements-dev.txt`, Blender, WolvenKit, REDscript CLI tools, and local game templates. Inspect tool sources for configured paths; this is not a self-contained build from a clean checkout. Do not distribute local references, credentials, personal configuration, logs, or saves. Validation reports record SHA-256 hashes; `.gitattributes` avoids automatic line-ending conversion.
 
 ## Runtime invariants
