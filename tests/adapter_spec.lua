@@ -458,7 +458,11 @@ end
 callbacks.onOverlayOpen()
 selected='AAJ-UI-306'
 callbacks.onDraw();eq(checks,0);eq(toggles,0)
-ImGui.Button=function(label)return label==require('modules/localization')('AAJ-UI-318') end
+ImGui.Button=function(label,w,h)
+    eq(w,width-20)
+    eq(h,0)
+    return label==require('modules/localization')('AAJ-UI-318')
+end
 ImGui.Checkbox=function(label,value)return not value,label==require('modules/localization')('AAJ-UI-319') end
 callbacks.onDraw();eq(checks,1);eq(toggles,1)
 updates.Available=function()return false end

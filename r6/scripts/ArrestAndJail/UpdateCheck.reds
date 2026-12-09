@@ -9,7 +9,7 @@ public class AAJUpdateRequest extends DelayCallback {
   public let owner: wref<AAJUpdateCheck>;
 
   public func Call() {
-    if IsDefined(this.owner) { this.owner.Finish(this, ""); }
+    if IsDefined(this.owner) { this.owner.Finish(this, "", "timeout"); }
   }
 
   @if(ModuleExists("RedHttpClient") && ModuleExists("RedData.Json"))
@@ -18,9 +18,13 @@ public class AAJUpdateRequest extends DelayCallback {
   }
 
   @if(ModuleExists("RedHttpClient") && ModuleExists("RedData.Json"))
-  private cb func OnResponse(response: ref<HttpResponse>, data: array<Variant>) {
+  // RedHttpClient passes only the response when HttpCallback.Create has no data.
+  private cb func OnResponse(response: ref<HttpResponse>) {
     let version: String;
-    if IsDefined(response) && response.GetStatusCode() == 200 {
+    if !IsDefined(this.owner) { return; }
+    if !IsDefined(response) { this.owner.Finish(this, "", "network"); return; }
+    let code = response.GetStatusCode();
+    if code == 200 {
       let root = response.GetJson() as JsonObject;
       if IsDefined(root) {
         let mod = root.GetKey("data") as JsonObject;
@@ -30,7 +34,7 @@ public class AAJUpdateRequest extends DelayCallback {
         }
       }
     }
-    if IsDefined(this.owner) { this.owner.Finish(this, version); }
+    this.owner.Finish(this, version, "HTTP " + IntToString(code));
   }
 
   @if(!ModuleExists("RedHttpClient") || !ModuleExists("RedData.Json"))
@@ -126,10 +130,13 @@ public class AAJUpdateCheck extends ScriptableService {
     return ArraySize(current) == 4 ? n"AAJ-UI-321" : n"AAJ-UI-322";
   }
 
-  public func Finish(request: ref<AAJUpdateRequest>, version: String) {
+  public func Finish(request: ref<AAJUpdateRequest>, version: String, opt source: String) {
     if this.pending != request { return; }
     this.pending = null;
     this.status = AAJUpdateCheck.Compare(version, AAJUpdateCheck.InstalledVersion());
+    if Equals(this.status, n"AAJ-UI-323") {
+      ModLog(n"ArrestAndJail", "Update check failed: " + source);
+    }
     if Equals(this.status, n"AAJ-UI-321") { this.latest = version; }
     if IsDefined(this.menu) { this.menu.QueueEvent(new AAJUpdateChanged()); }
   }

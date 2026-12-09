@@ -56,6 +56,25 @@ test('update checks compare numeric releases and ignore previews and malformed r
   }
 })
 
+test('RedHttpClient delivers the Nexus main file to the registered callback without extra data', () => {
+  const source = fs.readFileSync(path.join(root, 'UpdateCheck.reds'), 'utf8')
+  const registration = source.match(/HttpCallback\.Create\(this, n"(\w+)"\)/)
+  assert.ok(registration)
+  assert.ok(source.includes('cb func ' + registration[1] + '(response: ref<HttpResponse>)'))
+  const env = { IsDefined: Boolean, IntToString: String }
+  const receive = method('UpdateCheck', registration[1], ['response'], env)
+  const replies = []
+  const request = {owner: {Finish: (_, version, source) => replies.push([version, source])}}
+  const version = {IsString: () => true, GetString: () => '1.0.0-preview.1'}
+  const mod = {GetKey: key => key === 'version' && version}
+  const rootObject = {GetKey: key => key === 'data' && mod}
+  receive.call(request, {GetStatusCode: () => 200, GetJson: () => rootObject})
+  receive.call(request, {GetStatusCode: () => 200, GetJson: () => null})
+  receive.call(request, {GetStatusCode: () => 503})
+  receive.call(request, null)
+  assert.deepEqual(replies, [['1.0.0-preview.1', 'HTTP 200'], ['', 'HTTP 200'], ['', 'HTTP 503'], ['', 'network']])
+})
+
 test('manual update checks work with automatic checks off and ignore stale replies', () => {
   let sends = 0
   const env = {

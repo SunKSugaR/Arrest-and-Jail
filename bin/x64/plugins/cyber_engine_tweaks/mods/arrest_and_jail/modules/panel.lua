@@ -21,11 +21,15 @@ local colors={
     {'SliderGrab',     .380,.770,.760,1},
 }
 
-local function action(execute,command,key)
+local function actionButton(key)
     local width=ImGui.GetContentRegionAvail()
     local label=L(key)
     if ImGui.CalcTextSize(label)+18>width then label=label:gsub(' / ',' /\n') end
-    if ImGui.Button(label,width,0) then execute(command) end
+    return ImGui.Button(label,width,0)
+end
+
+local function action(execute,command,key)
+    if actionButton(key) then execute(command) end
 end
 
 local function overview(api,state,execute)
@@ -56,7 +60,7 @@ local function recovery(api,state,execute)
     local updates=Game.GetScriptableServiceContainer():GetService(CName.new('AAJUpdateCheck'))
     if updates then
         if updates:Available() then
-            if ImGui.Button(L("AAJ-UI-318")) then updates:Check() end
+            if actionButton("AAJ-UI-318") then updates:Check() end
             local _,changed=ImGui.Checkbox(L("AAJ-UI-319"),updates:Enabled())
             if changed then updates:Toggle() end
         end
