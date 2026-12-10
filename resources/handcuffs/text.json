@@ -2,37 +2,37 @@
   {
     "id": 812400900001,
     "key": "AAJ-Handcuffs-Name",
-    "en-us": "AAJ Handcuffs",
-    "zh-cn": "AAJ 手铐"
+    "en-us": "Hinged Steel Handcuffs",
+    "zh-cn": "铰链式钢制手铐"
   },
   {
     "id": 812400900002,
     "key": "AAJ-Handcuffs-Description",
-    "en-us": "Wear from inventory or the optional EquipmentEx wardrobe. Unlock with a reusable key; failed attempts may drop it nearby. A ripperdoc can remove the cuffs for a fee.",
-    "zh-cn": "可从背包或可选的 EquipmentEx 衣柜佩戴。使用可重复使用的钥匙解锁；失败时钥匙可能掉在脚边。义体医生可收费取下手铐。"
+    "en-us": "A short hinge joins the two steel cuffs, leaving little room for either wrist to turn.",
+    "zh-cn": "两只钢制铐环由一截短铰链相连，扣紧后，手腕几乎没有转动的余地。"
   },
   {
     "id": 812400900003,
     "key": "AAJ-HandcuffKey-Name",
-    "en-us": "AAJ Handcuff Key",
-    "zh-cn": "AAJ 手铐钥匙"
+    "en-us": "Handcuff Key",
+    "zh-cn": "手铐钥匙"
   },
   {
     "id": 812400900004,
     "key": "AAJ-HandcuffKey-Description",
-    "en-us": "A reusable key for AAJ handcuffs. Unlocking has a 50% chance to drop it. Confinement confiscates keys. Sold at general and junk vendors.",
-    "zh-cn": "可重复使用的 AAJ 手铐钥匙，开锁时有一半几率脱手掉落。严管牢房会没收钥匙。杂货店与旧货店有售。"
+    "en-us": "A small key with a single tooth that lifts the pawl inside the cuff.",
+    "zh-cn": "一把小巧的钥匙，末端的单齿恰好能挑起铐环锁芯里的棘爪。"
   },
   {
     "id": 812400900005,
     "key": "AAJ-Blindfold-Name",
-    "en-us": "AAJ Custody Blindfold",
-    "zh-cn": "AAJ 收押眼罩"
+    "en-us": "High-Tech Blindfold",
+    "zh-cn": "高科技眼罩"
   },
   {
     "id": 812400900006,
     "key": "AAJ-Blindfold-Description",
-    "en-us": "An opaque detention visor. Feel out nearby surfaces to find the bed and exit.",
-    "zh-cn": "不透光的收押面罩。凭近处的轮廓辨认床铺和出口。"
+    "en-us": "A military visor with opaque lenses. Range sensors trace nearby surfaces in points of light.",
+    "zh-cn": "军用科技产物。不透光的镜片隔绝了视线，测距传感器在黑暗中用光点勾勒出近处的轮廓。"
   }
 ]

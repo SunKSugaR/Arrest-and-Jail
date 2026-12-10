@@ -1,6 +1,6 @@
 --- a/docs/nexus/description-baseline.bbcode
 +++ b/docs/nexus/description-baseline.bbcode
-@@ -26,19 +26,19 @@
+@@ -26,19 +26,21 @@
  <br />[*]Store property during custody and recover the original items at release.[/*]
  <br />[*]Wear and unlock handcuffs through the inventory.[/*]
  <br />[*]Hack an eligible cell door with a cyberdeck and escape. Recapture after an ordinary jailbreak leads to blindfolded confinement.[/*]
@@ -8,6 +8,8 @@
 -<br />The redscript migration begins with session commands, restraint records, sentence saves and fine payments. CET remains required for the arrest and sentence flow.
 +<br />[/list][color=#ffff00][size=4][b]Version 1.0.0[/b][/size][/color]
 +<br />Core gameplay runs in redscript. Surrender, serve a sentence, escape, get recaptured and recover your property without CET. The accepted gameplay build was tested on Cyberpunk 2077 2.50. Compatibility with 2.51 is unverified.
++<br />
++<br />The High-Tech Blindfold traces nearby people and objects in points of light. Its sensing range defaults to four metres. After an ordinary jailbreak, returning to the original cell surrenders V to confinement.
  <br />
  <br />Fixes the reported phone and smoking animation conflict when cuffs are off. Third-party actions may still conflict with the pose while cuffs are worn.
  <br />

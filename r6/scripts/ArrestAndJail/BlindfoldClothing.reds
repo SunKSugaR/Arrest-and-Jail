@@ -61,7 +61,7 @@ public class AAJPrisonGear extends ScriptableSystem {
 }
 
 @if(ModuleExists("EquipmentEx"))
-public func AAJSyncOutfitMask(gear: ref<AAJPrisonGear>, player: ref<PlayerPuppet>, wear: Bool, opt panelRemoval: Bool) -> Bool {
+public func AAJSyncOutfitMask(gear: ref<AAJPrisonGear>, player: ref<PlayerPuppet>, wear: Bool, opt panelRemoval: Bool, opt faceItem: ItemID) -> Bool {
   let outfits = OutfitSystem.GetInstance(player.GetGame());
   if !IsDefined(outfits) { return !gear.outfitMaskApplied; }
   if !outfits.IsActive() {
@@ -77,14 +77,15 @@ public func AAJSyncOutfitMask(gear: ref<AAJPrisonGear>, player: ref<PlayerPuppet
   let slot = t"OutfitSlots.Eyes";
   let occupied = outfits.IsOccupied(slot);
   let visual = AAJAttachedItem(player, slot);
-  let issued = ItemID.IsValid(gear.maskItem) && outfits.IsEquipped(gear.maskItem);
+  let item = ItemID.IsValid(faceItem) ? faceItem : gear.maskItem;
+  let issued = ItemID.IsValid(item) && outfits.IsEquipped(item);
   if wear {
-    if issued { gear.outfitMaskApplied = true; return true; }
+    if issued { return true; }
     if !gear.outfitMaskApplied {
       if occupied && !ItemID.IsValid(visual) { return false; }
       gear.previousOutfitEyes = occupied ? ItemID.GetTDBID(visual) : TDBID.None();
     }
-    if !outfits.EquipItem(gear.maskItem, slot) { return false; }
+    if !outfits.EquipItem(item, slot) { return false; }
     gear.outfitMaskApplied = true;
   } else {
     // A restored outfit can own a different instance of the same record.
@@ -108,7 +109,37 @@ public func AAJSyncOutfitMask(gear: ref<AAJPrisonGear>, player: ref<PlayerPuppet
 }
 
 @if(!ModuleExists("EquipmentEx"))
-public func AAJSyncOutfitMask(gear: ref<AAJPrisonGear>, player: ref<PlayerPuppet>, wear: Bool, opt panelRemoval: Bool) -> Bool { return true; }
+public func AAJSyncOutfitMask(gear: ref<AAJPrisonGear>, player: ref<PlayerPuppet>, wear: Bool, opt panelRemoval: Bool, opt faceItem: ItemID) -> Bool { return true; }
+
+// Backpack and character-panel clicks both queue a GameplayEquipRequest.
+// Mirror a successful Face equip once. Later wardrobe edits belong to the player.
+@if(ModuleExists("EquipmentEx"))
+@wrapMethod(EquipmentSystemPlayerData)
+public final func OnGameplayEquipRequest(request: ref<GameplayEquipRequest>) {
+  let previous = this.GetItemInEquipSlot(gamedataEquipmentArea.Face, 0);
+  wrappedMethod(request);
+  let player = request.owner as PlayerPuppet;
+  if !IsDefined(player) || player != GetPlayer(player.GetGame()) { return; }
+  let face = this.GetItemInEquipSlot(gamedataEquipmentArea.Face, 0);
+  if AAJIsMask(request.itemID) && face == request.itemID {
+    let gear = GameInstance.GetScriptableSystemsContainer(player.GetGame()).Get(n"AAJPrisonGear") as AAJPrisonGear;
+    if IsDefined(gear) { AAJSyncOutfitMask(gear, player, true, false, request.itemID); }
+  } else if AAJIsMask(previous) && !AAJIsMask(face) {
+    AAJReleaseDetachedOutfitMask(player);
+  }
+}
+
+@if(ModuleExists("EquipmentEx"))
+@wrapMethod(EquipmentSystemPlayerData)
+public final func OnUnequipRequest(request: ref<UnequipRequest>) {
+  let removedMask = Equals(request.areaType, gamedataEquipmentArea.Face)
+    && AAJIsMask(this.GetItemInEquipSlot(gamedataEquipmentArea.Face, 0));
+  wrappedMethod(request);
+  let player = this.m_owner as PlayerPuppet;
+  if removedMask && IsDefined(player) && player == GetPlayer(player.GetGame()) {
+    AAJReleaseDetachedOutfitMask(player);
+  }
+}
 
 // The backpack can remove or replace the issued face item without calling
 // ReturnBlindfold. Release only the outfit entry that AAJ added. The player
@@ -117,7 +148,7 @@ public func AAJReleaseDetachedOutfitMask(player: ref<PlayerPuppet>) {
   let equipment = EquipmentSystem.GetData(player);
   if !IsDefined(equipment) || AAJIsMask(equipment.GetItemInEquipSlot(gamedataEquipmentArea.Face, 0)) { return; }
   let gear = GameInstance.GetScriptableSystemsContainer(player.GetGame()).Get(n"AAJPrisonGear") as AAJPrisonGear;
-  if IsDefined(gear) && (gear.outfitMaskApplied || ItemID.IsValid(gear.maskItem)) {
+  if IsDefined(gear) && gear.outfitMaskApplied {
     if !AAJSyncOutfitMask(gear, player, false) { return; }
     gear.outfitMaskApplied = false;
     gear.previousOutfitEyes = TDBID.None();
@@ -187,7 +218,7 @@ public class AAJMaskAttachmentCleared extends Event {}
 
 @addMethod(gameuiInGameMenuGameController)
 protected cb func OnAAJMaskAttachmentCleared(evt: ref<AAJMaskAttachmentCleared>) -> Bool {
-  AAJClearBlindfoldPreview(this.GetPuppet(n"inventory"), this.GetPlayerControlledObject() as PlayerPuppet);
+  AAJSyncBlindfoldPreview(this.GetPuppet(n"inventory"), this.GetPlayerControlledObject() as PlayerPuppet);
 }
 
 @if(ModuleExists("EquipmentEx"))
@@ -219,51 +250,60 @@ public func AAJBlindfoldWorn(player: ref<PlayerPuppet>) -> Bool {
 }
 
 // The vanilla wardrobe can render an active clothing set instead of the
-// paperdoll equipment. Include the issued face piece on both preview paths.
-public func AAJIssuedFaceForPreview(owner: ref<GameObject>) -> ItemID {
+// paperdoll equipment. Include a worn blindfold on both preview paths.
+public func AAJEquippedBlindfoldForPreview(owner: ref<GameObject>) -> ItemID {
   let player = owner as PlayerPuppet;
   if !IsDefined(player) || player != GetPlayer(player.GetGame()) { return ItemID.None(); }
-  let gear = GameInstance.GetScriptableSystemsContainer(player.GetGame()).Get(n"AAJPrisonGear") as AAJPrisonGear;
-  if !IsDefined(gear) || !ItemID.IsValid(gear.maskItem) { return ItemID.None(); }
   let equipment = EquipmentSystem.GetData(player);
-  if IsDefined(equipment) && equipment.GetItemInEquipSlot(gamedataEquipmentArea.Face, 0) == gear.maskItem {
-    return gear.maskItem;
-  }
-  return ItemID.None();
+  if !IsDefined(equipment) { return ItemID.None(); }
+  let face = equipment.GetItemInEquipSlot(gamedataEquipmentArea.Face, 0);
+  return AAJIsMask(face) ? face : ItemID.None();
 }
 
-// EquipmentEx may consume the base Face notification while an outfit is
-// active. The inventory puppet can then keep a detached visor in its eyes.
-private func AAJClearBlindfoldPreview(puppet: ref<gamePuppet>, player: ref<PlayerPuppet>) {
+// EquipmentEx manages the outfit preview and may consume the underlying Face
+// notification. Reconcile the base preview in both directions after that update.
+private func AAJSyncBlindfoldPreview(puppet: ref<gamePuppet>, player: ref<PlayerPuppet>) {
   if !IsDefined(puppet) || !IsDefined(player) || puppet == player { return; }
   let equipment = EquipmentSystem.GetData(player);
   if !IsDefined(equipment) { return; }
   let ts = GameInstance.GetTransactionSystem(player.GetGame());
-  let baseSlot = t"AttachmentSlots.Eyes";
-  let outfitSlot = t"OutfitSlots.Eyes";
-  let slots = [baseSlot];
-  if IsDefined(TweakDBInterface.GetAttachmentSlotRecord(outfitSlot)) { ArrayPush(slots, outfitSlot); }
-  for slot in slots {
-    let visual = ts.GetItemInSlot(puppet, slot);
-    if IsDefined(visual) && ItemID.GetTDBID(visual.GetItemID()) == t"Items.AAJBlindfold" {
-      let source = ItemID.None();
-      if slot == baseSlot {
-        source = EquipmentSystem.GetInstance(player).GetActiveVisualItem(player, gamedataEquipmentArea.Face);
-      } else {
-        let worn = ts.GetItemInSlot(player, slot);
-        if IsDefined(worn) { source = worn.GetItemID(); }
+  let base = t"AttachmentSlots.Eyes";
+  let outfit = t"OutfitSlots.Eyes";
+  let outfitOwnsEyes = AAJOutfitEyesOccupied(player);
+  if IsDefined(TweakDBInterface.GetAttachmentSlotRecord(outfit)) {
+    let part = ts.GetItemInSlot(puppet, outfit);
+    let currentOutfit = IsDefined(part) ? part.GetItemID() : ItemID.None();
+    if outfitOwnsEyes {
+      // EquipmentEx attaches a randomized preview copy to the real player.
+      // A late eye-slot notification can reach the menu before that copy spawns.
+      let worn = ts.GetActiveItemInSlot(player, outfit);
+      if AAJIsMask(worn) && !AAJIsMask(currentOutfit) {
+        let source = ItemID.FromTDBID(ItemID.GetTDBID(worn));
+        AAJSetPreviewItem(ts, puppet, outfit, currentOutfit, source);
       }
-      if ItemID.GetTDBID(source) != t"Items.AAJBlindfold" {
-        let id = visual.GetItemID();
-        ts.RemoveItemFromSlot(puppet, slot, true);
-        if ItemID.HasFlag(id, gameEItemIDFlag.Preview) { ts.RemoveItem(puppet, id, 1); }
-        if slot == baseSlot && ItemID.IsValid(source) && !equipment.IsSlotHidden(gamedataEquipmentArea.Face) {
-          let replacement = ts.CreatePreviewItemID(source);
-          if !ts.HasItem(puppet, replacement) { ts.GivePreviewItemByItemID(puppet, source); }
-          ts.AddItemToSlot(puppet, slot, replacement, true);
-        }
-      }
+    } else if AAJIsMask(currentOutfit) {
+      AAJSetPreviewItem(ts, puppet, outfit, currentOutfit, ItemID.None());
     }
+  }
+
+  let visual = ts.GetItemInSlot(puppet, base);
+  let current = IsDefined(visual) ? visual.GetItemID() : ItemID.None();
+  let source = EquipmentSystem.GetInstance(player).GetActiveVisualItem(player, gamedataEquipmentArea.Face);
+  if outfitOwnsEyes || equipment.IsSlotHidden(gamedataEquipmentArea.Face) { source = ItemID.None(); }
+  if !AAJIsMask(current) && !AAJIsMask(source) { return; }
+  if ItemID.IsValid(source) && current == ts.CreatePreviewItemID(source) { return; }
+  AAJSetPreviewItem(ts, puppet, base, current, source);
+}
+
+private func AAJSetPreviewItem(ts: ref<TransactionSystem>, puppet: ref<gamePuppet>, slot: TweakDBID, current: ItemID, source: ItemID) {
+  if ItemID.IsValid(current) {
+    ts.RemoveItemFromSlot(puppet, slot, true);
+    if ItemID.HasFlag(current, gameEItemIDFlag.Preview) { ts.RemoveItem(puppet, current, 1); }
+  }
+  if ItemID.IsValid(source) {
+    let replacement = ts.CreatePreviewItemID(source);
+    if !ts.HasItem(puppet, replacement) { ts.GivePreviewItemByItemID(puppet, source); }
+    ts.AddItemToSlot(puppet, slot, replacement, true);
   }
 }
 
@@ -296,7 +336,7 @@ protected cb func OnAAJFaceChanged(value: Variant) -> Bool {
   let change = FromVariant<SPaperdollEquipData>(value);
   if Equals(change.equipArea.areaType, gamedataEquipmentArea.Face)
     || change.placementSlot == t"AttachmentSlots.Eyes" || change.placementSlot == t"OutfitSlots.Eyes" {
-    AAJClearBlindfoldPreview(this.GetPuppet(n"inventory"), this.GetPlayerControlledObject() as PlayerPuppet);
+    AAJSyncBlindfoldPreview(this.GetPuppet(n"inventory"), this.GetPlayerControlledObject() as PlayerPuppet);
   }
 }
 
@@ -304,7 +344,7 @@ protected cb func OnAAJFaceChanged(value: Variant) -> Bool {
 protected cb func OnPuppetReady(sceneName: CName, puppet: ref<gamePuppet>) -> Bool {
   let result = wrappedMethod(sceneName, puppet);
   if Equals(sceneName, n"inventory") {
-    AAJClearBlindfoldPreview(puppet, this.GetPlayerControlledObject() as PlayerPuppet);
+    AAJSyncBlindfoldPreview(puppet, this.GetPlayerControlledObject() as PlayerPuppet);
   }
   return result;
 }
@@ -312,7 +352,7 @@ protected cb func OnPuppetReady(sceneName: CName, puppet: ref<gamePuppet>) -> Bo
 @wrapMethod(EquipmentSystem)
 public const final func GetActiveVisualItem(owner: ref<GameObject>, area: gamedataEquipmentArea) -> ItemID {
   if Equals(area, gamedataEquipmentArea.Face) {
-    let face = AAJIssuedFaceForPreview(owner);
+    let face = AAJEquippedBlindfoldForPreview(owner);
     if ItemID.IsValid(face) { return face; }
   }
   return wrappedMethod(owner, area);
@@ -320,14 +360,14 @@ public const final func GetActiveVisualItem(owner: ref<GameObject>, area: gameda
 
 @wrapMethod(WardrobeSetPreviewGameController)
 public final func RestorePuppetEquipment() {
-  AAJClearBlindfoldPreview(this.GetGamePuppet(), this.GetPlayerControlledObject() as PlayerPuppet);
   wrappedMethod();
+  AAJSyncBlindfoldPreview(this.GetGamePuppet(), this.GetPlayerControlledObject() as PlayerPuppet);
 }
 
 @wrapMethod(WardrobeSetPreviewGameController)
 public final func GetVisualItems() -> array<ItemID> {
   let items = wrappedMethod();
-  let face = AAJIssuedFaceForPreview(GetPlayer(GetGameInstance()));
+  let face = AAJEquippedBlindfoldForPreview(GetPlayer(GetGameInstance()));
   if ItemID.IsValid(face) {
     let i = 0;
     while i < ArraySize(items) {

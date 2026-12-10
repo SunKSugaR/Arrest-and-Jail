@@ -91,6 +91,93 @@ test('native restraint checks cover slot order, missing records and combat tags 
   tagged='AAJ.PrisonNoScanning'; assert.equal(effects(),true)
 })
 
+test('taking off the issued blindfold releases its outfit mirror only once', () => {
+  const gear = {maskItem: 'issued', outfitMaskApplied: false, previousOutfitEyes: null}
+  const player = {GetGame: () => ({})}
+  let face = null, outfit = 'glasses', blocked = false
+  const equipment = {GetItemInEquipSlot: () => face}
+  const outfits = {IsActive: () => true, IsOccupied: () => Boolean(outfit), IsEquipped: id => id === outfit,
+    EquipItem(id) {
+      if (blocked) return false
+      outfit = id
+      return true
+    }}
+  const env = {IsDefined: Boolean, AAJIsMask: item => ['issued', 'personal'].includes(item),
+    EquipmentSystem: {GetData: () => equipment}, gamedataEquipmentArea: {Face: 'Face'},
+    GameInstance: {GetScriptableSystemsContainer: () => ({Get: () => gear}),
+      GetTransactionSystem: () => ({GetItemData: () => null})},
+    TDBID: {None: () => null, IsValid: Boolean}, ItemID: {IsValid: Boolean, GetTDBID: id => id,
+      FromTDBID: id => id, CreateQuery: id => id},
+    GetPlayer: () => player, wrappedMethod: request => { face = request.itemID },
+    OutfitSystem: {GetInstance: () => outfits}, AAJAttachedItem: () => outfit, AAJClearDetachedMask() {}}
+  env.AAJSyncOutfitMask = method('BlindfoldClothing', 'AAJSyncOutfitMask',
+    ['gear','player','wear','panelRemoval','faceItem'], env)
+  const sync = method('BlindfoldClothing', 'AAJReleaseDetachedOutfitMask', ['player'], env)
+  env.AAJReleaseDetachedOutfitMask = sync
+  const equip = method('BlindfoldClothing', 'OnGameplayEquipRequest', ['request'], env).bind(equipment)
+  equip({owner: player, itemID: 'issued'})
+  assert.equal(outfit, 'issued')
+  assert.equal(gear.previousOutfitEyes, 'glasses')
+  face = null
+  blocked = true
+  sync(player)
+  assert.equal(gear.outfitMaskApplied, true)
+  blocked = false
+  sync(player)
+  assert.equal(outfit, 'glasses')
+  assert.equal(gear.maskItem, 'issued')
+  outfit = 'issued' // The player selects the same item again in the wardrobe.
+  sync(player)
+  assert.equal(outfit, 'issued')
+  outfit = 'glasses'
+  equip({owner: player, itemID: 'personal'})
+  assert.equal(outfit, 'personal')
+  outfit = 'different glasses'
+  equip({owner: player, itemID: 'goggles'})
+  assert.equal(outfit, 'different glasses')
+  assert.equal(gear.maskItem, 'issued')
+})
+
+test('the inventory puppet gains a missing face preview and respects outfit eyewear', () => {
+  const base = 'AttachmentSlots.Eyes', outfit = 'OutfitSlots.Eyes'
+  const player = {GetGame: () => ({})}, puppet = {}, slots = new Map(), copies = new Set()
+  let source = 'mask', occupied = false, hidden = false
+  const ts = {
+    GetItemInSlot: (_, slot) => slots.has(slot) && {GetItemID: () => slots.get(slot)},
+    GetActiveItemInSlot: () => occupied && 'mask',
+    CreatePreviewItemID: id => 'preview/' + id,
+    HasItem: (_, id) => copies.has(id),
+    GivePreviewItemByItemID: (_, id) => copies.add('preview/' + id),
+    AddItemToSlot: (_, slot, id) => slots.set(slot, id),
+    RemoveItemFromSlot: (_, slot) => slots.delete(slot),
+    RemoveItem: (_, id) => copies.delete(id)}
+  const env = {IsDefined: Boolean, gameEItemIDFlag: {Preview: 1}, gamedataEquipmentArea: {Face: 'Face'},
+    ItemID: {IsValid: Boolean, None: () => null, HasFlag: id => id.startsWith('preview/'),
+      FromTDBID: id => id, GetTDBID: id => id},
+    AAJIsMask: id => id === 'mask' || id === 'preview/mask', AAJOutfitEyesOccupied: () => occupied,
+    TweakDBInterface: {GetAttachmentSlotRecord: () => true},
+    GameInstance: {GetTransactionSystem: () => ts}, EquipmentSystem: {
+      GetData: () => ({IsSlotHidden: () => hidden}), GetInstance: () => ({GetActiveVisualItem: () => source})}}
+  env.AAJSetPreviewItem = method('BlindfoldClothing', 'AAJSetPreviewItem', ['ts','puppet','slot','current','source'], env)
+  const sync = method('BlindfoldClothing', 'AAJSyncBlindfoldPreview', ['puppet','player'], env)
+  sync(puppet, player)
+  assert.equal(slots.get(base), 'preview/mask')
+  source = 'glasses'
+  sync(puppet, player)
+  assert.equal(slots.get(base), 'preview/glasses')
+  assert.equal(copies.has('preview/mask'), false)
+  source = 'mask'
+  sync(puppet, player)
+  occupied = true
+  sync(puppet, player)
+  assert.equal(slots.has(base), false)
+  assert.equal(slots.get(outfit), 'preview/mask')
+  occupied = false
+  hidden = true
+  sync(puppet, player)
+  assert.equal(slots.size, 0)
+})
+
 test('booking tolerates asynchronous combat effects and still reports persistent failures', () => {
   const effects = ['combat', 'weapons', 'cyberware', 'gadgets']
   const active = new Set(['combat'])

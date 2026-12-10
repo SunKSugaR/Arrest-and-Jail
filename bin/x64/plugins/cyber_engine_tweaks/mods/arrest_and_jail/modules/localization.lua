@@ -282,7 +282,7 @@ local catalog = {
     ["AAJ-UI-329"]={"You still owe €$%d on this fine.","本次罚款还欠 €$%d。"},
     ["AAJ-UI-330"]={"You've been placed in confinement.","你已被关进严管牢房。"},
     ["AAJ-UI-331"]={"Blindfold sensing range (m)","眼罩感知距离（米）"},
-    ["AAJ-UI-332"]={"See nearby objects soften into darkness at the edge of the sensing range. Set the range in metres, or 0 for complete darkness.","眼罩遮住远景，近处的人和物会在感知边缘逐渐模糊。可调整感知距离，设为 0 时完全漆黑。"},
+    ["AAJ-UI-332"]={"Sets how far the blindfold can detect new points. Points of light trace nearby people and objects against a black background. The default is 4 m. At 0 m the view is completely dark.","眼罩用光点勾勒出附近人物和物体的轮廓。此项决定新光点的探测距离，默认为 4 米。设为 0 米时，视野全黑。"},
 }
 -- Remember recent rendered messages so the CET panel can refresh its last notice
 -- after a language change, including formatted values. History is bounded.

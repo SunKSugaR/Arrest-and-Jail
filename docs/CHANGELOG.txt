@@ -2,6 +2,7 @@ Arrest and Jail Changelog
 
 Version 1.0.0 — Arrest and jail without CET
 
+• Hinged Steel Handcuffs, the Handcuff Key and the High-Tech Blindfold have new English and Simplified Chinese item descriptions. After taking the blindfold off in inventory, the same item can be worn again from the EquipmentEx wardrobe or the character panel. The inventory preview refreshes when the blindfold is equipped or removed.
 • The custody blindfold uses the Visor_02_basic_01 military techgoggles model. V no longer sees a picture. Instead V senses nearby surfaces as points, like a LiDAR scan, on a black field. Points stay where they were sensed, so moving and turning give a real sense of depth. Places outside the sensing range are not refreshed, and the oldest points are forgotten as new ones arrive. Adjust Blindfold sensing range from zero to ten metres. The default is four metres. People are sensed along their skeleton, so they show as figures rather than balls, and walls still hide them. Points are coloured by what they belong to: pale blue for the world, red for people, amber for vehicles and green for doors, devices, containers and items.
 • Ordinary jail removes personal handcuffs and returns them loose. Keys follow the ordinary property storage setting.
 • Booking shows one notice when you reach your cell. Whether you sleep or wait out your sentence, a single prompt tells you when you can leave.
