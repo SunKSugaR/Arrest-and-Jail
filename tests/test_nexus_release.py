@@ -152,13 +152,14 @@ class PublishTests(unittest.TestCase):
         self.enterContext(patch.object(nx, 'api_request', side_effect=self.api))
         self.upload = self.enterContext(patch.object(nx, 'upload', return_value='upload'))
         self.lost_response = False
+        self.description = 'AAJ\n\nInstall'
 
     def mod(self):
         return {'version': '0.1.0' if self.primary == 'old' else nx.VERSION, 'description': 'original',
                 'main_file_version': {'id': self.primary, 'supports_mod_managers': True}}
 
     def info(self, version_id):
-        return dict(version=self.mod()['version'], category='MAIN', description='AAJ<br /><br />Install',
+        return dict(version=self.mod()['version'], category='MAIN', description=self.description.replace('\n', '<br />'),
                     requirementsAlert=1, changelogText=self.notes)
 
     def api(self, path, key, method='GET', body=None):
@@ -168,7 +169,8 @@ class PublishTests(unittest.TestCase):
             return {'data': {'versions': self.versions}}
         if path == '/v3/mod-files/stable/versions' and method == 'POST':
             self.create_calls += 1
-            self.assertEqual(body['description'], 'AAJ\n\nInstall')
+            self.assertEqual(body['name'], f'Arrest and Jail {nx.VERSION}')
+            self.description = body['description']
             self.assertTrue(body['update_mod_version'])
             self.archive_previous = body['archive_existing_file']
             self.primary = 'new'
@@ -193,6 +195,13 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(receipt['version_id'], 'new')
         self.assertNotIn('fixture', str(receipt))
         self.assertIs(self.archive_previous, True)
+        self.assertEqual(self.description, 'AAJ\n\nInstall')
+
+    def test_override_fixed_description_for_stable_release(self):
+        nx.publish(self.release, None, 'fixture', fixed_description='CET is optional.')
+        self.assertEqual(self.description, 'CET is optional.')
+        with self.assertRaisesRegex(nx.NexusError, 'differs from receipt'):
+            nx.publish(self.release, None, 'fixture', fixed_description='Other text')
 
     def test_keep_previous_version(self):
         with self.assertRaisesRegex(nx.NexusError, 'requested for retention'):

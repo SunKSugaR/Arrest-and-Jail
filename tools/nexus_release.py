@@ -225,7 +225,7 @@ def merge_documentation(source, chapter):
     return source[:offset] + chapter.replace('\n', newline) + newline * 2 + source[offset:]
 
 
-def publish(release, patch, key, keep_previous=None):
+def publish(release, patch, key, keep_previous=None, fixed_description=None):
     mod = remote_mod()
     require(version_order(VERSION) >= version_order(mod['version']), 'The live version is newer.')
     current = mod['main_file_version']
@@ -237,6 +237,8 @@ def publish(release, patch, key, keep_previous=None):
     path = STATE / f'{VERSION}.json'
     receipt = json.loads(path.read_bytes()) if path.exists() else {}
     require(not receipt or receipt['sha256'] == release.digest, 'Release checksum differs from receipt.')
+    if fixed_description is not None and receipt:
+        require(receipt['description'] == fixed_description, 'Fixed file description differs from receipt.')
     if keep_previous:
         require((receipt.get('previous_version') if receipt else info['version']) == keep_previous,
                 'The previous file version differs from the version requested for retention.')
@@ -248,7 +250,7 @@ def publish(release, patch, key, keep_previous=None):
         previous = api_request('/v3/mod-file-versions/' + current['id'], key)['data']
         require(previous['version'] == info['version'] and info['category'] == 'MAIN',
                 'The active main file changed. Run plan again.')
-        description = file_description(info['description'])
+        description = file_description(info['description']) if fixed_description is None else fixed_description
         require(0 < len(description) <= 255, 'Invalid fixed file description.')
         receipt = dict(sha256=release.digest, file_id=previous['file']['id'], previous_id=current['id'],
                        previous_version=info['version'], keep_previous=keep_previous, description=description,
@@ -272,7 +274,7 @@ def publish(release, patch, key, keep_previous=None):
                 'The primary file changed during upload. Review before publishing.')
         receipt['creating'] = True
         persist(path, receipt)
-        body = dict(upload_id=upload_id, name=f'Arrest And Jail {VERSION}', version=VERSION,
+        body = dict(upload_id=upload_id, name=f'Arrest and Jail {VERSION}', version=VERSION,
                     file_category='main', description=receipt['description'], archive_existing_file=not keep_previous,
                     previous_version_id=receipt['previous_id'], primary_mod_manager_download=True,
                     allow_mod_manager_download=receipt['manager'], show_requirements_pop_up=receipt['requirements'],
@@ -328,6 +330,7 @@ def run():
     for name in ['plan', 'verify', 'publish']:
         cmd = cmds.add_parser(name)
         cmd.add_argument('--description-patch', type=Path, help='Optional approved BBCode unified diff.')
+        cmd.add_argument('--fixed-description', help='Fixed text for the new primary file (up to 255 characters).')
         if name == 'publish':
             cmd.add_argument('--keep-previous', metavar='VERSION', help='Keep this previous file unarchived.')
         if name == 'verify':
@@ -340,6 +343,9 @@ def run():
     docs.add_argument('source', type=Path, help='Current Documentation editor text, exported as UTF-8.')
     docs.add_argument('output', type=Path, help='A separate candidate file for the author editor.')
     args = parser.parse_args()
+    if getattr(args, 'fixed_description', None) is not None:
+        require(0 < len(args.fixed_description.strip()) <= 255 and args.fixed_description == args.fixed_description.strip(),
+                'Invalid fixed file description.')
     if args.command == 'auth':
         authenticated_key(WindowsVault(), replace=args.replace)
         print('Nexus credential validated and available in Windows Credential Manager.')
@@ -367,7 +373,7 @@ def run():
         return
     if args.command == 'publish':
         with publisher_lock():
-            publish(release, args.description_patch, authenticated_key(WindowsVault()), args.keep_previous)
+            publish(release, args.description_patch, authenticated_key(WindowsVault()), args.keep_previous, args.fixed_description)
         print('Documentation chapter to reconcile:\n' + release.chapter)
         return
     mod = remote_mod()
@@ -376,7 +382,8 @@ def run():
     new = proposed_description(old, args.description_patch)
     entries = short_entries()
     print(f'Online: {mod["version"]} | Package: {VERSION} | {release.archive.name}\nSHA-256: {release.digest}')
-    print('Current primary file: ' + info['name'] + '\nFixed file description:\n' + file_description(info['description']))
+    print('Current primary file: ' + info['name'] + f'\nRelease file: Arrest and Jail {VERSION}\nFixed file description:\n'
+          + (args.fixed_description or file_description(info['description'])))
     print('Short changelog:\n' + release.short)
     if new != old:
         print('\n'.join(difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm='')))
@@ -384,6 +391,8 @@ def run():
         print('Description: no edit.')
     print('Documentation chapter to reconcile:\n' + release.chapter)
     if args.command == 'verify':
+        require(info['name'] == f'Arrest and Jail {VERSION}' and (args.fixed_description is None
+                or file_description(info['description']) == args.fixed_description), 'Online file name or fixed description differs.')
         require(mod['version'] == info['version'] == VERSION and entries == release.short.splitlines()
                 and info['changelogText'] == entries and old == new,
                 'Online version, short changelog or proposed description differs.')
