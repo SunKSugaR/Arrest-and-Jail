@@ -99,6 +99,8 @@ public abstract class AAJSentenceCheckout {
       && quests.GetFact(n"arrest_jail_v1_emergency") != 1 {
       quests.SetFact(n"arrest_jail_v1_confinementCompleted", 1);
     }
+    // A legacy checkout may have collected gear before returning the original cuff item.
+    if AAJCustodySystem.PersonalCuffPolicy(quests) && !custody.UncuffPersonalGear(player) { return "gear"; }
     AAJSentenceSnapshot.Clear(quests);
     if property { return "returned"; }
     return "complete";

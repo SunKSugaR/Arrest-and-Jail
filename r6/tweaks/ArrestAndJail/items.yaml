@@ -74,7 +74,7 @@ Items.AAJHandcuffKey:
   sellPrice: [AAJ.HandcuffKeySellPrice]
 
 Items.AAJBlindfold:
-  $base: Items.Visor_01_basic_01
+  $base: Items.Visor_02_basic_01
   displayName: LocKey#812400900005
   localizedDescription: LocKey#812400900006
 

@@ -124,6 +124,8 @@ python tools/build_and_deploy.py --no-hot
 
 The combined dry run builds/inspects without installation or waiting. Deploy-only dry run inspects the existing explicit runtime ZIP without writes/waits. `--no-hot` always waits for normal game exit.
 
+`tools/build_handcuffs.py` and `tools/validate_handcuff_pose.py` make about 43 WolvenKit calls at roughly 6 seconds of startup each, which was about 220 of the 250 seconds of a full run. Both now reuse their previous validated result when nothing they used has changed. `tools/build_cache.py` records every repository file each step opened, every absolute path it passed to WolvenKit (including the game's base archives by size and timestamp), the tools modules loaded and the WolvenKit build. It also records the digests of the step's outputs. Any difference, a missing output or a failed run reruns the step. Pass `--rebuild` (or set `AAJ_REBUILD=1` for a single tool) to run everything from scratch, for example after updating WolvenKit's own settings outside `.tools`.
+
 The user authorized automatic deployment on 2026-12-04 and running-game installation on 2026-12-06. No new confirmation is needed for this workflow. Before first direct installation, remove AAJ in Vortex and deploy the removal. Other mods may remain Vortex-managed. Stop on remaining AAJ ownership entries/hardlinks and explain the exact condition; never edit Vortex's database, staging, or manifest to bypass checks.
 
 With RedHotTools, replace Lua/REDscript in place and stage changed archives in `archive/pc/hot`; verify the swap within 60 seconds. If hot replacement is unavailable, files are locked, or the swap times out, leave the process waiting for normal exit. Never kill the game.

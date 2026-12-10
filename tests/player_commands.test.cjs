@@ -28,10 +28,11 @@ function method(file, name, args, globals, owner) {
     .replace(/ as \w+\b/g, '')
     .replace(/Cast<(?:Float|Int32|Uint32)>\(/g, '(')
     .replace(/let (\w+): ref<\w+>;/g, 'let $1 = null;')
-    .replace(/let (\w+): array<\w+>;/g, 'let $1 = [];')
+    .replace(/let (\w+): array<(?:\w+|wref<\w+>)>;/g, 'let $1 = [];')
     .replace(/let (\w+): array<TweakDBID> = /g, 'let $1 = ')
     .replace(/for (\w+) in ([^{]+) \{/g, 'for (let $1 of $2) {')
     .replace(/\b(\d+)u\b/g, '$1')
+    .replace(/let (\w+): Transform;/g, 'let $1 = {};')
     .replace(/let (\w+): Int32;/g, 'let $1 = 0;')
     .replace(/let (\w+): (?:String|CName);/g, 'let $1 = "";')
     .replace(/switch ([\w.]+) \{/g, 'switch ($1) {')
@@ -125,6 +126,128 @@ test('booking tolerates asynchronous combat effects and still reports persistent
   assert.equal(active.size, 0)
   bridge.combat = false
   assert.equal(sync(), true)
+})
+
+class Vec4 { constructor(X, Y, Z, W) { Object.assign(this, {X, Y, Z, W}) } }
+const lidarEnv = {Vector4: Vec4, MaxF: Math.max, ClampF: (v, lo, hi) => Math.max(lo, Math.min(v, hi)),
+  ArraySize: a => a.length, ArrayPush: (a, v) => a.push(v),
+  AAJBlindfold: {Capacity: () => 3}}
+
+test('blindfold LiDAR projects world offsets with depth and rejects points behind the camera', () => {
+  const project = method('Blindfold','ProjectPoint',['offset','forward','right','up','tanHalf','aspect'],lidarEnv)
+  const f = new Vec4(0,1,0,0), r = new Vec4(1,0,0,0), u = new Vec4(0,0,1,0)
+  const centre = project(new Vec4(0,4,0,0), f, r, u, 0.5, 2)
+  assert.deepEqual([centre.X, centre.Y, centre.Z, centre.W], [0, 0, 4, 1])
+  // At depth 2 and tan 0.5 the screen edge is 1 m up and 2 m right (aspect 2).
+  const corner = project(new Vec4(2,2,1,0), f, r, u, 0.5, 2)
+  assert.deepEqual([corner.X, corner.Y, corner.W], [1, 1, 1])
+  // The same lateral offset moves twice as far on screen at half the depth: parallax.
+  const near = project(new Vec4(1,1,0,0), f, r, u, 0.5, 2), far = project(new Vec4(1,2,0,0), f, r, u, 0.5, 2)
+  assert.equal(near.X, 2 * far.X)
+  assert.equal(project(new Vec4(0,-1,0,0), f, r, u, 0.5, 2).W, 0)
+  assert.equal(project(new Vec4(0,0.01,0,0), f, r, u, 0.5, 2).W, 0)
+})
+
+test('blindfold LiDAR memory is capped and forgets the oldest point first', () => {
+  const mask = {points: [], kinds: [], nextPoint: 0}
+  const remember = method('Blindfold','Remember',['point','kind'],lidarEnv).bind(mask)
+  for (const id of [1, 2, 3, 4, 5]) remember(id, id % 2)
+  assert.deepEqual(mask.points, [4, 5, 3])
+  remember(6, 2)
+  remember(7, 3)
+  assert.deepEqual(mask.points, [7, 5, 6])
+  assert.deepEqual(mask.kinds, [3, 1, 2], 'each point keeps its own category')
+})
+
+test('blindfold LiDAR points dim with age and distance but never vanish before overwrite', () => {
+  const opacity = method('Blindfold','PointOpacity',['age','distance','range'],lidarEnv)
+  const size = method('Blindfold','PointSize',['distance'],lidarEnv)
+  assert.equal(opacity(0, 0, 4), 1)
+  assert.ok(opacity(10, 1, 4) < opacity(1, 1, 4))
+  assert.ok(opacity(1, 3, 4) < opacity(1, 1, 4))
+  assert.ok(opacity(600, 50, 4) > 0)
+  assert.ok(size(0.5) > size(4) && size(0) <= 9 && size(100) >= 2)
+})
+
+test('blindfold LiDAR skips ink work while the camera is still and keeps people behind walls hidden', () => {
+  const same = method('Blindfold','SameView',['eye','lastEye','forward','lastForward','up','lastUp'],lidarEnv)
+  const o = new Vec4(1,2,3,0), f = new Vec4(0,1,0,0), u = new Vec4(0,0,1,0)
+  assert.equal(same(o, o, f, f, u, u), true)
+  assert.equal(same(new Vec4(1,2,3.01,0), o, f, f, u, u), false)
+  const turned = new Vec4(Math.sin(0.01), Math.cos(0.01), 0, 0)
+  assert.equal(same(o, o, turned, f, u, u), false)
+  const visible = method('Blindfold','BodyVisible',['blocked','hitDistance','sampleDistance'],lidarEnv)
+  assert.equal(visible(false, 0, 3), true)
+  assert.equal(visible(true, 1.5, 3), false, 'a wall in front hides the body sample')
+  assert.equal(visible(true, 2.9, 3), true, 'hitting the person or their own capsule still counts')
+  const facing = method('Blindfold','FacingOffset',['offset','toSample'],lidarEnv)
+  const flipped = facing(new Vec4(0,1,0,0), new Vec4(0,5,0,0))
+  assert.deepEqual([flipped.X, flipped.Y, flipped.Z], [-0, -1, -0])
+  assert.equal(facing(new Vec4(0,-1,0,0), new Vec4(0,5,0,0)).Y, -1)
+})
+
+test('blindfold LiDAR colours categories, senses every third frame and weights limbs by surface', () => {
+  const kinds = {KindWorld: () => 0, KindPerson: () => 1, KindVehicle: () => 2, KindInteractive: () => 3, SenseStride: () => 3}
+  const env = {...lidarEnv, HDRColor: function (r, g, b, a) { Object.assign(this, {r, g, b, a}) }, AAJBlindfold: kinds}
+  const color = method('Blindfold','KindColor',['kind'],env)
+  const tints = [0, 1, 2, 3].map(k => JSON.stringify(color(k)))
+  assert.equal(new Set(tints).size, 4)
+  assert.equal(JSON.stringify(color(9)), tints[0])
+  const sense = method('Blindfold','SenseFrame',['frame'],env)
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(sense), [true, false, false, true, false, false, true])
+  const pick = method('Blindfold','PickSegment',['weights','roll'],env)
+  assert.deepEqual([0, 0.99, 1, 3.5, 9.99, 10].map(r => pick([1, 4, 10], r)), [0, 0, 1, 1, 2, 2])
+})
+
+test('blindfold LiDAR frames stop when sensing stops or a newer loop starts', () => {
+  let scheduled = 0
+  const mask = {sensing: false, frameGeneration: 0, field: {SetVisible(v) { this.visible = v }},
+    ScheduleFrame() { scheduled++ }}
+  const start = method('Blindfold','StartSensing',[],{IsDefined: Boolean}).bind(mask)
+  const stop = method('Blindfold','StopSensing',[],{IsDefined: Boolean}).bind(mask)
+  start(); start()
+  assert.equal(scheduled, 1)
+  assert.equal(mask.field.visible, true)
+  const first = mask.frameGeneration
+  stop()
+  assert.notEqual(mask.frameGeneration, first)
+  assert.equal(mask.field.visible, false)
+  start()
+  assert.equal(scheduled, 2)
+  assert.notEqual(mask.frameGeneration, first)
+})
+
+test('ordinary custody includes keys in the property ledger and leaves personal cuffs loose', () => {
+  let facility = 1, restraint = 0, equipped = true, blocked = true
+  const facts = {aaj_cuff_manual: 1, aaj_wardrobe_cuffs: 1}
+  const q = {SetFact: (k, v) => { facts[k] = v }, GetFact: k => k.endsWith('facilityId') ? facility : restraint}
+  const player = {GetGame() {}}
+  const original = {GetID: () => 'Items.AAJHandcuffs'}, key = {GetID: () => 'Items.AAJHandcuffKey', GetItemType() {}}
+  const withdrawn = []
+  const env = {
+    GameInstance: {GetQuestsSystem: () => q, GetTransactionSystem: () => ({GetItemList: (_, list) => !!list.push(original, key)})},
+    ItemID: {GetTDBID: id => id, HasFlag: () => false}, gameEItemIDFlag: {Preview: 1},
+    MarketSystem: {Money: () => 'money'}, RPGManager: {GetItemCategory() {}},
+    AAJPrisonRestrictions: {Get: () => ({CuffsLocked: () => equipped, Reset: () => { equipped = false }})},
+    AAJHandcuffEquipment: {IsEquipped: () => equipped}, AAJWithdrawOutfitCuffs: (_, id) => {withdrawn.push(id); return !blocked}
+  }
+  const protect = method('Custody', 'Protection', ['player', 'data', 'enrolling'], env)
+  const personal = method('Custody', 'PersonalCuffPolicy', ['q'], env)
+  const uncuff = method('Custody', 'UncuffPersonalGear', ['player'], env)
+  const ledger = {Pending: () => true, entries: [{item: original.GetID()}]}
+  assert.equal(protect(player, key, true), '')
+  assert.equal(personal(q), true)
+  assert.equal(uncuff.call(ledger, player), false)
+  assert.deepEqual(facts, {aaj_cuff_manual: 0, aaj_wardrobe_cuffs: 1})
+  blocked = false
+  assert.equal(uncuff.call(ledger, player), true)
+  assert.equal(equipped, false)
+  assert.equal(facts.aaj_wardrobe_cuffs, 0)
+  assert.ok(withdrawn.every(id => id === original.GetID()))
+  restraint = 1
+  assert.equal(personal(q), false)
+  facility = 2
+  assert.equal(protect(player, key, true), 'confiscated_key')
 })
 
 test('recapture waits for blindfold, outfit and HUD attachment, then reports a lasting failure', () => {
@@ -755,14 +878,16 @@ function exerciseRecapture(route) {
   env.AAJBookingArrival = class {Observe(){const seen=this.seen; this.seen=true;return !!seen}}
   env.AAJOwnedSleep = {Active:()=>false}
   env.AAJSentenceClock = class {constructor(){this.fraction=0}}
-  bind(env.AAJSentenceClock,'SentenceClock',{AdvanceTo:'time,target',SettleCheckout:'quests,time'})
+  bind(env.AAJSentenceClock,'SentenceClock',{AdvanceTo:'time,target',SettleCheckout:'quests,time',ServeRest:'quests,time,target'})
   bind(env.AAJSentenceClock.prototype,'SentenceClock',{Tick:'quests,time,dt'})
   env.AAJSentenceCheckout = {}
   bind(env.AAJSentenceCheckout,'SentenceCheckout',{Begin:'quests,emergency,ready,gateAccessible',ConfirmArrival:'quests,distance,doorOpen',
     PrepareRecovery:'quests,player,custody',ReturnProperty:'player,custody',Settle:'quests,time,player,custody'})
   const player={...f.player,GetWorldPosition:()=>position,GetWorldYaw:()=>54,
     GetPreventionSystem:()=>({GetHeatStageAsInt:()=>heat,IsSystemEnabled:()=>true,IsSystemLocked:()=>false,IsChasingPlayer:()=>false})}
-  const custody={Pending:()=>held,Store(){held=true;stores++;return 1},Phase:()=>3,RecoverLegacyReturn:()=>false,
+  env.AAJCustodySystem = {PersonalCuffPolicy: method('Custody','PersonalCuffPolicy',['q'],env)}
+  const custody={UncuffPersonalGear:()=>true,Pending:()=>held,Store(){held=true;stores++;return 1},Phase:()=>3,RecoverLegacyReturn:()=>false,
+    WarningCount:()=>0,HotkeyWarningCount:()=>0,
     GearPending:()=>false,StartGearReturn:()=>true,EndRecaptureAttempt(){},BeginReturn(){},Return(){if(held){held=false;returns++}return 1}}
   const time={GetGameTime:()=>now,SetGameTimeBySeconds(n){now=n;advances++}}
   const config={severeArrestEnabled:true,finePerStar:1000,secondsPerStar:60,gameHoursPerStar:6,cellRadius:8,transferTimeout:12,policeTimeout:12}
@@ -771,13 +896,14 @@ function exerciseRecapture(route) {
   env.AAJSentenceRuntime={Number:s=>s}
   function attach() {
     const r={player,config,pref,custody,clock:new env.AAJSentenceClock(),confinement:new env.AAJConfinement(),elapsed:0,
-      Quests:()=>q,Time:()=>time,Heat:()=>heat,Notice:key=>notices.push(key),Text:text=>notices.push(text),
+      Quests:()=>q,Time:()=>time,Heat:()=>heat,Notice(key){if(key) notices.push(key)},Text:text=>notices.push(text),
       arrest:{CanTransfer:()=>true},PoliceUpdate(){},PollKnockdown(){},SyncRestrictions(){},sleep:{Update:()=>''},
       facility:{ready:true,Open:()=>open,EntryReady:()=>true,owner:{UnlockForCheckout:()=>true},
         Update(p,s){this.id=s.facilityId;this.origin=s.roomOrigin},UpdateVisit(){}},
-      Property:()=>{}, Pause(){this.confinement.PauseObservation()}}
+      Pause(){this.confinement.PauseObservation()}}
     return bind(r,'SentenceRuntime',{Command:'command',Accept:'reason',ClearHeat:'',Poll:'allowed,dt',
-      ClearBountyDetection:'',PollFugitive:'s,dt',Accepted:'s,dt',Cancel:'s,returnOrigin',Book:'s',Serving:'s,dt',StartRelease:'s,emergency,resume',Checkout:'s,dt'})
+      ClearBountyDetection:'',PollFugitive:'s,dt',Accepted:'s,dt',Cancel:'s,returnOrigin',Book:'s',Serving:'s,dt',StartRelease:'s,emergency,resume',Checkout:'s,dt',
+      NotifyCellExit:'',Property:'result,requested'})
   }
   const phase = () => q.GetFact('arrest_jail_v1_phase')
   let r=attach()
@@ -787,12 +913,20 @@ function exerciseRecapture(route) {
     assert.equal(q.GetFact('arrest_jail_v1_transferEntered'),1)
     const count=teleports
     r=attach()
+    const store=custody.Store
+    custody.Store=()=>0
+    const noticeCount=notices.length
     poll();poll()
+    assert.equal(phase(),3)
+    assert.equal(notices.length,noticeCount)
+    custody.Store=store
+    poll()
     assert.equal(teleports,count)
     assert.equal(phase(),1)
   }
-  assert.equal(r.Accept('knockdown'),'AAJ-UI-035')
+  assert.equal(r.Accept('knockdown'),'')
   book()
+  assert.deepEqual(notices,['AAJ-UI-072'])
   assert.deepEqual(f.totals(),[8000,100,1])
   r.Poll(false,120)
   assert.equal(q.GetFact('arrest_jail_v1_remaining'),60)
@@ -806,7 +940,7 @@ function exerciseRecapture(route) {
   assert.equal(phase(),0);assert.equal(q.GetFact('arrest_jail_v1_escapeCase'),2)
   if (route === 'police') {
     heat=1
-    assert.equal(r.Accept('knockdown'),'AAJ-UI-035')
+    assert.equal(r.Accept('knockdown'),'')
   } else {
     heat=3
     if (route === 'legacy return after evasion') {
@@ -835,22 +969,44 @@ function exerciseRecapture(route) {
   }
   open=false
   assert.equal(q.GetFact('arrest_jail_v1_facilityId'),2)
+  notices.length=0
   book()
+  assert.deepEqual(notices,['AAJ-UI-281'])
   assert.equal(q.GetFact('arrest_jail_v1_blindfolded'),1)
   assert.deepEqual(f.totals(),[5000,100,2]);assert.equal(stores,2)
-  r=attach();poll(180)
+  r=attach()
+  notices.length=0
+  if (route === 'police') {
+    r.sleep.Update=()=>{
+      assert.ok(env.AAJSentenceClock.ServeRest(q,time,q.GetFact('arrest_jail_v1_releaseTime')))
+      r.sleep.Update=()=>''
+      return 'settled'
+    }
+    poll()
+  } else { poll(180) }
   assert.equal(advances,1);assert.equal(phase(),1)
   open=true;poll()
   assert.equal(phase(),2)
+  poll(15);poll()
+  assert.deepEqual(notices,['AAJ-UI-084'])
   position=env.AAJCellLayout.Vector(env.AAJSavedPosition.Read(q,'arrest_jail_v1_exit'))
   // Save between confirmed walk-out and the inventory burst. Resume elsewhere.
   assert.equal(env.AAJSentenceCheckout.ConfirmArrival(q,0,true),true)
   position={X:2,Y:8,Z:3};const beforeReturn=teleports
-  r=attach();poll();poll();poll()
+  r=attach();poll()
+  const returnItems=custody.Return
+  custody.Return=()=>0
+  poll()
+  assert.deepEqual(notices,['AAJ-UI-084'])
+  custody.Return=returnItems
+  poll();poll()
+  assert.deepEqual(notices,['AAJ-UI-084','AAJ-UI-094'])
   assert.equal(phase(),0);assert.equal(teleports,beforeReturn)
   assert.equal(returns,1);assert.equal(advances,1);assert.deepEqual(f.totals(),[5000,100,2])
   open=false;pref.selected=2
+  notices.length=0
   r.Command('admitFree');book()
+  assert.deepEqual(notices,['AAJ-UI-330'])
   assert.equal(q.GetFact('arrest_jail_v1_fine'),0)
   r.Command('emergency');poll()
   assert.equal(phase(),0);assert.equal(returns,2);assert.equal(advances,1)

@@ -11,6 +11,7 @@ from handcuff_pose import (Pose, corrected_locals, arm_twist, native_clavicles, 
                            MAX_ARM_TWIST, unit, dot)
 from sleep_pose import add, rotate
 from release import DEFAULT_GAME
+import build_cache
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'build/restraint-correction'
@@ -88,9 +89,17 @@ def validate_hinge(script, variants, ticks, raw_dir, branches, binary_dir, paths
     return results
 
 
+CACHE = WORK / 'pose-cache.json'
+
+
 def main():
     binary_dir = ROOT / 'build/handcuffs/archive/aaj/restraints'
     raw_dir = ROOT / 'build/handcuffs/raw'
+    if build_cache.reuse(CACHE, [raw_dir, CACHE, WORK / 'pose-validation.json']):
+        report = json.loads((WORK / 'pose-validation.json').read_text(encoding='utf-8'))
+        print(json.dumps({k:v for k,v in report.items() if k != 'sources'}, indent=2))
+        print('CACHED: pose inputs unchanged since the last validation; set AAJ_REBUILD=1 to rerun.', flush=True)
+        return
     raw_dir.mkdir(parents=True, exist_ok=True)
     variants = ('female', 'male', 'paperdoll_female', 'paperdoll_male')
     for variant in variants:
@@ -249,6 +258,7 @@ def main():
     paths.append(body_path)
     report['sources'] = {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     (WORK / 'pose-validation.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+    build_cache.save(CACHE, [WORK / 'pose-validation.json', *(p for p in raw_dir.rglob('*') if p.is_file())])
     print(json.dumps({k:v for k,v in report.items() if k != 'sources'}, indent=2))
 
 

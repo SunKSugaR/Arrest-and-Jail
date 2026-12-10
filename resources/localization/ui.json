@@ -125,16 +125,6 @@
     "zh-cn": "请面向 %g 米内的一名活着的 NCPD 警员后投降。"
   },
   {
-    "key": "AAJ-UI-035",
-    "en-us": "Knockdown arrest accepted. Waiting for police clearance and safe recovery before transfer.",
-    "zh-cn": "倒地逮捕已受理，等待警方解除追捕及起身后转移。"
-  },
-  {
-    "key": "AAJ-UI-036",
-    "en-us": "Surrender requested. Waiting for police clearance...",
-    "zh-cn": "已请求投降，正在等待警方解除追捕……"
-  },
-  {
     "key": "AAJ-UI-037",
     "en-us": "Knockdown arrest is disabled",
     "zh-cn": "倒地自动逮捕已关闭"
@@ -170,11 +160,6 @@
     "zh-cn": "请先领回上次暂管财物。"
   },
   {
-    "key": "AAJ-UI-048",
-    "en-us": "Free admission started: %d-star sentence, no fine or additional debt.",
-    "zh-cn": "测试入狱已开始：%d 星时长，不罚款、不新增欠款。"
-  },
-  {
     "key": "AAJ-UI-050",
     "en-us": "Arrest transfer in progress. Use emergency release to cancel.",
     "zh-cn": "逮捕正在转移，取消请使用紧急释放。"
@@ -205,16 +190,6 @@
     "zh-cn": "释放坐标损坏；请读入逮捕前的存档。"
   },
   {
-    "key": "AAJ-UI-058",
-    "en-us": "The door is unlocked. Open it normally and walk into the outside corridor.",
-    "zh-cn": "牢门已解锁，请使用原版交互开门，再走到门外走廊。"
-  },
-  {
-    "key": "AAJ-UI-065",
-    "en-us": "Rest complete. The door is unlocked; open it and walk into the corridor.",
-    "zh-cn": "休息结束，刑期已满。请打开牢门并走到门外走廊。"
-  },
-  {
     "key": "AAJ-UI-066",
     "en-us": "Wait until transfer is complete before paying outstanding fines.",
     "zh-cn": "转移完成后再缴纳欠款。"
@@ -240,14 +215,9 @@
     "zh-cn": "扣款失败，已取消收监并请求返回原位。"
   },
   {
-    "key": "AAJ-UI-071",
-    "en-us": "Free admission complete. Fine: 0. Existing debt is unchanged.",
-    "zh-cn": "测试收监成功：罚款 0，原有余额和欠款保留。"
-  },
-  {
     "key": "AAJ-UI-072",
-    "en-us": "Admitted: %d stars | Fine: %d | Paid: %d | Total debt: %d. Follow the release instructions.",
-    "zh-cn": "已收监：%d 星，罚款 %d，已付 %d，新增欠款 %d。请按提示服刑。"
+    "en-us": "You're now serving your sentence.",
+    "zh-cn": "你已入狱服刑。"
   },
   {
     "key": "AAJ-UI-073",
@@ -291,8 +261,8 @@
   },
   {
     "key": "AAJ-UI-081",
-    "en-us": "Released. Use Pay outstanding fine to settle any remaining debt.",
-    "zh-cn": "已释放。未缴清的罚款可通过“补缴罚款”支付。"
+    "en-us": "You're free to go.",
+    "zh-cn": "你已获释。"
   },
   {
     "key": "AAJ-UI-082",
@@ -306,8 +276,8 @@
   },
   {
     "key": "AAJ-UI-084",
-    "en-us": "Sentence complete. Open the door normally and walk into the outside corridor.",
-    "zh-cn": "刑期已满，请到牢门使用交互开门，再走到门外走廊。"
+    "en-us": "Your sentence is over. You can leave your cell.",
+    "zh-cn": "刑期结束，你可以离开牢房了。"
   },
   {
     "key": "AAJ-UI-086",
@@ -318,11 +288,6 @@
     "key": "AAJ-UI-087",
     "en-us": " Returning items already stored.",
     "zh-cn": "；正在尝试归还已收存物品。"
-  },
-  {
-    "key": "AAJ-UI-088",
-    "en-us": "Checking and storing property. Please wait.",
-    "zh-cn": "正在清点并收存财物，请稍候。"
   },
   {
     "key": "AAJ-UI-089",
@@ -351,8 +316,8 @@
   },
   {
     "key": "AAJ-UI-094",
-    "en-us": "Held property returned. Any unrestored weapon slots can be equipped manually.",
-    "zh-cn": "暂管财物已归还；未恢复的武器槽可自行重新装备。"
+    "en-us": "Your belongings have been returned.",
+    "zh-cn": "你的随身物品已归还。"
   },
   {
     "key": "AAJ-UI-095",
@@ -433,11 +398,6 @@
     "key": "AAJ-UI-111",
     "en-us": "Cannot act during a story scene.",
     "zh-cn": "赛博空间中不能执行。"
-  },
-  {
-    "key": "AAJ-UI-112",
-    "en-us": "Approaching the prison exterior. Formal confinement starts after scene loading and checks.",
-    "zh-cn": "已前往监狱外，等待场景加载；检查通过后正式收押。"
   },
   {
     "key": "AAJ-UI-115",
@@ -551,8 +511,8 @@
   },
   {
     "key": "AAJ-UI-144",
-    "en-us": "Obtain cuffs here, then wear them from inventory or EquipmentEx's right-wrist wardrobe slot. Wardrobe removal attempts a key unlock. Unlocking has a 50% chance to drop the key; pick it up and retry. Admission confiscates keys. General/junk vendors sell cuffs and keys, and ripperdocs offer paid removal.",
-    "zh-cn": "领取后可从背包或 EquipmentEx 衣柜（右手腕）佩戴手铐，在衣柜取下等同用钥匙解锁。钥匙解锁有一半几率脱手掉到脚边，捡起后再试；入狱时钥匙会被没收。杂货店与旧货店出售手铐和钥匙，义体医生也可以收费取下手铐。"
+    "en-us": "Wear cuffs from inventory or EquipmentEx's right-wrist outfit slot. Removing them in the wardrobe uses a key. Unlocking has a 50% chance to drop the key at your feet. Ordinary jail treats keys as personal property. Confinement confiscates them. General and junk vendors sell cuffs and keys. Ripperdocs offer paid removal.",
+    "zh-cn": "可从背包或 EquipmentEx 衣柜的右手腕栏佩戴手铐。在衣柜取下手铐需要钥匙，开锁时钥匙有一半几率掉到脚边。普通牢房按个人财物处理钥匙，严管牢房会没收钥匙。杂货店和旧货店出售手铐与钥匙，义体医生可以收费开锁。"
   },
   {
     "key": "AAJ-UI-145",
@@ -1191,8 +1151,8 @@
   },
   {
     "key": "AAJ-UI-281",
-    "en-us": "Blindfold fitted after recapture. Find the bed to sleep through confinement.",
-    "zh-cn": "越狱再捕，已戴上眼罩。摸到床边睡觉即可跳过禁闭刑期。"
+    "en-us": "You've been placed in confinement. Feel your way to the bed to sleep through your sentence.",
+    "zh-cn": "你已被关进严管牢房。摸到床边睡一觉，就能度过刑期。"
   },
   {
     "key": "AAJ-UI-282",
@@ -1423,5 +1383,25 @@
     "key": "AAJ-UI-328",
     "en-us": "An NCPD officer recognized you. The jailbreak pursuit is back on.",
     "zh-cn": "一名 NCPD 警员认出了你。警方已恢复越狱追捕。"
+  },
+  {
+    "key": "AAJ-UI-329",
+    "en-us": "You still owe €$%d on this fine.",
+    "zh-cn": "本次罚款还欠 €$%d。"
+  },
+  {
+    "key": "AAJ-UI-330",
+    "en-us": "You've been placed in confinement.",
+    "zh-cn": "你已被关进严管牢房。"
+  },
+  {
+    "key": "AAJ-UI-331",
+    "en-us": "Blindfold sensing range (m)",
+    "zh-cn": "眼罩感知距离（米）"
+  },
+  {
+    "key": "AAJ-UI-332",
+    "en-us": "See nearby objects soften into darkness at the edge of the sensing range. Set the range in metres, or 0 for complete darkness.",
+    "zh-cn": "眼罩遮住远景，近处的人和物会在感知边缘逐渐模糊。可调整感知距离，设为 0 时完全漆黑。"
   }
 ]

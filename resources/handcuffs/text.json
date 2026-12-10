@@ -20,8 +20,8 @@
   {
     "id": 812400900004,
     "key": "AAJ-HandcuffKey-Description",
-    "en-us": "Use to unlock AAJ handcuffs. Reusable and droppable; unlocking has a 50% chance to drop the key. Confiscated on admission. Sold at general and junk vendors.",
-    "zh-cn": "用于解锁 AAJ 手铐。可重复使用、可丢弃，解锁有一半几率脱手掉落。入狱时没收，杂货店与旧货店有售。"
+    "en-us": "A reusable key for AAJ handcuffs. Unlocking has a 50% chance to drop it. Confinement confiscates keys. Sold at general and junk vendors.",
+    "zh-cn": "可重复使用的 AAJ 手铐钥匙，开锁时有一半几率脱手掉落。严管牢房会没收钥匙。杂货店与旧货店有售。"
   },
   {
     "id": 812400900005,

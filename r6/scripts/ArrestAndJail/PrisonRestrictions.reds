@@ -95,7 +95,7 @@ public class AAJPrisonRestrictions extends ScriptableService {
 
   public static func RipperdocFee() -> Int32 { return 500; }
 
-  // Booking takes the key for good. Keys are ordinary items, so this also
+  // Confinement takes the key for good. Keys are ordinary items, so this also
   // catches one bought or picked up while still inside the cell radius.
   private final func ConfiscateKeys(player: ref<PlayerPuppet>) {
     let ts = GameInstance.GetTransactionSystem(player.GetGame());
@@ -385,7 +385,7 @@ public class AAJPrisonRestrictions extends ScriptableService {
     this.lastScopeReason = this.ScopeReason();
     this.manualCuffs = this.ManualRequested(player);
     let prisonScope = this.InScope();
-    if prisonScope && this.PlayerAvailable() { this.ConfiscateKeys(player); }
+    if prisonScope && GameInstance.GetQuestsSystem(player.GetGame()).GetFact(n"arrest_jail_v1_facilityId") == 2 && this.PlayerAvailable() { this.ConfiscateKeys(player); }
     if !this.PlayerAvailable() || (!prisonScope && !this.manualCuffs && !AAJBlindfoldWorn(player)) { this.Reset(player); return true; }
     this.combat = (combat && prisonScope) || this.manualCuffs;
     this.police = police && prisonScope;
@@ -542,7 +542,9 @@ public class AAJPrisonRestrictions extends ScriptableService {
     }
     let cuffStatus = "inactive";
     if IsDefined(this.cuffs) { cuffStatus = this.cuffs.status; }
-    return s"scope=\(this.InScope()) lastScope=\(this.lastScopeReason) combat=\(this.combat) effectsReady=\(this.ready) effectCount=\(count) police=\(this.police) policeLockOwned=\(owned) policeSystemEnabled=\(policeEnabled) chasing=\(chasing) leaseLive=\(this.Now() <= this.pulseUntil) handcuffs=\(this.handcuffs) manualCuffs=\(this.manualCuffs) cuffVisual=\(cuffStatus) blindfoldSync=\(this.blindfoldStatus)" + AAJMaskDiagnostic(player);
+    let view = IsDefined(this.blindfold) ? this.blindfold.viewStatus : n"inactive";
+    let lidar = IsDefined(this.blindfold) ? this.blindfold.LidarDiagnostic() : "";
+    return s"scope=\(this.InScope()) lastScope=\(this.lastScopeReason) combat=\(this.combat) effectsReady=\(this.ready) effectCount=\(count) police=\(this.police) policeLockOwned=\(owned) policeSystemEnabled=\(policeEnabled) chasing=\(chasing) leaseLive=\(this.Now() <= this.pulseUntil) handcuffs=\(this.handcuffs) manualCuffs=\(this.manualCuffs) cuffVisual=\(cuffStatus) blindfoldSync=\(this.blindfoldStatus) blindfoldView=\(view)\(lidar)" + AAJMaskDiagnostic(player);
   }
 }
 

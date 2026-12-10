@@ -98,7 +98,7 @@ def check_item_contract(records):
             assert records[name] == {'$type':'ConstantStatModifier', 'statType':'BaseStats.Price',
                                      'modifierType':'Additive', 'value':amount}
     mask = records['Items.AAJBlindfold']
-    assert mask['$base'] == 'Items.Visor_01_basic_01'
+    assert mask['$base'] == 'Items.Visor_02_basic_01'
     assert mask['displayName'] == 'LocKey#812400900005' and mask['localizedDescription'] == 'LocKey#812400900006'
 
 

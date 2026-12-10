@@ -13,7 +13,7 @@ OUTPUT = Path('r6/tweaks/AAJPersonal/preferences.yaml')
 BOOLS = ('severeHandcuffsEnabled', 'severeArrestEnabled', 'prisonCombatRestriction',
          'prisonPoliceSuppression', 'custodyEnabled', 'knockdownArrest', 'policeControlAI')
 RANGES = {'finePerStar': (0, 100000), 'secondsPerStar': (10, 3600),
-          'gameHoursPerStar': (1, 168), 'officerDistance': (3, 30)}
+          'gameHoursPerStar': (1, 168), 'officerDistance': (3, 30), 'blindfoldRange': (0, 10)}
 
 
 def read_object(folder, name):
@@ -47,7 +47,7 @@ def gameplay_flats(settings):
     for key, limits in RANGES.items():
         if key in settings:
             value = number(settings[key], f'settings.json {key}', *limits)
-            if key == 'officerDistance':
+            if key in ('officerDistance', 'blindfoldRange'):
                 flats[key] = ('Float', float(value))
             elif value == int(value):
                 flats[key] = ('Int32', int(value))

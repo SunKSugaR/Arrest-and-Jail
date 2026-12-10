@@ -157,12 +157,7 @@ public class AAJSentenceRuntime extends IScriptable {
     this.downAccepted = automatic;
     this.PoliceUpdate(s);
     if !free || this.Heat() > 0 { this.ClearHeat(); }
-    if free {
-      this.Text(StrReplace(GetLocalizedTextByKey(n"AAJ-UI-048"), "%d", IntToString(stars)));
-      return n"";
-    }
-    if returned { return n"AAJ-UI-000"; }
-    return automatic ? n"AAJ-UI-035" : n"AAJ-UI-036";
+    return n"";
   }
 
   private func PollKnockdown(s: ref<AAJSentenceSnapshot>) {
@@ -173,8 +168,9 @@ public class AAJSentenceRuntime extends IScriptable {
     this.arrestStatus = AAJAdmissionPolicy.Resolve(this.config, this.Heat(), s.escapeCase, false, new AAJSentenceSnapshot());
     if IsNameValid(this.arrestStatus) { return; }
     if !this.arrest.OfficerNearby(this.player, this.config.knockdownDistance) { this.arrestStatus = n"AAJ-UI-041"; return; }
-    this.arrestStatus = this.Accept(n"knockdown");
-    this.Notice(this.arrestStatus);
+    let problem = this.Accept(n"knockdown");
+    this.arrestStatus = IsNameValid(problem) ? problem : n"AAJ-UI-000";
+    this.Notice(problem);
   }
 
   private func Cancel(s: ref<AAJSentenceSnapshot>, returnOrigin: Bool) {
@@ -194,6 +190,7 @@ public class AAJSentenceRuntime extends IScriptable {
   }
 
   private func Book(s: ref<AAJSentenceSnapshot>) {
+    if s.facilityId == 1 && s.restraintPolicy == 0 && (!IsDefined(this.custody) || !this.custody.UncuffPersonalGear(this.player)) { return; }
     if s.custodyPolicy == 1 {
       if !IsDefined(this.custody) { this.Cancel(s, true); this.Notice(n"AAJ-UI-069"); return; }
       let stored = this.custody.Store(this.player);
@@ -205,7 +202,7 @@ public class AAJSentenceRuntime extends IScriptable {
         this.Text(error);
         return;
       }
-      if stored != 1 { this.Notice(n"AAJ-UI-088"); return; }
+      if stored != 1 { return; }
       AAJSession.Get().OnCustodyAudit("store_complete", false);
     }
     let free = s.testFree == 1;
@@ -223,12 +220,9 @@ public class AAJSentenceRuntime extends IScriptable {
     this.clock = new AAJSentenceClock();
     this.confinement = new AAJConfinement();
     this.readyNotified = false;
-    if free { this.Notice(n"AAJ-UI-071"); return; }
-    let text = AAJSentenceRuntime.Number(GetLocalizedTextByKey(n"AAJ-UI-072"), s.stars);
-    text = AAJSentenceRuntime.Number(text, s.fine);
-    text = AAJSentenceRuntime.Number(text, paid);
-    text = AAJSentenceRuntime.Number(text, s.fine - paid);
-    if s.blindfolded == 1 { text += " " + GetLocalizedTextByKey(n"AAJ-UI-281"); }
+    let text = GetLocalizedTextByKey(s.facilityId == 2 ? n"AAJ-UI-330" : n"AAJ-UI-072");
+    if s.blindfolded == 1 { text = GetLocalizedTextByKey(n"AAJ-UI-281"); }
+    if s.fine > paid { text += " " + AAJSentenceRuntime.Number(GetLocalizedTextByKey(n"AAJ-UI-329"), s.fine - paid); }
     this.Text(text);
   }
 
@@ -279,7 +273,6 @@ public class AAJSentenceRuntime extends IScriptable {
         this.Cancel(s, false); this.Notice(n"AAJ-UI-077"); return;
       }
       s.transferStaged = 1;
-      this.Notice(n"AAJ-UI-112");
     }
     if Equals(action, "wait") || Equals(action, "stage") {
       this.arrestStatus = s.transferStaged == 1 ? n"AAJ-UI-075" : n"AAJ-UI-076";
@@ -291,23 +284,21 @@ public class AAJSentenceRuntime extends IScriptable {
     }
   }
 
-  private func Property(result: String, reportReturned: Bool) {
+  private func Property(result: String, requested: Bool) {
     switch result {
       case "returned":
         AAJSession.Get().OnCustodyAudit("return_complete", false);
-        if reportReturned {
-          let text = GetLocalizedTextByKey(n"AAJ-UI-094");
-          if this.custody.WarningCount() > 0 { text = AAJSentenceRuntime.Number(GetLocalizedTextByKey(n"AAJ-UI-095"), this.custody.WarningCount()); }
-          if this.custody.HotkeyWarningCount() > 0 { text += AAJSentenceRuntime.Number(GetLocalizedTextByKey(n"AAJ-UI-096"), this.custody.HotkeyWarningCount()); }
-          this.Text(text);
-        }
+        let text = GetLocalizedTextByKey(n"AAJ-UI-094");
+        if this.custody.WarningCount() > 0 { text = AAJSentenceRuntime.Number(GetLocalizedTextByKey(n"AAJ-UI-095"), this.custody.WarningCount()); }
+        if this.custody.HotkeyWarningCount() > 0 { text += AAJSentenceRuntime.Number(GetLocalizedTextByKey(n"AAJ-UI-096"), this.custody.HotkeyWarningCount()); }
+        this.Text(text);
         break;
       case "failed":
         AAJSession.Get().OnCustodyAudit("return_failed", true);
         this.Text(GetLocalizedTextByKey(n"AAJ-UI-090") + this.custody.Problem() + GetLocalizedTextByKey(n"AAJ-UI-091")); break;
       case "blocked": this.Notice(n"AAJ-UI-093"); break;
       case "unavailable": this.Notice(n"AAJ-UI-089"); break;
-      case "returning": this.Notice(n"AAJ-UI-092"); break;
+      case "returning": if requested { this.Notice(n"AAJ-UI-092"); } break;
     }
   }
 
@@ -321,10 +312,12 @@ public class AAJSentenceRuntime extends IScriptable {
       if emergency {
         if s.escapeCase > 0 {
           if !AAJConfinement.EmergencyRelease(this.player, this.custody) { return; }
-          this.Notice(n"AAJ-UI-081");
         }
         if IsDefined(this.custody) && this.custody.Pending() { this.Property(AAJSentenceCheckout.RetryProperty(this.Quests(), this.player, this.custody), true); }
-        else { if s.escapeCase == 0 { this.facility.ReturnVisit(this.player, this.pref); } }
+        else {
+          if s.escapeCase > 0 { this.Notice(n"AAJ-UI-081"); }
+          else { this.facility.ReturnVisit(this.player, this.pref); }
+        }
       }
       return;
     }
@@ -341,7 +334,7 @@ public class AAJSentenceRuntime extends IScriptable {
     if emergency && !resume && IsDefined(this.custody) { this.custody.BeginReturn(); }
     if Equals(action, "walk") {
       if !this.facility.owner.UnlockForCheckout(this.Quests(), this.facility.probe) { return; }
-      this.Notice(n"AAJ-UI-058");
+      this.NotifyCellExit();
     }
     if Equals(action, "teleport") { AAJArrestTransfer.TeleportSaved(this.player, AAJSavedPosition.Read(this.Quests(), "arrest_jail_v1_exit")); }
     this.releasing = true;
@@ -357,7 +350,10 @@ public class AAJSentenceRuntime extends IScriptable {
     this.elapsed += dt;
     let door = s.prisonMode != 1 || s.emergency == 1 || this.facility.Open();
     if !AAJSentenceCheckout.ConfirmArrival(this.Quests(), AAJCellLayout.Distance(this.player, s.release), door) {
-      if this.elapsed >= this.config.transferTimeout { this.releasing = false; this.Notice(n"AAJ-UI-082"); }
+      if this.elapsed >= this.config.transferTimeout {
+        this.releasing = false;
+        if s.prisonMode != 1 || s.emergency == 1 { this.Notice(n"AAJ-UI-082"); }
+      }
       return;
     }
     this.SyncRestrictions();
@@ -367,9 +363,15 @@ public class AAJSentenceRuntime extends IScriptable {
     if Equals(result, "complete") || Equals(result, "returned") {
       this.releasing = false;
       this.releaseAttempted = false;
-      this.Notice(n"AAJ-UI-081");
+      if Equals(result, "complete") && (s.prisonMode != 1 || s.emergency == 1) { this.Notice(n"AAJ-UI-081"); }
     }
-    this.Property(result, s.custodyPolicy == 1);
+    this.Property(result, false);
+  }
+
+  private func NotifyCellExit() {
+    if this.readyNotified { return; }
+    this.readyNotified = true;
+    this.Notice(n"AAJ-UI-084");
   }
 
   private func Serving(s: ref<AAJSentenceSnapshot>, dt: Float) {
@@ -379,7 +381,7 @@ public class AAJSentenceRuntime extends IScriptable {
     let escaped = this.confinement.Observe(this.player, this.config.cellRadius, s.breached == 1 && this.facility.Open(), s.facilityId == 2 ? -3.15 : -3.85);
     if escaped > 0 { this.Notice(escaped == 2 ? n"AAJ-UI-282" : n"AAJ-UI-279"); return; }
     if remaining == 0 {
-      if s.prisonMode == 1 && !this.readyNotified { this.readyNotified = true; this.Notice(n"AAJ-UI-084"); }
+      if s.prisonMode == 1 { this.NotifyCellExit(); }
       if s.prisonMode != 1 || this.facility.Open() { this.StartRelease(s, false, false); }
     }
   }
@@ -440,7 +442,6 @@ public class AAJSentenceRuntime extends IScriptable {
     let s = AAJSentenceSnapshot.Read(quests);
     if this.facility.ready {
       let result = this.sleep.Update(this.player, this.facility.probe, this.facility.owner.bedID, allowed, s.phase == 3 || this.releasing, dt);
-      if Equals(result, "settled") { this.Notice(n"AAJ-UI-065"); }
       if Equals(result, "aborted") { this.Notice(n"AAJ-UI-157"); }
     }
     if !allowed || AAJOwnedSleep.Active(quests) {
@@ -452,7 +453,7 @@ public class AAJSentenceRuntime extends IScriptable {
     }
     let action = AAJSentenceCheckout.PrepareRecovery(quests, this.player, this.custody);
     if Equals(action, "legacy") || Equals(action, "legacy_return") { AAJSession.Get().OnCustodyAudit("legacy_return_resumed", false); }
-    if Equals(action, "return") || Equals(action, "legacy_return") { this.Property(AAJSentenceCheckout.ReturnProperty(this.player, this.custody), true); }
+    if Equals(action, "return") || Equals(action, "legacy_return") { this.Property(AAJSentenceCheckout.ReturnProperty(this.player, this.custody), false); }
     let recapture = s.phase == 1 && s.facilityId == 1 && this.config.severeArrestEnabled
       && !IsNameValid(AAJAdmissionPolicy.Resolve(this.config, 3, 1, false, new AAJSentenceSnapshot()));
     this.facility.Update(this.player, s, this.pref, recapture, dt);

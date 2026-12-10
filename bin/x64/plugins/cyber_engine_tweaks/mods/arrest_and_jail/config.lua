@@ -8,6 +8,7 @@ return {
     finePerStar = 1000,
     secondsPerStar = 60,       -- Active, unpaused real seconds.
     gameHoursPerStar = 6,     -- Minimum world time served, including when skipped.
+    blindfoldRange = 4.0,
     officerDistance = 15,
     knockdownArrest = true,
     knockdownDistance = 5,

@@ -122,6 +122,36 @@ public class AAJCustodySystem extends ScriptableSystem {
       && !ArrayContains(this.checkoutCuffs, id) { ArrayPush(this.checkoutCuffs, id); }
   }
 
+  public static func PersonalCuffPolicy(q: ref<QuestsSystem>) -> Bool {
+    return q.GetFact(n"arrest_jail_v1_facilityId") == 1 && q.GetFact(n"arrest_jail_v1_restraintPolicy") == 0;
+  }
+
+  // Ordinary booking releases the wear request before inventory or outfit callbacks.
+  public final func UncuffPersonalGear(player: ref<PlayerPuppet>) -> Bool {
+    let q = GameInstance.GetQuestsSystem(player.GetGame());
+    q.SetFact(n"aaj_cuff_manual", 0);
+    let restrictions = AAJPrisonRestrictions.Get();
+    if AAJHandcuffEquipment.IsEquipped(player) || restrictions.CuffsLocked(player) {
+      restrictions.Reset(player);
+    }
+    // An earlier build may have already moved the worn instance into the vault.
+    if this.Pending() {
+      for entry in this.entries {
+        if ItemID.GetTDBID(entry.item) == t"Items.AAJHandcuffs" && !AAJWithdrawOutfitCuffs(player, entry.item) { return false; }
+      }
+    }
+    let ts = GameInstance.GetTransactionSystem(player.GetGame());
+    let items: array<wref<gameItemData>>;
+    if !ts.GetItemList(player, items) { return false; }
+    for data in items {
+      let item = data.GetID();
+      if ItemID.GetTDBID(item) == t"Items.AAJHandcuffs" && !ItemID.HasFlag(item, gameEItemIDFlag.Preview)
+        && !AAJWithdrawOutfitCuffs(player, item) { return false; }
+    }
+    q.SetFact(n"aaj_wardrobe_cuffs", 0);
+    return !AAJHandcuffEquipment.IsEquipped(player);
+  }
+
   public final func StartGearReturn(player: ref<PlayerPuppet>) -> Bool {
     if !IsDefined(player) || !player.IsAttached() { return false; }
     let ts = GameInstance.GetTransactionSystem(player.GetGame());
@@ -130,8 +160,10 @@ public class AAJCustodySystem extends ScriptableSystem {
     let quests = GameInstance.GetQuestsSystem(player.GetGame());
     let protectLedger = this.Pending() || quests.GetFactStr("arrest_jail_v1_custodyPolicy") == 1
       || quests.GetFactStr("arrest_jail_v1_gearRecovery") == 1;
-    for data in items { this.RememberCuff(data.GetID(), protectLedger); }
-    this.RememberCuff(ts.GetActiveItemInSlot(player, t"AttachmentSlots.AAJHandcuffs"), protectLedger);
+    if !AAJCustodySystem.PersonalCuffPolicy(quests) {
+      for data in items { this.RememberCuff(data.GetID(), protectLedger); }
+      this.RememberCuff(ts.GetActiveItemInSlot(player, t"AttachmentSlots.AAJHandcuffs"), protectLedger);
+    }
     this.checkoutPending = true;
     quests.SetFact(n"aaj_cuff_manual", 0);
     this.RetryGearReturn(player);
@@ -144,6 +176,15 @@ public class AAJCustodySystem extends ScriptableSystem {
   public final func RetryGearReturn(player: ref<PlayerPuppet>) {
     if !this.checkoutPending || !IsDefined(player) || !player.IsAttached() { return; }
     let ts = GameInstance.GetTransactionSystem(player.GetGame());
+    let q = GameInstance.GetQuestsSystem(player.GetGame());
+    if AAJCustodySystem.PersonalCuffPolicy(q) {
+      // Older saves may already have queued personal pairs for deletion.
+      ArrayClear(this.checkoutCuffs);
+      if q.GetFact(n"arrest_jail_v1_phase") == 0 && !this.UncuffPersonalGear(player) {
+        this.checkoutStatus = n"cuff_removal_pending";
+        return;
+      }
+    }
     let i = ArraySize(this.checkoutCuffs) - 1;
     while i >= 0 {
       let id = this.checkoutCuffs[i];
@@ -516,8 +557,9 @@ public class AAJCustodySystem extends ScriptableSystem {
     let category = RPGManager.GetItemCategory(id);
     let kind = data.GetItemType();
     if ItemID.GetTDBID(id) == ItemID.GetTDBID(MarketSystem.Money()) { return "money"; }
-    // Handcuff keys are confiscated outright by the restriction service.
-    if ItemID.GetTDBID(id) == t"Items.AAJHandcuffKey" { return "confiscated_key"; }
+    if ItemID.GetTDBID(id) == t"Items.AAJHandcuffKey" {
+      return GameInstance.GetQuestsSystem(player.GetGame()).GetFact(n"arrest_jail_v1_facilityId") == 1 ? "" : "confiscated_key";
+    }
     if data.HasTag(n"Quest") || data.HasTag(n"UnequipBlocked") || data.HasTag(n"QuestItem") { return "quest_or_locked"; }
     if Equals(category, gamedataItemCategory.Cyberware) || data.HasTag(n"Cyberware") || data.HasTag(n"CyberwareWeapon") || data.HasTag(n"Fists") || data.HasTag(n"BaseFists") { return "cyberware_or_body"; }
     if Equals(EquipmentSystem.GetEquipAreaType(id), gamedataEquipmentArea.ArmsCW)
@@ -792,7 +834,7 @@ public class AAJCustodySystem extends ScriptableSystem {
     i = 0;
     while i < ArraySize(this.entries) {
       let e = this.entries[i];
-      if e.slot >= 0 && e.unequipRequested && !e.equipRestored && ts.HasItem(player, e.item) {
+      if ItemID.GetTDBID(e.item) != t"Items.AAJHandcuffs" && e.slot >= 0 && e.unequipRequested && !e.equipRestored && ts.HasItem(player, e.item) {
         e.equipRestored = true;
         if !ItemID.IsValid(equipment.GetItemInEquipSlot(player, e.area, e.slot))
           && equipment.IsEquippable(player, ts.GetItemData(player, e.item)) {

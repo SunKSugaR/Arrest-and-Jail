@@ -1,0 +1,494 @@
+{
+  "Header": {
+    "WolvenKitVersion": "10.0.0-beta.1",
+    "WKitJsonVersion": "0.0.9",
+    "GameVersion": 2500,
+    "ExportedDateTime": "2026-12-09T12:19:13.4057403Z",
+    "DataType": "CR2W",
+    "ArchiveFileName": "blindfold_black.mt"
+  },
+  "Data": {
+    "Version": 195,
+    "BuildVersion": 0,
+    "RootChunk": {
+      "$type": "CMaterialTemplate",
+      "audioTag": {
+        "$type": "CName",
+        "$storage": "string",
+        "$value": "None"
+      },
+      "canBeMasked": 1,
+      "canHaveDismemberment": 0,
+      "canHaveTangentUpdate": 0,
+      "cookingPlatform": "PLATFORM_PC",
+      "hasDPL": 0,
+      "materialPriority": "EMP_Normal",
+      "materialType": "RMT_Standard",
+      "materialVersion": 5,
+      "name": {
+        "$type": "CName",
+        "$storage": "string",
+        "$value": "flat_fog_masked"
+      },
+      "paramBlockSize": {
+        "Elements": [
+          0,
+          0,
+          32
+        ]
+      },
+      "parameterInfo": [
+        [],
+        [
+          {
+            "$type": "CMaterialParameterInfo",
+            "name": {
+              "$type": "CName",
+              "$storage": "string",
+              "$value": "AdditiveAlphaBlend"
+            },
+            "offset": 0,
+            "type": 5
+          },
+          {
+            "$type": "CMaterialParameterInfo",
+            "name": {
+              "$type": "CName",
+              "$storage": "string",
+              "$value": "RefractionMask"
+            },
+            "offset": 4,
+            "type": 1
+          },
+          {
+            "$type": "CMaterialParameterInfo",
+            "name": {
+              "$type": "CName",
+              "$storage": "string",
+              "$value": "DebugValue"
+            },
+            "offset": 12,
+            "type": 5
+          },
+          {
+            "$type": "CMaterialParameterInfo",
+            "name": {
+              "$type": "CName",
+              "$storage": "string",
+              "$value": "Fogginess"
+            },
+            "offset": 16,
+            "type": 5
+          },
+          {
+            "$type": "CMaterialParameterInfo",
+            "name": {
+              "$type": "CName",
+              "$storage": "string",
+              "$value": "Crackness"
+            },
+            "offset": 20,
+            "type": 5
+          },
+          {
+            "$type": "CMaterialParameterInfo",
+            "name": {
+              "$type": "CName",
+              "$storage": "string",
+              "$value": "FogOrRefraction"
+            },
+            "offset": 24,
+            "type": 5
+          },
+          {
+            "$type": "CMaterialParameterInfo",
+            "name": {
+              "$type": "CName",
+              "$storage": "string",
+              "$value": "CrackColor"
+            },
+            "offset": 28,
+            "type": 2
+          }
+        ]
+      ],
+      "parameters": {
+        "Elements": [
+          [],
+          [],
+          [
+            {
+              "HandleId": "0",
+              "Data": {
+                "$type": "CMaterialParameterScalar",
+                "max": 3.40282347e+38,
+                "min": -3.40282347e+38,
+                "parameterName": {
+                  "$type": "CName",
+                  "$storage": "string",
+                  "$value": "AdditiveAlphaBlend"
+                },
+                "register": 0,
+                "scalar": 1
+              }
+            },
+            {
+              "HandleId": "1",
+              "Data": {
+                "$type": "CMaterialParameterTexture",
+                "parameterName": {
+                  "$type": "CName",
+                  "$storage": "string",
+                  "$value": "RefractionMask"
+                },
+                "register": 1,
+                "texture": {
+                  "DepotPath": {
+                    "$type": "ResourcePath",
+                    "$storage": "string",
+                    "$value": "base\\vehicles\\common\\textures\\vehicles_destruction_01_n.xbm"
+                  },
+                  "Flags": "Default"
+                }
+              }
+            },
+            {
+              "HandleId": "2",
+              "Data": {
+                "$type": "CMaterialParameterScalar",
+                "max": 10,
+                "min": 0,
+                "parameterName": {
+                  "$type": "CName",
+                  "$storage": "string",
+                  "$value": "DebugValue"
+                },
+                "register": 2,
+                "scalar": 5.57632399
+              }
+            },
+            {
+              "HandleId": "3",
+              "Data": {
+                "$type": "CMaterialParameterScalar",
+                "max": 3.40282347e+38,
+                "min": -3.40282347e+38,
+                "parameterName": {
+                  "$type": "CName",
+                  "$storage": "string",
+                  "$value": "Fogginess"
+                },
+                "register": 3,
+                "scalar": 100
+              }
+            },
+            {
+              "HandleId": "4",
+              "Data": {
+                "$type": "CMaterialParameterScalar",
+                "max": 3.40282347e+38,
+                "min": -3.40282347e+38,
+                "parameterName": {
+                  "$type": "CName",
+                  "$storage": "string",
+                  "$value": "Crackness"
+                },
+                "register": 4,
+                "scalar": 200
+              }
+            },
+            {
+              "HandleId": "5",
+              "Data": {
+                "$type": "CMaterialParameterScalar",
+                "max": 1,
+                "min": 0,
+                "parameterName": {
+                  "$type": "CName",
+                  "$storage": "string",
+                  "$value": "FogOrRefraction"
+                },
+                "register": 5,
+                "scalar": 1
+              }
+            },
+            {
+              "HandleId": "6",
+              "Data": {
+                "$type": "CMaterialParameterColor",
+                "color": {
+                  "$type": "Color",
+                  "Alpha": 255,
+                  "Blue": 0,
+                  "Green": 0,
+                  "Red": 255
+                },
+                "parameterName": {
+                  "$type": "CName",
+                  "$storage": "string",
+                  "$value": "CrackColor"
+                },
+                "register": 6
+              }
+            }
+          ]
+        ]
+      },
+      "resourceVersion": 4,
+      "samplerStates": {
+        "Elements": [
+          [],
+          [],
+          [
+            {
+              "$type": "SamplerStateInfo",
+              "addressU": "TA_Wrap",
+              "addressV": "TA_Wrap",
+              "addressW": "TA_Wrap",
+              "comparisonFunc": "TCF_None",
+              "filteringMag": "TFMag_Linear",
+              "filteringMin": "TFMin_Anisotropic",
+              "filteringMip": "TFMip_Linear",
+              "register": 0
+            }
+          ]
+        ]
+      },
+      "shadingRateMode": "MSRM_Default",
+      "techniques": [
+        {
+          "$type": "MaterialTechnique",
+          "featureFlagsEnabledMask": {
+            "$type": "FeatureFlagsMask",
+            "flags": "1"
+          },
+          "passes": [
+            {
+              "$type": "MaterialPass",
+              "blendMode": {
+                "$type": "PSODescBlendModeDesc",
+                "alphaToCoverage": 0,
+                "independent": 0,
+                "numTargets": 1,
+                "renderTarget": {
+                  "Elements": [
+                    {
+                      "$type": "PSODescRenderTarget",
+                      "alphaOp": "OP_Add",
+                      "blendEnable": 1,
+                      "colorOp": "OP_Add",
+                      "destAlphaFactor": "FAC_InvSrcAlpha",
+                      "destFactor": "FAC_Zero",
+                      "srcAlphaFactor": "FAC_One",
+                      "srcFactor": "FAC_Zero",
+                      "writeMask": "MASK_RGB"
+                    },
+                    {
+                      "$type": "PSODescRenderTarget",
+                      "alphaOp": "OP_Add",
+                      "blendEnable": 0,
+                      "colorOp": "OP_Add",
+                      "destAlphaFactor": "FAC_One",
+                      "destFactor": "FAC_One",
+                      "srcAlphaFactor": "FAC_Zero",
+                      "srcFactor": "FAC_Zero",
+                      "writeMask": "MASK_RGBA"
+                    },
+                    {
+                      "$type": "PSODescRenderTarget",
+                      "alphaOp": "OP_Add",
+                      "blendEnable": 0,
+                      "colorOp": "OP_Add",
+                      "destAlphaFactor": "FAC_One",
+                      "destFactor": "FAC_One",
+                      "srcAlphaFactor": "FAC_Zero",
+                      "srcFactor": "FAC_Zero",
+                      "writeMask": "MASK_RGBA"
+                    },
+                    {
+                      "$type": "PSODescRenderTarget",
+                      "alphaOp": "OP_Add",
+                      "blendEnable": 0,
+                      "colorOp": "OP_Add",
+                      "destAlphaFactor": "FAC_One",
+                      "destFactor": "FAC_One",
+                      "srcAlphaFactor": "FAC_Zero",
+                      "srcFactor": "FAC_Zero",
+                      "writeMask": "MASK_RGBA"
+                    },
+                    {
+                      "$type": "PSODescRenderTarget",
+                      "alphaOp": "OP_Add",
+                      "blendEnable": 0,
+                      "colorOp": "OP_Add",
+                      "destAlphaFactor": "FAC_One",
+                      "destFactor": "FAC_One",
+                      "srcAlphaFactor": "FAC_Zero",
+                      "srcFactor": "FAC_Zero",
+                      "writeMask": "MASK_RGBA"
+                    },
+                    {
+                      "$type": "PSODescRenderTarget",
+                      "alphaOp": "OP_Add",
+                      "blendEnable": 0,
+                      "colorOp": "OP_Add",
+                      "destAlphaFactor": "FAC_One",
+                      "destFactor": "FAC_One",
+                      "srcAlphaFactor": "FAC_Zero",
+                      "srcFactor": "FAC_Zero",
+                      "writeMask": "MASK_RGBA"
+                    },
+                    {
+                      "$type": "PSODescRenderTarget",
+                      "alphaOp": "OP_Add",
+                      "blendEnable": 0,
+                      "colorOp": "OP_Add",
+                      "destAlphaFactor": "FAC_One",
+                      "destFactor": "FAC_One",
+                      "srcAlphaFactor": "FAC_Zero",
+                      "srcFactor": "FAC_Zero",
+                      "writeMask": "MASK_RGBA"
+                    },
+                    {
+                      "$type": "PSODescRenderTarget",
+                      "alphaOp": "OP_Add",
+                      "blendEnable": 0,
+                      "colorOp": "OP_Add",
+                      "destAlphaFactor": "FAC_One",
+                      "destFactor": "FAC_One",
+                      "srcAlphaFactor": "FAC_Zero",
+                      "srcFactor": "FAC_Zero",
+                      "writeMask": "MASK_RGBA"
+                    }
+                  ]
+                }
+              },
+              "depthStencilMode": {
+                "$type": "PSODescDepthStencilModeDesc",
+                "depthFunc": "COMPARISON_GreaterEqual",
+                "depthTestEnable": 1,
+                "depthWriteEnable": 1,
+                "frontFace": {
+                  "$type": "PSODescStencilFuncDesc",
+                  "stencilFunc": "COMPARISON_Never",
+                  "stencilPassOp": "STENCILOP_Keep"
+                },
+                "stencilEnable": 0,
+                "stencilReadMask": 0,
+                "stencilWriteMask": 0
+              },
+              "enablePixelShader": 1,
+              "orderIndex": 0,
+              "rasterizerMode": {
+                "$type": "PSODescRasterizerModeDesc",
+                "allowMSAA": 0,
+                "conservativeRasterization": 0,
+                "cullMode": "CULL_None",
+                "frontWinding": "FRONTFACE_CW",
+                "offsetMode": "OFFSET_None",
+                "scissors": 0,
+                "valid": 1,
+                "wireframe": 0
+              },
+              "stagePassNameDiscarded": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "renderstage_screenspace_vfx"
+              },
+              "stagePassNameRegular": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "renderstage_screenspace_vfx"
+              },
+              "stencilReadMask": 0,
+              "stencilRef": 0,
+              "stencilWriteMask": 0
+            }
+          ],
+          "streamsToBind": 31
+        }
+      ],
+      "usedParameters": {
+        "Elements": [
+          [],
+          [],
+          [
+            {
+              "$type": "MaterialUsedParameter",
+              "name": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "AdditiveAlphaBlend"
+              },
+              "register": 0
+            },
+            {
+              "$type": "MaterialUsedParameter",
+              "name": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "RefractionMask"
+              },
+              "register": 1
+            },
+            {
+              "$type": "MaterialUsedParameter",
+              "name": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "DebugValue"
+              },
+              "register": 2
+            },
+            {
+              "$type": "MaterialUsedParameter",
+              "name": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "Fogginess"
+              },
+              "register": 3
+            },
+            {
+              "$type": "MaterialUsedParameter",
+              "name": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "Crackness"
+              },
+              "register": 4
+            },
+            {
+              "$type": "MaterialUsedParameter",
+              "name": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "FogOrRefraction"
+              },
+              "register": 5
+            },
+            {
+              "$type": "MaterialUsedParameter",
+              "name": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "CrackColor"
+              },
+              "register": 6
+            }
+          ]
+        ]
+      },
+      "vertexFactories": [
+        "MVF_MeshStatic",
+        "MVF_MeshSkinned",
+        "MVF_MeshExtSkinned",
+        "MVF_MeshStaticVehicle",
+        "MVF_MeshSkinnedVehicle",
+        "MVF_GarmentMeshSkinned",
+        "MVF_GarmentMeshExtSkinned"
+      ]
+    },
+    "EmbeddedFiles": []
+  }
+}

@@ -17,6 +17,7 @@ Settings.options = {
     {key='finePerStar', label="AAJ-UI-204", min=0, max=100000, step=100},
     {key='secondsPerStar', label="AAJ-UI-205", min=10, max=3600, step=10},
     {key='gameHoursPerStar', label="AAJ-UI-206", min=1, max=168, step=1},
+    {key='blindfoldRange', label="AAJ-UI-331", description="AAJ-UI-332", min=0, max=10, step=0.5, float=true},
     {key='officerDistance', label="AAJ-UI-207", min=3, max=30, step=1, float=true},
     {key='policeControlAI',label="AAJ-UI-208",boolean=true,
         description="AAJ-UI-209"},
@@ -82,7 +83,7 @@ function Settings:registerNative()
         native.addTab('/arrestAndJail',L("AAJ-UI-213"))
         native.addSubcategory('/arrestAndJail/gameplay',L("AAJ-UI-214"))
         for _,option in ipairs(Settings.options) do
-            local desc = L("AAJ-UI-215")
+            local desc = L(option.description or "AAJ-UI-215")
             local callback = function(value) self:set(option,value) end
             local default = self.defaults[option.key]
             local current = self.config[option.key]

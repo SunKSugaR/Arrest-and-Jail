@@ -16,6 +16,8 @@ import retarget_handcuffs
 import handcuff_pose
 import sleep_pose
 import handcuff_icons
+import blindfold_fx
+import build_cache
 from release import ITEM_TWEAK
 import localization as ui_localization
 
@@ -285,7 +287,19 @@ def graph_overlay(source=GRAPH_SOURCE, output_name='back_cuffs', on=0):
     return {'sha256': hashlib.sha256(binary.read_bytes()).hexdigest(), 'nodes_added': 4}
 
 
+CACHE = WORK / 'build-cache.json'
+
+
+def outputs():
+    # validate_handcuff_pose.py exports into raw/ after this step; that is its own output.
+    return [p for p in WORK.rglob('*') if p.is_file() and p != CACHE and WORK/'raw' not in p.parents]
+
+
 def main():
+    if build_cache.reuse(CACHE, WORK):
+        print((WORK / 'validation.json').read_text(encoding='utf-8'))
+        print('CACHED: handcuff assets unchanged since the last validated build; set AAJ_REBUILD=1 to rebuild.', flush=True)
+        return
     for name in ('json', 'archive/aaj/restraints', 'packed', 'verify', 'extract'):
         (WORK / name).mkdir(parents=True, exist_ok=True)
     source = json.loads(SOURCE.read_text(encoding='utf-8-sig'))
@@ -344,6 +358,7 @@ def main():
     graph_report = graph_overlay()
     graph_report['paperdoll'] = graph_overlay(PAPERDOLL_GRAPH_SOURCE, 'back_cuffs_paperdoll')
     item_report = item_entity()
+    blindfold_paths = blindfold_fx.build(WORK, run)
     text_report = localization()
     journal_path = build_update_journal(source['Header'])
     icon_report = handcuff_icons.build(WORK, source['Header'], run)
@@ -351,6 +366,8 @@ def main():
     archive = WORK / 'packed/archive.archive'
     run('extract', 'unbundle', archive, '-o', WORK / 'extract')
     assert (WORK/'extract'/journal_path).read_bytes() == (WORK/'archive'/journal_path).read_bytes()
+    for relative in blindfold_paths:
+        assert (WORK/'extract'/relative).read_bytes() == (WORK/'archive'/relative).read_bytes()
     for side in records:
         relative = Path(f'aaj/restraints/cuff_{side}.mesh')
         assert (WORK / 'extract' / relative).read_bytes() == (WORK / 'archive' / relative).read_bytes()
@@ -369,9 +386,10 @@ def main():
               'sources': {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                           for p in (SOURCE, GRAPH_SOURCE, PAPERDOLL_GRAPH_SOURCE, *retarget_handcuffs.PAPERDOLL_RIGS.values(), ITEM_SOURCE, TEXT_SOURCE, ITEM_RECORDS, XL_CONFIG, ui_localization.UI_SOURCE, ui_localization.LUA_SOURCE, Path(ui_localization.__file__), Path(__file__), Path(retarget_handcuffs.__file__),
                                     Path(handcuff_pose.__file__), Path(sleep_pose.__file__), Path(handcuff_icons.__file__), Path(handcuff_icons.render_icons.__file__),
-                                    UPDATE_JOURNAL, retarget_handcuffs.SOURCE, retarget_handcuffs.NATIVE_GLB,
+                                    Path(blindfold_fx.__file__), blindfold_fx.SOURCE, blindfold_fx.MATERIAL, UPDATE_JOURNAL, retarget_handcuffs.SOURCE, retarget_handcuffs.NATIVE_GLB,
                                     *retarget_handcuffs.PLAYER_GLBS.values())}}
     (WORK / 'validation.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+    build_cache.save(CACHE, outputs())
     print(json.dumps(report, indent=2))
 
 

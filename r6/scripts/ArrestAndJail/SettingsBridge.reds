@@ -16,6 +16,15 @@ public class AAJGameplaySettings extends IScriptable {
   public let interactionDistance: Float = 1.25;
   @runtimeProperty("ModSettings.mod", "AAJ-UI-253")
   @runtimeProperty("ModSettings.category", "AAJ-UI-254")
+  @runtimeProperty("ModSettings.displayName", "AAJ-UI-331")
+  @runtimeProperty("ModSettings.description", "AAJ-UI-332")
+  @runtimeProperty("ModSettings.min", "0.0")
+  @runtimeProperty("ModSettings.max", "10.0")
+  @runtimeProperty("ModSettings.step", "0.5")
+  public let blindfoldRange: Float = 4.0;
+
+  @runtimeProperty("ModSettings.mod", "AAJ-UI-253")
+  @runtimeProperty("ModSettings.category", "AAJ-UI-254")
   @runtimeProperty("ModSettings.displayName", "AAJ-UI-193")
   @runtimeProperty("ModSettings.description", "AAJ-UI-194")
   public let severeHandcuffsEnabled: Bool = true;
@@ -151,6 +160,7 @@ public class AAJSettingsBridge extends ScriptableService {
     c.finePerStar = TweakDBInterface.GetInt(t"AAJPersonal.finePerStar", c.finePerStar);
     c.secondsPerStar = TweakDBInterface.GetInt(t"AAJPersonal.secondsPerStar", c.secondsPerStar);
     c.gameHoursPerStar = TweakDBInterface.GetInt(t"AAJPersonal.gameHoursPerStar", c.gameHoursPerStar);
+    c.blindfoldRange = TweakDBInterface.GetFloat(t"AAJPersonal.blindfoldRange", c.blindfoldRange);
     c.officerDistance = TweakDBInterface.GetFloat(t"AAJPersonal.officerDistance", c.officerDistance);
     let policeOverride = q.GetFact(n"arrest_jail_v1_prefPoliceControl");
     if policeOverride > 0 { c.policeControlAI = policeOverride == 2; }

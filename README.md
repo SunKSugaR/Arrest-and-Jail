@@ -93,7 +93,7 @@ If V escapes confinement wearing handcuffs, they stay on through evasion and sav
 
 A direct three- or four-star admission leaves V able to scan. With a cyberdeck, the confinement door costs **6 RAM**. Cross the corridor before the sentence ends to trigger a five-star pursuit. The save keeps the special escape case and held property even if the stars disappear. Space admission is pending. Use emergency release while at large to close the case and recover property.
 
-Recapture after an ordinary escape adds a blindfold for that confinement sentence. The face-slot visor appears on the inventory and wardrobe puppets. In first person, the bed and door show dim object outlines within four metres. Nearby devices and characters can also show outlines when looked at. Entering scanner mode blacks out those contours too and displays a centred warning in the scanner UI colours. The blindfold prevents target scans, tags, scan pulses, target switching and quickhack uploads. Sleep at the bed to skip the sentence, then leave through the door. Older in-progress sentences without a recorded recapture keep their prior vision.
+Recapture after an ordinary escape adds a blindfold for that confinement sentence. The custody blindfold uses the Visor_02_basic_01 military techgoggles model and appears on the inventory and wardrobe puppets. In first person, V sees only a black field with LiDAR-like points on surfaces within the sensing range. Points stay where they were sensed and the oldest are forgotten as new ones arrive. People are red, vehicles amber, and doors, devices, containers and items green. Blindfold sensing range defaults to four metres and can be set from zero (blackout) to ten metres. Entering scanner mode blacks out the scene and displays a centred warning in the scanner UI colours. The blindfold prevents target scans, tags, scan pulses, target switching and quickhack uploads. Sleep at the bed to skip the sentence, then leave through the door. Older in-progress sentences without a recorded recapture keep their prior vision.
 
 ## Settings
 
@@ -121,7 +121,7 @@ Use **Pause → Arrest and Jail → Custody restraints**, or the CET **Restraint
 
 - Keys are reusable and droppable. Unlocking has a **50% chance of failure**: the key falls at your feet and can be picked up for another attempt.
 - General stores and junk vendors are configured to sell loose cuffs for **€$500** and keys for **€$250**. Existing saves may need vendor restocking. Loose cuffs can be dropped. At checkout, the jail records the cuffs carried out of the cell. Your deposited belongings return from the original ledger while outstanding restraints are collected.
-- Keys are confiscated on admission and are not returned through property storage.
+- Ordinary jail removes personal cuffs and releases V with the cuffs in the backpack. With property storage enabled, the jail also holds the keys until checkout. With storage off, V keeps the keys. Confinement confiscates keys.
 - While cuffed, weapons and active combat cyberware are restricted. Upper-body clothing and outfits cannot be changed; lower-body clothing, headwear, and other unrestricted slots remain usable.
 - A ripperdoc offers removal for **€$500** when you open their interface while cuffed. The cuffs remain in your inventory.
 - Unlocking during a sentence does not release you. That sentence will not immediately reapply cuffs, but the independent prison combat restriction can still apply.
